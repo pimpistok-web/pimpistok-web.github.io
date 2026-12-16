@@ -38,11 +38,21 @@ self.addEventListener("install", function (e) {
 });
 
 self.addEventListener("activate", function (e) {
-  e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
-  );
+  e.waitUntil((async function () {
+    var keys = await caches.keys();
+    /* 예전 버전 캐시가 남아 있었다면 = 처음 설치가 아니라 '업데이트'입니다.
+       이 경우 열려 있는 예전 페이지를 한 번 새로 열어 최신 파일로 바꿉니다.
+       (v3까지는 캐시 우선이라 업데이트 후에도 예전 app.js가 계속 열렸습니다.) */
+    var wasUpdate = keys.some(function (k) { return k !== CACHE; });
+    await Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    await self.clients.claim();
+    if (wasUpdate) {
+      var clients = await self.clients.matchAll({ type: "window" });
+      for (var i = 0; i < clients.length; i++) {
+        try { clients[i].navigate(clients[i].url); } catch (err) { /* ignore */ }
+      }
+    }
+  })());
 });
 
 self.addEventListener("message", function (e) {

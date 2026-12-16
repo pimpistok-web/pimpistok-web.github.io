@@ -4,6 +4,7 @@
    • 네트워크 우선으로 변경: HTML · JS · CSS · JSON은 네트워크를 먼저 확인하고
      성공하면 캐시를 갱신합니다(이전에는 캐시 우선이라 배포 후에도 폰에서 예전
      파일이 열렸습니다). 오프라인일 때만 캐시를 사용합니다.
+   • 이미 열려 있는 예전 페이지는, 새 버전이 활성화될 때 한 번 새로 열어 줍니다.
    • 새 버전을 배포하면 CACHE 이름을 올려 주세요.
    ------------------------------------------------------------------ */
 const CACHE = "haerujil-v1.1.0";
@@ -35,11 +36,18 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    const wasUpdate = keys.some((k) => k !== CACHE);
+    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    await self.clients.claim();
+    if (wasUpdate) {
+      const clients = await self.clients.matchAll({ type: "window" });
+      for (const c of clients) {
+        try { c.navigate(c.url); } catch (err) { /* ignore */ }
+      }
+    }
+  })());
 });
 
 self.addEventListener("message", (e) => {
