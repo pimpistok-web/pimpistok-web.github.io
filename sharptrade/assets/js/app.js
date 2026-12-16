@@ -105,7 +105,9 @@
       "news.curated": "예시 뉴스 (오프라인 큐레이션)", "news.liveLabel": "실시간 RSS",
       "news.fail": "뉴스를 가져오지 못했습니다. 예시 뉴스를 유지합니다.",
       "news.empty": "표시할 뉴스가 없습니다.",
-      "chart.searchPh": "종목명 또는 티커 (예: 005930, NVDA)", "chart.load": "불러오기",
+      "chart.searchPh": "종목명 또는 종목코드 (예: 엑스게이트, 356680, NVDA)", "chart.load": "불러오기",
+      "chart.suggestEmpty": "일치하는 종목이 없습니다. 종목명이나 6자리 종목코드를 확인해 주세요.",
+      "chart.suggestCount": "{n}개 일치",
       "chart.live": "실시간 시도", "chart.badgeSim": "시뮬레이션", "chart.badgeLive": "실시간",
       "chart.liveFail": "실시간 시세를 가져오지 못했습니다. 내장 데이터로 표시합니다.",
       "chart.liveOk": "실시간 시세로 전환했습니다.",
@@ -276,7 +278,9 @@
       "news.curated": "Example news (offline curated)", "news.liveLabel": "Live RSS",
       "news.fail": "Could not load news. Keeping the example items.",
       "news.empty": "No news to show.",
-      "chart.searchPh": "Name or ticker (e.g. 005930, NVDA)", "chart.load": "Load",
+      "chart.searchPh": "Name or code (e.g. 엑스게이트, 356680, NVDA)", "chart.load": "Load",
+      "chart.suggestEmpty": "No matching stock. Check the name or the 6-digit code.",
+      "chart.suggestCount": "{n} matches",
       "chart.live": "Try live", "chart.badgeSim": "Simulated", "chart.badgeLive": "Live",
       "chart.liveFail": "Live quotes unavailable. Showing built-in data.",
       "chart.liveOk": "Switched to live quotes.",
@@ -692,8 +696,11 @@
 
   function renderChartHead(a) {
     var st = a.stock || M.getStock(ui.chart.code, ui.chart.market);
+    var board = st.board || (st.market === "KR" ? "KOSPI/KOSDAQ" : "US");
+    var sector = st.sector && st.sector !== "국내" && st.sector !== "기타" ? st.sector : "";
     $("#chartName").textContent = stockLabel(st);
-    $("#chartCode").textContent = st.code + " · " + (st.market === "KR" ? "KOSPI/KOSDAQ" : "US") + (st.sector ? " · " + st.sector : "");
+    $("#chartCode").textContent = st.code + " · " + board + (sector ? " · " + sector : "");
+    $("#chartName").title = st.name + " (" + st.code + ")";
     $("#chartPrice").textContent = fmtPrice(a.snap.price, st.market);
     var chgEl = $("#chartChange");
     chgEl.textContent = (a.snap.change >= 0 ? "▲ " : "▼ ") + fmtPrice(Math.abs(a.snap.change), st.market) +
@@ -862,6 +869,9 @@
   }
 
   /* ---------------- stock selection ---------------- */
+  var MAX_SUGGEST = 12;
+  var suggestCursor = -1;
+
   function renderStockChips() {
     var list = ui.chart.market === "KR" ? KR_POPULAR : US_POPULAR;
     $("#stockChips").innerHTML = list.map(function (code) {
@@ -888,29 +898,158 @@
     renderStockChips();
     refreshChart();
     renderNews(st, null);
+    hideSuggest();
     if (!opts.silent) {
       var inp = $("#stockSearch");
-      if (inp) inp.value = st.code;
+      if (inp) {
+        inp.value = st.market === "KR" ? st.name + " (" + st.code + ")" : st.code;
+        inp.blur();
+      }
     }
+  }
+
+  /* ---- unified KOSPI/KOSDAQ + US search index ---- */
+  function normQuery(s) { return String(s || "").toLowerCase().replace(/\s+/g, ""); }
+
+  function stockIndex() {
+    var out = [];
+    var seen = {};
+    var krx = (typeof M.krxIndex === "function" ? M.krxIndex() : {}) || {};
+    function push(code, name, market, board, en) {
+      if (!code || seen[code]) return;
+      seen[code] = 1;
+      out.push({ code: code, name: name || code, en: en || "", market: market, board: board });
+    }
+    M.UNIVERSE.forEach(function (u) {
+      push(u.code, u.name, u.market, u.market === "KR" ? ((krx[u.code] || {}).board || "KOSPI/KOSDAQ") : "US", u.en);
+    });
+    var list = (window.KRX_STOCKS || []);
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      push(row[0], row[1], "KR", (krx[row[0]] || {}).board || "KOSPI", "");
+    }
+    return out;
+  }
+
+  function matchScore(rawQuery, item) {
+    var q = normQuery(rawQuery);
+    if (!q) return 0;
+    var name = normQuery(item.name);
+    var en = normQuery(item.en);
+    var code = String(item.code).toLowerCase();
+    if (code === q) return 100;
+    if (name === q) return 99;
+    if (en && en === q) return 98;
+    if (name.indexOf(q) === 0) return 94 - Math.min(6, name.length - q.length);
+    if (en && en.indexOf(q) === 0) return 88;
+    if (name.indexOf(q) > 0) return 76 - Math.min(8, name.indexOf(q));
+    if (en && en.indexOf(q) > 0) return 64;
+    if (code.indexOf(q) === 0) return q.length >= 2 ? 82 : 40;
+    if (code.indexOf(q) > 0) return 30;
+    return 0;
+  }
+
+  function findStocks(rawQuery) {
+    var q = String(rawQuery || "").trim();
+    if (!q) return [];
+    var scored = [];
+    stockIndex().forEach(function (it) {
+      var s = matchScore(q, it);
+      if (s > 0) scored.push({ it: it, s: s });
+    });
+    scored.sort(function (a, b) {
+      return b.s - a.s || a.it.name.length - b.it.name.length || (a.it.code < b.it.code ? -1 : 1);
+    });
+    return scored.map(function (x) { return x.it; });
+  }
+
+  /* strip a trailing "(005930)" so a picked label can be searched again */
+  function cleanQuery(raw) {
+    var s = String(raw || "").trim();
+    var m = s.match(/\(([0-9A-Za-z.\-]{1,10})\)\s*$/);
+    if (m) return m[1];
+    return s;
+  }
+
+  function hl(text, q) {
+    var src = String(text == null ? "" : text);
+    var needle = String(q || "").trim();
+    if (!needle) return esc(src);
+    var i = src.toLowerCase().indexOf(needle.toLowerCase());
+    if (i < 0) return esc(src);
+    return esc(src.slice(0, i)) + "<mark>" + esc(src.slice(i, i + needle.length)) + "</mark>" +
+      esc(src.slice(i + needle.length));
+  }
+
+  function suggestItems() { return $$("#stockSuggest .ss-item"); }
+
+  function hideSuggest() {
+    var box = $("#stockSuggest");
+    var inp = $("#stockSearch");
+    suggestCursor = -1;
+    if (box) { box.hidden = true; box.innerHTML = ""; }
+    if (inp) inp.setAttribute("aria-expanded", "false");
+  }
+
+  function renderSuggest() {
+    var box = $("#stockSuggest");
+    var inp = $("#stockSearch");
+    if (!box || !inp) return;
+    var q = inp.value.trim();
+    if (!q) { hideSuggest(); return; }
+    var items = findStocks(cleanQuery(q)).slice(0, MAX_SUGGEST);
+    suggestCursor = -1;
+    if (!items.length) {
+      box.innerHTML = '<li class="ss-empty">' + esc(t("chart.suggestEmpty")) + "</li>";
+      box.hidden = false;
+      inp.setAttribute("aria-expanded", "true");
+      return;
+    }
+    box.innerHTML = items.map(function (it, i) {
+      var main = it.market === "KR" ? it.name : it.code;
+      var sub = it.market === "KR" ? it.code : (it.name || "");
+      return '<li class="ss-item" role="option" id="ssOpt' + i + '" data-code="' + esc(it.code) +
+        '" data-market="' + esc(it.market) + '" data-idx="' + i + '">' +
+        '<span class="ss-name">' + hl(main, cleanQuery(q)) + "</span>" +
+        '<span class="ss-code">' + esc(sub) + "</span>" +
+        '<span class="ss-board">' + esc(it.board || (it.market === "KR" ? "KOSPI/KOSDAQ" : "US")) + "</span>" +
+        "</li>";
+    }).join("");
+    box.hidden = false;
+    inp.setAttribute("aria-expanded", "true");
+  }
+
+  function moveSuggestCursor(dir) {
+    var items = suggestItems();
+    if (!items.length) return;
+    suggestCursor = (suggestCursor + dir + items.length) % items.length;
+    items.forEach(function (el, i) { el.classList.toggle("is-cursor", i === suggestCursor); });
+    var cur = items[suggestCursor];
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+    var inp = $("#stockSearch");
+    if (inp) inp.setAttribute("aria-activedescendant", "ssOpt" + suggestCursor);
+  }
+
+  function pickSuggest(code, market) {
+    if (!code) return;
+    selectStock(code, market);
   }
 
   function searchStock() {
     var raw = String($("#stockSearch").value || "").trim();
-    if (!raw) return;
-    var found = null;
-    var low = raw.toLowerCase();
-    M.UNIVERSE.forEach(function (u) {
-      if (!found && (u.code.toLowerCase() === low || u.name === raw || (u.en || "").toLowerCase() === low)) found = u;
-    });
-    if (found) { selectStock(found.code, found.market); return; }
-    /* partial match */
-    var partial = M.UNIVERSE.filter(function (u) {
-      return u.name.indexOf(raw) !== -1 || (u.en || "").toLowerCase().indexOf(low) !== -1;
-    })[0];
-    if (partial) { selectStock(partial.code, partial.market); return; }
-    /* custom ticker */
-    if (/^[0-9]{6}$/.test(raw)) { selectStock(raw, "KR"); return; }
-    if (/^[A-Za-z.\-]{1,6}$/.test(raw)) { selectStock(raw.toUpperCase(), "US"); return; }
+    if (!raw) { hideSuggest(); return; }
+    var q = cleanQuery(raw);
+    var hits = findStocks(q);
+    if (hits.length) {
+      var exact = hits.filter(function (h) { return h.code.toLowerCase() === q.toLowerCase() || normQuery(h.name) === normQuery(q) || (h.en && normQuery(h.en) === normQuery(q)); })[0];
+      var pick = exact || hits[0];
+      selectStock(pick.code, pick.market);
+      return;
+    }
+    /* not in the index: still open a 6-digit KR code or a US symbol series */
+    if (/^[0-9]{6}$/.test(q)) { selectStock(q, "KR"); return; }
+    if (/^[A-Za-z.\-]{1,6}$/.test(q)) { selectStock(q.toUpperCase(), "US"); return; }
+    hideSuggest();
     toast(t("chart.notFound"), true);
   }
 
@@ -1761,8 +1900,44 @@
       selectStock(list[0], ui.chart.market);
     });
     $("#stockGoBtn").addEventListener("click", searchStock);
-    $("#stockSearch").addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); searchStock(); }
+    var sInput = $("#stockSearch");
+    var sBox = $("#stockSuggest");
+    if (sInput) {
+      sInput.addEventListener("input", renderSuggest);
+      sInput.addEventListener("focus", function () { if (sInput.value.trim()) renderSuggest(); });
+      sInput.addEventListener("search", renderSuggest);
+      sInput.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowDown") { e.preventDefault(); if (sBox && sBox.hidden) renderSuggest(); moveSuggestCursor(1); return; }
+        if (e.key === "ArrowUp") { e.preventDefault(); moveSuggestCursor(-1); return; }
+        if (e.key === "Escape") { hideSuggest(); return; }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          var cur = suggestItems()[suggestCursor];
+          if (cur) pickSuggest(cur.dataset.code, cur.dataset.market);
+          else searchStock();
+        }
+      });
+      sInput.addEventListener("blur", function () { setTimeout(hideSuggest, 160); });
+    }
+    if (sBox) {
+      /* pointerdown fires before the input's blur, so a tap never loses the pick */
+      sBox.addEventListener("pointerdown", function (e) {
+        var li = e.target.closest(".ss-item");
+        if (!li) return;
+        e.preventDefault();
+        pickSuggest(li.dataset.code, li.dataset.market);
+      });
+      sBox.addEventListener("click", function (e) {
+        var li = e.target.closest(".ss-item");
+        if (!li) return;
+        e.preventDefault();
+        pickSuggest(li.dataset.code, li.dataset.market);
+      });
+    }
+    document.addEventListener("click", function (e) {
+      if (!sBox || sBox.hidden) return;
+      if (e.target.closest("#stockSuggest") || e.target.closest("#stockSearch")) return;
+      hideSuggest();
     });
     $("#timeframe").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-bars]");
@@ -1952,13 +2127,7 @@
     selectStock(savedCode, "KR", { silent: true });
     $("#stockSearch").value = "";
 
-    /* ticker suggestions */
-    var dl = $("#tickerList");
-    if (dl) {
-      dl.innerHTML = M.UNIVERSE.map(function (u) {
-        return '<option value="' + u.code + '">' + esc(u.name + (u.market === "KR" ? "" : " · " + (u.en || ""))) + "</option>";
-      }).join("");
-    }
+    /* ticker suggestions live in the custom #stockSuggest dropdown (full KRX index) */
 
     calcPosition();
     calcAverage();

@@ -160,7 +160,7 @@
       name: code.toUpperCase(),
       en: code.toUpperCase(),
       market: isKr ? "KR" : "US",
-      sector: isKr ? "기타" : "Custom",
+      sector: isKr ? "국내" : "Custom",
       news: "general",
       price: isKr ? Math.round(base / 10) * 10 : roundTo(base, 2),
       vol: 0.016 + ((h >> 8) % 26) / 1000,
@@ -606,11 +606,48 @@
   var cache = {};
   var analysisCache = {};
 
+  /* ---- full KOSPI/KOSDAQ index (assets/js/krx_index.js, optional) ---- */
+  var krxMap = null;
+  function krxIndex() {
+    if (krxMap) return krxMap;
+    var map = {};
+    var idx = global.KRX_INDEX;
+    if (idx && idx.byCode) {
+      map = idx.byCode;
+    } else if (global.KRX_STOCKS && global.KRX_STOCKS.length) {
+      var q = {};
+      (global.KRX_KOSDAQ || []).forEach(function (c) { q[c] = 1; });
+      global.KRX_STOCKS.forEach(function (row) {
+        map[row[0]] = { code: row[0], name: row[1], board: q[row[0]] ? "KOSDAQ" : "KOSPI" };
+      });
+    }
+    krxMap = map;
+    return map;
+  }
+
+  function krxEntry(code) {
+    var map = krxIndex();
+    return map[code] || null;
+  }
+
+  function krxListing(code) {
+    var hit = krxEntry(code);
+    if (!hit) return null;
+    var p = syntheticProfile(code, "KR");
+    p.name = hit.name;
+    p.en = hit.name;
+    p.board = hit.board || "KOSPI";
+    p.listed = true;
+    return p;
+  }
+
   function profileFor(code, market) {
     var raw = String(code || "").trim();
     var upper = raw.toUpperCase();
     if (BY_CODE[raw]) return BY_CODE[raw];
     if (BY_CODE[upper]) return BY_CODE[upper];
+    var listed = /^[0-9]{6}$/.test(raw) ? krxListing(raw) : null;
+    if (listed) return listed;
     return syntheticProfile(upper, market);
   }
 
@@ -625,7 +662,11 @@
     var prof = profileFor(code, market);
     return {
       code: prof.code, name: prof.name, en: prof.en, market: prof.market,
-      sector: prof.sector, news: prof.news, custom: !!prof.custom
+      sector: prof.sector, news: prof.news, custom: !!prof.custom,
+      board: prof.board || (prof.market === "KR"
+        ? ((krxEntry(prof.code) || {}).board || "KOSPI/KOSDAQ")
+        : "US"),
+      listed: !!prof.listed
     };
   }
 
@@ -640,7 +681,7 @@
     if (analysisCache[key]) return analysisCache[key];
     var candles = getSeries(prof.code, prof.market);
     var a = analyze(candles, prof.code, prof.market, cfg);
-    a.stock = { code: prof.code, name: prof.name, en: prof.en, market: prof.market, sector: prof.sector, news: prof.news, custom: !!prof.custom };
+    a.stock = getStock(prof.code, prof.market);
     analysisCache[key] = a;
     return a;
   }
@@ -767,6 +808,9 @@
      ========================================================= */
   var api = {
     UNIVERSE: UNIVERSE,
+    KRX_STOCKS: function () { return global.KRX_STOCKS || []; },
+    krxEntry: krxEntry,
+    krxIndex: krxIndex,
     PRESETS: PRESETS,
     DEFAULT_SIGNALS: DEFAULT_SIGNALS,
     normalizeSignals: normalizeSignals,

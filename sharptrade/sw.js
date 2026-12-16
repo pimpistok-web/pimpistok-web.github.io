@@ -1,11 +1,12 @@
 /* SharpTrade All-in-One — offline shell cache */
-var CACHE = "sharptrade-allinone-v2";
+var CACHE = "sharptrade-allinone-v3";
 var ASSETS = [
   "./",
   "./index.html",
   "./assets/app.css",
   "./assets/js/store.js",
   "./assets/js/charts.js",
+  "./assets/js/krx_index.js",
   "./assets/js/market.js",
   "./assets/js/news.js",
   "./assets/js/candles.js",

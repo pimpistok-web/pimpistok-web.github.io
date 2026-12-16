@@ -769,7 +769,43 @@ html[data-theme="light"] .ico-sun { display: block; }
 .stock-card { display: flex; flex-direction: column; gap: 12px; }
 .stock-picker { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .stock-search { display: flex; gap: 6px; flex: 1 1 260px; min-width: 0; }
+.stock-search-field { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
 .stock-search .search { flex: 1; }
+
+/* ---------- stock search autocomplete (full KRX index) ---------- */
+.stock-suggest {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 90;
+  margin: 0; padding: 5px; list-style: none;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .03) inset;
+  max-height: min(56vh, 372px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.stock-suggest[hidden] { display: none; }
+.ss-item {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 8px 10px; border-radius: 10px;
+  cursor: pointer; touch-action: manipulation;
+  transition: background .12s;
+}
+.ss-item + .ss-item { box-shadow: 0 -1px 0 var(--border-soft); }
+.ss-item:hover, .ss-item.is-cursor { background: var(--accent-soft); }
+.ss-item:active { background: var(--surface-3); }
+.ss-name {
+  flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ss-name mark { background: transparent; color: var(--accent-2); font-weight: 800; }
+.ss-code { font-family: var(--font-num); font-size: 12px; color: var(--text-2); flex: 0 0 auto; }
+.ss-board {
+  flex: 0 0 auto; font-size: 9.5px; font-weight: 800; letter-spacing: .02em;
+  color: var(--muted); background: var(--surface-3); border: 1px solid var(--border-soft);
+  border-radius: 6px; padding: 2px 6px;
+}
+.ss-empty { padding: 11px 10px; font-size: 12.5px; color: var(--muted); }
+@media (max-width: 560px) {
+  .stock-suggest { max-height: min(48vh, 300px); }
+}
 .stock-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .stock-chip {
   flex: 0 0 auto;

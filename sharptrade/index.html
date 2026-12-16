@@ -194,11 +194,13 @@
               <article class="card stock-card">
                 <div class="stock-picker">
                   <div class="stock-search">
-                    <label class="search">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
-                      <input id="stockSearch" type="search" data-i18n-ph="chart.searchPh" placeholder="종목명 또는 티커 (예: 005930, NVDA)" autocomplete="off" list="tickerList" />
-                      <datalist id="tickerList"></datalist>
-                    </label>
+                    <div class="stock-search-field">
+                      <label class="search">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+                        <input id="stockSearch" type="search" data-i18n-ph="chart.searchPh" placeholder="종목명 또는 종목코드 (예: 엑스게이트, 356680, NVDA)" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="stockSuggest" />
+                      </label>
+                      <ul class="stock-suggest" id="stockSuggest" role="listbox" aria-label="종목 검색 결과" hidden></ul>
+                    </div>
                     <button class="btn btn-ghost btn-sm" id="stockGoBtn" type="button" data-i18n="chart.load">불러오기</button>
                   </div>
                   <div class="seg" id="chartMarket" role="group" aria-label="Market">
@@ -694,7 +696,7 @@
           </div>
 
           <article class="card about-card">
-            <h2>SharpTrade All-in-One <small class="muted" id="versionLabel">v2.0.0</small></h2>
+            <h2>SharpTrade All-in-One <small class="muted" id="versionLabel">v2.1.0</small></h2>
             <p class="muted" data-i18n="about.desc">차트 · AI 시그널 · 조건검색 · 매매일지가 한 앱에 들어 있습니다. 서버 없이 동작하며 Cloudflare Pages, GitHub Pages, Vercel, Netlify 등 어떤 정적 호스팅에도 그대로 올릴 수 있습니다.</p>
             <p class="muted" data-i18n="about.data">가격 데이터는 기본적으로 앱에 내장된 180일 OHLCV 시뮬레이션입니다(오프라인·정적 호스팅에서도 동작). ‘실시간 시도’ 버튼을 누르면 공개 시세 API를 한 번 호출하고, 실패하면 자동으로 시뮬레이션으로 돌아갑니다.</p>
             <p class="muted small" data-i18n="about.disclaimer">이 앱은 투자 조언을 제공하지 않습니다. 모든 매매 판단과 결과는 사용자 본인의 책임입니다.</p>
@@ -873,6 +875,7 @@
 
   <script src="assets/js/store.js"></script>
   <script src="assets/js/charts.js"></script>
+  <script src="assets/js/krx_index.js"></script>
   <script src="assets/js/market.js"></script>
   <script src="assets/js/news.js"></script>
   <script src="assets/js/candles.js"></script>
