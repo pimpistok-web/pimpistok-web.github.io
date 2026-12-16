@@ -137,7 +137,8 @@
 
   /**
    * Render the 1920×1080 wallpaper.
-   * opts: { year, month, country, lang, ddays:[{title,date,key,daysLeft,...}], memo, today:{y,m,d}, clock, product }
+   * opts: { year, month, country, lang, ddays:[{title,date,key,daysLeft,...}], memo, today:{y,m,d}, clock, product,
+   *         photo }  // photo: optional custom background URL (blob:/data:) — falls back to the seasonal photo
    * Returns a Promise<HTMLCanvasElement>.
    */
   function render(canvas, opts) {
@@ -154,11 +155,14 @@
     var ddays = opts.ddays || [];
     var memo = (opts.memo || "").trim();
     var today = opts.today || null;
+    var customPhoto = opts.photo || "";
+    var photoSrc = customPhoto || mi.photo;
+    var themeText = customPhoto ? (I.photoTheme || getLangText(mi.theme, lang)) : getLangText(mi.theme, lang);
 
     canvas.width = W; canvas.height = H;
     var ctx = canvas.getContext("2d");
 
-    return loadImage(mi.photo).then(function (img) {
+    return loadImage(photoSrc).then(function (img) {
       // ---------- background photo ----------
       drawCover(ctx, img, W, H);
       var g = ctx.createLinearGradient(0, 0, 0, H);
@@ -186,7 +190,7 @@
 
       ctx.font = "500 30px " + FONT;
       ctx.fillStyle = "rgba(238,245,253,0.94)";
-      ctx.fillText(getLangText(mi.theme, lang), mx + 6, topY + 168);
+      ctx.fillText(themeText, mx + 6, topY + 168);
 
       // right header: clock / product label + country pill
       ctx.textAlign = "right";
@@ -477,7 +481,7 @@
         ctx.textAlign = "right";
         ctx.font = "500 17px " + FONT;
         ctx.fillStyle = "rgba(235,243,252,0.62)";
-        ctx.fillText("2027 " + getLangText(mi.theme, lang) + "  ·  1920×1080", W - 68, H - 26);
+        ctx.fillText("2027 " + themeText + "  ·  1920×1080", W - 68, H - 26);
         ctx.textAlign = "left";
       }
 

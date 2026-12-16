@@ -1,6 +1,6 @@
 # 2027 계절 달력 — Seasonal & Country-Holiday Calendar (Web App / PWA)
 
-12개월 **실제 계절 사진**(Wikimedia Commons, CC0 · Public Domain · CC BY)과 6개국 2027 공휴일, D-Day, 월별 메모를 한 화면에 담은 무의존성 정적 웹앱입니다.
+12개월 **실제 계절 사진**(Wikimedia Commons, CC0 · Public Domain · CC BY)과 6개국 2027 공휴일, D-Day, 월별 메모를 한 화면에 담은 무의존성 정적 웹앱입니다. 이제 달마다 **내 사진(가족사진·반려동물·여행 사진)**을 배경으로 넣어 나만의 2027 달력으로 꾸밀 수 있습니다.
 
 - 배포 주소: https://pimpistok-web.github.io/calendar/
 - 소스: `apps/season-calendar-web/` (GitHub Pages에는 `deploy-gh-pages/calendar/`로 복사)
@@ -10,6 +10,7 @@
 | 기능 | 설명 |
 | --- | --- |
 | 12개월 계절 사진 배경 | 1월 설원 소나무 · 2월 매화 · 3월 벚꽃(메구로강) · 4월 튤립 · 5월 초록 숲 · 6월 수국 · 7월 여름 해변 · 8월 해안 노을 · 9월 코스모스 · 10월 단풍 · 11월 늦가을 안개 · 12월 오로라와 오두막 |
+| **내 사진 배경 (내 사진으로 달력 만들기)** | 달력 상단의 **📷 내 사진 넣기 / 배경 사진 변경** 버튼으로 월별 사진을 고르면 그 달의 배경이 내 사진으로 바뀝니다. **이 사진을 12개월 모두에 적용** 체크박스(기본은 지금 보는 **이 달만**), **기본 사진으로 복원**(현재 달), **모든 달 기본 사진으로** 버튼, `내 사진` 배지 표시. PC 월페이퍼 모드·미니 위젯 툴바에서도 넣기/복원 가능. 사진은 **IndexedDB에 Blob으로 저장**(`2027-01` … `2027-12`, localStorage 5MB 한도와 무관)되고, 큰 사진은 최대 **2560px 폭 JPEG(품질 0.9)**로 자동 축소됩니다. 서버로 전송되지 않으며 오프라인에서도 유지됩니다. 메인 화면 · PC 월페이퍼 · 미니 위젯 · 1920×1080 PNG · A4 인쇄/PDF 모두에 반영되고, 사진이 없는 달은 기존 계절 사진을 그대로 씁니다. |
 | 6개국 2027 공휴일 | 🇰🇷 한국 · 🇺🇸 미국 · 🇯🇵 일본 · 🇬🇧 영국 · 🇨🇦 캐나다 · 🇦🇺 호주 — 클릭 한 번으로 전환, 국가 선택 시 기본 언어 자동 매칭 |
 | 언어 | 한국어 / English / 日本語 (수동 전환 가능) |
 | 달력 | 2027년 12개월, 월 이동(‹ ›, 방향키), 공휴일·대체공휴일·기념일 표시, 오늘 강조 |
@@ -18,9 +19,9 @@
 | 브라우저 알림 | `Notification.requestPermission()` 지원, D-7 · D-1 · D-DAY에 알림, 테스트 알림 버튼, 앱 내 D-Day 배너 |
 | PC 월페이퍼 모드 | 16:9 몰입형 화면: 계절 사진 + 디지털 시계 + 월간 달력 + 다가오는 D-Day + 하단 메모 입력 |
 | PC 미니 위젯 · 작은 창 | 상단 바에서 **작게 보기 (위젯)** ↔ **전체 화면 보기** 전환. 작게 보기에서는 최대 412px 플로팅 카드에 디지털 시계·월간 달력·D-Day·메모를 압축 표시. **작은 창으로 띄우기** 버튼으로 420×620 미니 창(`?view=pc&compact=1`)을 띄워 다른 작업 중에도 화면 모서리에 달력 위젯을 띄워 둘 수 있음 |
-| PC 배경화면 PNG | 1920×1080 `<canvas>`로 현재 달의 사진·공휴일·D-Day·메모를 그려 PNG로 저장 |
-| A4 인쇄 / PDF | `@media print` A4 가로 레이아웃 (계절 사진, 달력, 공휴일, D-Day, 메모 포함) |
-| PWA | `manifest.webmanifest`, 아이콘, 네트워크 우선 `sw.js` (`season-calendar-v2`) — 오프라인에서도 열림 |
+| PC 배경화면 PNG | 1920×1080 `<canvas>`로 현재 달의 사진(내 사진이 있으면 내 사진을 16:9 중앙 크롭) ·공휴일·D-Day·메모를 그려 PNG로 저장 |
+| A4 인쇄 / PDF | `@media print` A4 가로 레이아웃 (계절 사진 또는 내 사진, 달력, 공휴일, D-Day, 메모 포함) |
+| PWA | `manifest.webmanifest`, 아이콘, 네트워크 우선 `sw.js` (`season-calendar-v3`) — 오프라인에서도 열림 |
 
 > ℹ️ **웹 알림의 한계**: 브라우저 알림은 이 브라우저(또는 설치한 PWA·고정해 둔 탭)가 **열려 있을 때만** 표시됩니다. PC를 켤 때 자동으로 열리게 하려면 README 아래 "PC 앱처럼 쓰기" 안내나 앱 안의 설치 안내를 참고하세요.
 
@@ -58,12 +59,13 @@
 apps/season-calendar-web/
 ├── index.html
 ├── manifest.webmanifest
-├── sw.js                       # network-first, season-calendar-v2
+├── sw.js                       # network-first, season-calendar-v3
 ├── assets/
 │   ├── app.css
 │   ├── js/data.js              # 6개국 공휴일·12개월 테마·i18n(ko/en/ja)
-│   ├── js/wallpaper.js         # 1920×1080 캔버스 렌더러 (앱 내보내기·판매용 배경 공용)
-│   ├── js/app.js               # 상태·렌더링·메모·D-Day·알림·인쇄
+│   ├── js/photo-store.js       # 내 사진 IndexedDB 저장소 (Blob, 최대 2560px JPEG 축소)
+│   ├── js/wallpaper.js         # 1920×1080 캔버스 렌더러 (앱 내보내기·판매용 배경 공용, 내 사진 크롭 지원)
+│   ├── js/app.js               # 상태·렌더링·메모·D-Day·알림·내 사진·인쇄
 │   ├── icons/                  # favicon.svg, icon-192, icon-512, apple-touch-icon
 │   └── photos/                 # month_01.jpg … month_12.jpg, credits.json
 └── README.md
@@ -71,4 +73,12 @@ apps/season-calendar-web/
 
 ## 개인정보
 
-모든 메모·D-Day 데이터는 무성님 브라우저의 `localStorage`에만 저장됩니다. 서버로 전송되는 데이터는 없습니다.
+모든 메모·D-Day 데이터는 브라우저의 `localStorage`에, **내 사진**은 브라우저의 **IndexedDB(`seasonCalendarPhotos`)**에만 저장됩니다. 서버로 전송되는 데이터는 없습니다.
+
+## 내 사진 저장 방식
+
+- 저장소: IndexedDB 데이터베이스 `seasonCalendarPhotos` → 오브젝트 스토어 `photos`, 키는 `2027-01` … `2027-12`
+- 레코드: `{ key, blob, name, width, height, size, type, updatedAt }` — 이미지는 Blob 그대로 저장(오프라인 · 새로고침 후에도 유지)
+- 용량 처리: 원본이 폭 2560px 이하이고 4MB 이하면 원본 그대로, 그보다 크면 캔버스로 **최대 2560px 폭 / JPEG 품질 0.9**로 축소해 저장 (12장을 넣어도 localStorage 한도와 무관)
+- 표시: 저장된 Blob을 `URL.createObjectURL()`로 읽어 메인 배경 · PC 월페이퍼(`#pcBg`) · 미니 위젯 · 인쇄 시트(`.print-photo`)의 CSS 배경에 적용하고, PNG 내보내기는 `SeasonWallpaper.render(canvas, { photo })`에 넘겨 `drawCover`(cover, 중앙 크롭)로 1920×1080 캔버스에 그립니다
+- 기본값: 커스텀 사진이 없는 달은 `assets/photos/month_01.jpg` … `month_12.jpg` 계절 사진을 그대로 사용

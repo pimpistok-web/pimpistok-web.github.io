@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>2027 계절 달력 — Seasonal Calendar · 세계 공휴일 · D-Day · PC 배경화면</title>
-  <meta name="description" content="2027년 12개월 계절 사진 달력. 한국·미국·일본·영국·캐나다·호주 공휴일 전환, D-Day와 월별 메모, 1920×1080 PC 배경화면 PNG 저장, A4 인쇄·PDF, 오프라인 PWA." />
+  <meta name="description" content="2027년 12개월 계절 사진 달력. 내 사진(가족사진)을 달 배경으로 넣기, 한국·미국·일본·영국·캐나다·호주 공휴일 전환, D-Day와 월별 메모, 1920×1080 PC 배경화면 PNG 저장, A4 인쇄·PDF, 오프라인 PWA." />
   <meta name="theme-color" content="#0c1420" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -56,6 +56,18 @@
             </div>
             <button type="button" class="nav-arrow" id="nextMonthBtn" aria-label="다음 달">›</button>
             <button type="button" class="btn small" id="todayBtn">오늘</button>
+          </div>
+
+          <div class="photo-bar" id="photoBar" role="group" aria-labelledby="photoBarLabel">
+            <span class="sr-only" id="photoBarLabel">배경 사진 설정</span>
+            <span class="photo-badge" id="photoBadge" hidden>내 사진</span>
+            <span class="photo-name" id="photoName"></span>
+            <button type="button" class="btn small photo-btn" id="pickPhotoBtn">📷 내 사진 넣기</button>
+            <label class="photo-check" for="photoApplyAll"><input type="checkbox" id="photoApplyAll" /> <span id="photoApplyAllLbl">이 사진을 12개월 모두에 적용</span></label>
+            <button type="button" class="btn small" id="resetPhotoBtn" hidden>기본 사진으로 복원</button>
+            <button type="button" class="btn small" id="resetAllPhotosBtn" hidden>모든 달 기본 사진으로</button>
+            <input type="file" id="photoInput" accept="image/*" hidden />
+            <p class="hint photo-hint" id="photoHint"></p>
           </div>
 
           <div class="country-row" id="countryRow" role="group"></div>
@@ -152,7 +164,12 @@
     <div class="pc-shade" aria-hidden="true"></div>
 
     <div class="pc-toolbar" id="pcToolbar">
-      <button type="button" class="btn glass-btn" id="pcExitBtn">← 일반 보기</button>
+      <div class="pc-toolbar-left">
+        <button type="button" class="btn glass-btn" id="pcExitBtn">← 일반 보기</button>
+        <span class="photo-badge pc-photo-badge" id="pcPhotoBadge" hidden>내 사진</span>
+        <button type="button" class="btn glass-btn" id="pcPickPhotoBtn">📷 내 사진 넣기</button>
+        <button type="button" class="btn glass-btn" id="pcResetPhotoBtn" hidden>기본 사진으로 복원</button>
+      </div>
       <div class="pc-toolbar-right">
         <div class="seg pc-size-seg" id="pcSizeSwitch" role="group" aria-label="PC 화면 크기">
           <button type="button" id="pcCompactBtn" data-size="compact">작게 보기 (위젯)</button>
@@ -214,6 +231,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="assets/js/data.js"></script>
+  <script src="assets/js/photo-store.js"></script>
   <script src="assets/js/wallpaper.js"></script>
   <script src="assets/js/app.js"></script>
 </body>

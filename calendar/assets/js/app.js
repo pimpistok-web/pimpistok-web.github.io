@@ -76,6 +76,20 @@
     var mi = D.MONTHS[(m || state.month) - 1];
     return mi[lang || state.lang] || mi.en;
   }
+
+  /* ---------------- custom photo (IndexedDB) ---------------- */
+  var P = window.SeasonPhotos || null;
+  function photoKey(m) { return state.year + "-" + pad2(m || state.month); }
+  function customPhotoUrl(m) {
+    if (!P) return null;
+    var rec = P.get(photoKey(m));
+    return rec && rec.url ? rec.url : null;
+  }
+  function currentPhotoUrl() { return customPhotoUrl(state.month); }
+  function themeText(mi) {
+    if (currentPhotoUrl()) return t("photoTheme");
+    return mi.theme[state.lang] || mi.theme.en || mi.theme.ko;
+  }
   function countryData(code) { return D.COUNTRIES[code || state.country] || D.COUNTRIES.KR; }
   function hName(h, lang) { return h[lang || state.lang] || h.en || h.ko || h.ja || ""; }
   function hNote(h, lang) {
@@ -247,10 +261,88 @@
   /* ---------------- rendering: background & static labels ---------------- */
   function renderBackground() {
     var mi = monthInfo();
-    var url = "url('" + mi.photo + "')";
-    var bg = $("#bgLayer"); if (bg) bg.style.backgroundImage = url;
-    var pbg = $("#pcBg"); if (pbg) pbg.style.backgroundImage = url;
+    var custom = currentPhotoUrl();
+    var url = custom || mi.photo;
+    var css = 'url("' + url + '")';
+    var bg = $("#bgLayer"); if (bg) bg.style.backgroundImage = css;
+    var pbg = $("#pcBg"); if (pbg) pbg.style.backgroundImage = css;
     document.documentElement.style.setProperty("--accent", mi.accent || "#9cc4ee");
+  }
+
+  function renderPhotoUI() {
+    var has = !!currentPhotoUrl();
+    var any = !!(P && P.count && P.count() > 0);
+    var rec = P ? P.get(photoKey()) : null;
+    var pick = $("#pickPhotoBtn");
+    if (pick) pick.textContent = t(has ? "photoChange" : "photoAdd");
+    var pcPick = $("#pcPickPhotoBtn");
+    if (pcPick) pcPick.textContent = t(has ? "photoChange" : "photoAdd");
+    var reset = $("#resetPhotoBtn");
+    if (reset) { reset.hidden = !has; reset.textContent = t("photoReset"); }
+    var pcReset = $("#pcResetPhotoBtn");
+    if (pcReset) { pcReset.hidden = !has; pcReset.textContent = t("photoReset"); }
+    var resetAll = $("#resetAllPhotosBtn");
+    if (resetAll) { resetAll.hidden = !any; resetAll.textContent = t("photoResetAll"); }
+    var badge = $("#photoBadge");
+    if (badge) { badge.hidden = !has; badge.textContent = t("photoBadge"); }
+    var pcBadge = $("#pcPhotoBadge");
+    if (pcBadge) { pcBadge.hidden = !has; pcBadge.textContent = t("photoBadge"); }
+    var nameEl = $("#photoName");
+    if (nameEl) nameEl.textContent = has && rec && rec.name ? rec.name : "";
+    var applyLbl = $("#photoApplyAllLbl");
+    if (applyLbl) applyLbl.textContent = t("photoApplyAll");
+    var applyBox = $("#photoApplyAll");
+    if (applyBox) applyBox.title = t("photoApplyAllHint");
+    var hint = $("#photoHint");
+    if (hint) hint.textContent = t("photoNote");
+  }
+
+  function pickPhoto() {
+    var input = $("#photoInput");
+    if (!input) return;
+    if (!P || !P.supported()) { toast(t("photoUnsupported")); return; }
+    try { input.value = ""; } catch (e) { /* ignore */ }
+    input.click();
+  }
+
+  function onPhotoFile(file) {
+    if (!file) return;
+    if (!P || !P.supported()) { toast(t("photoUnsupported")); return; }
+    var applyBox = $("#photoApplyAll");
+    var applyAll = !!(applyBox && applyBox.checked);
+    var keys = [];
+    if (applyAll) { for (var m = 1; m <= 12; m++) keys.push(photoKey(m)); }
+    else keys.push(photoKey());
+    toast(t("photoLoading"));
+    var job = applyAll ? P.putMany(keys, file) : P.put(photoKey(), file).then(function (r) { return [r]; });
+    job.then(function () {
+      if (applyBox) applyBox.checked = false;
+      renderAll();
+      if (P && !P.lastPersisted()) toast(t("photoSessionOnly"));
+      else toast(t(applyAll ? "photoSavedAll" : "photoSaved"));
+    }).catch(function (err) {
+      try { console.warn("custom photo failed", err); } catch (e) { /* ignore */ }
+      toast(t("photoFailed"));
+    });
+  }
+
+  function resetPhoto() {
+    if (!P || !currentPhotoUrl()) return;
+    P.remove(photoKey()).then(function () {
+      renderAll();
+      toast(t("photoRestored"));
+    });
+  }
+
+  function resetAllPhotos() {
+    if (!P || P.count() === 0) return;
+    var ok = true;
+    try { ok = window.confirm(t("photoResetAllConfirm")); } catch (e) { ok = true; }
+    if (!ok) return;
+    P.clear().then(function () {
+      renderAll();
+      toast(t("photoRestoredAll"));
+    });
   }
 
   function renderStaticLabels() {
@@ -356,7 +448,7 @@
     var mi = monthInfo();
     $("#heroYear").textContent = String(state.year);
     $("#heroMonth").textContent = monthName();
-    $("#heroTheme").textContent = (mi.theme[state.lang] || mi.theme.en || mi.theme.ko);
+    $("#heroTheme").textContent = themeText(mi);
     $("#heroYear").textContent = state.year + (state.lang === "ko" ? "년" : state.lang === "ja" ? "年" : "");
 
     var wk = D.WEEKDAYS[state.lang] || D.WEEKDAYS.ko;
@@ -504,7 +596,7 @@
     var mi = monthInfo();
     $("#pcYear").textContent = state.year + (state.lang === "ko" ? "년" : state.lang === "ja" ? "年" : "");
     $("#pcMonth").textContent = monthName();
-    $("#pcTheme").textContent = (mi.theme[state.lang] || mi.theme.en || mi.theme.ko);
+    $("#pcTheme").textContent = themeText(mi);
     var c = countryData();
     $("#pcCountry").textContent = c.flag + " " + hName(c.name) + " · " + state.year;
 
@@ -585,8 +677,9 @@
     var td = todayObj();
     var memo = getMemo();
     var c = countryData();
+    var printPhoto = currentPhotoUrl() || mi.photo;
 
-    var head = '<div class="print-head"><div><div class="p-year">' + state.year + '</div><h1>' + esc(monthName()) + "</h1><p class=\"p-theme\">" + esc(mi.theme[state.lang] || mi.theme.en) + "</p></div>" +
+    var head = '<div class="print-head"><div><div class="p-year">' + state.year + '</div><h1>' + esc(monthName()) + "</h1><p class=\"p-theme\">" + esc(themeText(mi)) + "</p></div>" +
       '<div class="p-country">' + esc(hName(c.name)) + " · " + state.year + "</div></div>";
 
     var cal = '<div class="print-cal"><div class="print-cal-head">' + wk.map(function (w, i) {
@@ -633,7 +726,7 @@
     var side = '<div class="print-side">' + holBox + ddayBox + notBox + memoBox + "</div>";
 
     sheet.innerHTML = '<section class="print-page" data-month="' + state.month + '">' +
-      '<div class="print-photo" style="background-image:url(\'' + mi.photo + "')\"></div><div class=\"print-veil\"></div>" +
+      '<div class="print-photo" style="background-image:url(\'' + printPhoto + "')\"></div><div class=\"print-veil\"></div>" +
       '<div class="print-inner">' + head + '<div class="print-main">' + cal + side + "</div>" +
       '<div class="print-foot">' + esc(t("appTitle")) + " · " + esc(t("photoCredit")) + "</div></div></section>";
   }
@@ -728,7 +821,8 @@
       memo: getMemo(),
       today: { y: td.y, m: td.m, d: td.d },
       clock: clock,
-      dateLabel: dateLabel
+      dateLabel: dateLabel,
+      photo: currentPhotoUrl() || null
     };
     var status = $("#exportStatus");
     status.textContent = "";
@@ -863,6 +957,7 @@
   function renderAll() {
     renderBackground();
     renderStaticLabels();
+    renderPhotoUI();
     renderCountries();
     renderCalendar();
     renderHolidayPanel();
@@ -945,6 +1040,17 @@
     $("#notifyBtn").addEventListener("click", requestNotifyPermission);
     $("#notifyTestBtn").addEventListener("click", sendTestNotification);
 
+    // custom photos (IndexedDB)
+    $("#pickPhotoBtn").addEventListener("click", pickPhoto);
+    $("#pcPickPhotoBtn").addEventListener("click", pickPhoto);
+    $("#resetPhotoBtn").addEventListener("click", resetPhoto);
+    $("#pcResetPhotoBtn").addEventListener("click", resetPhoto);
+    $("#resetAllPhotosBtn").addEventListener("click", resetAllPhotos);
+    $("#photoInput").addEventListener("change", function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) onPhotoFile(f);
+    });
+
     // export
     $("#exportPngBtn").addEventListener("click", exportPng);
     $("#exportPrintBtn").addEventListener("click", function () { buildPrintSheet(); window.print(); });
@@ -985,6 +1091,13 @@
       });
     }
     // Expose for tests / product builder
+    var photosReady = Promise.resolve([]);
+    if (P) {
+      photosReady = P.init().then(function (keys) {
+        renderAll();
+        return keys;
+      }).catch(function () { return []; });
+    }
     window.__seasonCalendar = {
       state: state,
       setMonth: setMonth,
@@ -996,7 +1109,11 @@
       },
       getMemo: getMemo,
       buildPrintSheet: buildPrintSheet,
-      monthHolidays: monthHolidays
+      monthHolidays: monthHolidays,
+      photoKey: photoKey,
+      currentPhotoUrl: currentPhotoUrl,
+      photosReady: photosReady,
+      photos: P
     };
   }
 
