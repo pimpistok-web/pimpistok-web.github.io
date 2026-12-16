@@ -1,0 +1,893 @@
+/* =========================================================
+   해루질 올인원 — 메인 (바다 대시보드 · 검색 · 지도)
+   ========================================================= */
+(function () {
+  "use strict";
+
+  var D = window.HJ_DATA;
+  var A = window.HJ_API;
+
+  var LS = {
+    theme: "hj.theme",
+    last: "hj.lastSpot",
+    favs: "hj.favs",
+    gear: "hj.gear",
+    base: "hj.mapBase"
+  };
+
+  var state = {
+    spot: { name: "송정", area: "부산 해운대", region: "남해", lat: 35.1786, lon: 129.1997, id: "songjeong" },
+    date: A.todayISO(),
+    model: null,
+    loading: false,
+    error: "",
+    region: "전체",
+    base: "sat",
+    theme: "dark",
+    fromGeocode: false
+  };
+
+  /* ---------------- storage helpers ---------------- */
+  function getJSON(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function setJSON(key, v) {
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* ignore */ }
+  }
+  function getFavs() {
+    var f = getJSON(LS.favs, []);
+    return Array.isArray(f) ? f : [];
+  }
+  function isFav(lat, lon) {
+    return getFavs().some(function (f) {
+      return Math.abs(f.lat - lat) < 0.0008 && Math.abs(f.lon - lon) < 0.0008;
+    });
+  }
+  function addFav(item) {
+    var favs = getFavs().filter(function (f) {
+      return !(Math.abs(f.lat - item.lat) < 0.0008 && Math.abs(f.lon - item.lon) < 0.0008);
+    });
+    favs.unshift(item);
+    setJSON(LS.favs, favs.slice(0, 24));
+    renderSpotChips();
+    renderSavedPoints();
+    if (window.HJ_MAP && window.HJ_MAP.syncFavs) window.HJ_MAP.syncFavs();
+  }
+  function removeFav(lat, lon) {
+    var favs = getFavs().filter(function (f) {
+      return !(Math.abs(f.lat - lat) < 0.0008 && Math.abs(f.lon - lon) < 0.0008);
+    });
+    setJSON(LS.favs, favs);
+    renderSpotChips();
+    renderSavedPoints();
+    if (window.HJ_MAP && window.HJ_MAP.syncFavs) window.HJ_MAP.syncFavs();
+  }
+
+  /* ---------------- utils ---------------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
+  function num(v, d) {
+    if (v === null || v === undefined || !isFinite(v)) return "-";
+    return Number(v).toFixed(d === undefined ? 0 : d);
+  }
+  function toast(msg, isErr) {
+    var el = $("#toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle("err", !!isErr);
+    el.classList.add("is-on");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove("is-on"); }, 2400);
+  }
+
+  function beep(times) {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = beep._ctx || (beep._ctx = new Ctx());
+      var t0 = ctx.currentTime;
+      for (var i = 0; i < (times || 1); i++) {
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.22);
+        g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.22 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.22 + 0.16);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t0 + i * 0.22);
+        o.stop(t0 + i * 0.22 + 0.18);
+      }
+    } catch (e) { /* audio is optional */ }
+  }
+
+  /* ---------------- theme ---------------- */
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", state.theme === "dark" ? "#05121e" : "#eef6fb");
+    $("#themeBtn").textContent = state.theme === "dark" ? "🌙" : "☀️";
+  }
+
+  /* ---------------- tabs ---------------- */
+  function setView(v) {
+    $$(".view").forEach(function (el) { el.classList.toggle("is-active", el.id === "view-" + v); });
+    $$(".tabbar .tab").forEach(function (b) { b.classList.toggle("is-active", b.dataset.view === v); });
+    if (v !== "map") {
+      var mp = document.getElementById("mapPanel");
+      if (mp) mp.hidden = true;
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (v === "map") {
+      setTimeout(function () {
+        if (window.HJ_MAP) window.HJ_MAP.refresh();
+      }, 60);
+    }
+    if (v === "catch" && window.HJ_CATCH) window.HJ_CATCH.render();
+  }
+
+  /* ---------------- chips ---------------- */
+  function renderRegionChips() {
+    var box = $("#regionChips");
+    box.innerHTML = D.REGIONS.map(function (r) {
+      return '<button type="button" class="chip' + (state.region === r ? " is-active" : "") +
+        '" data-region="' + esc(r) + '">' + esc(r) + "</button>";
+    }).join("");
+    $$("#regionChips .chip").forEach(function (b) {
+      b.onclick = function () {
+        state.region = b.dataset.region;
+        renderRegionChips();
+        renderSpotChips();
+      };
+    });
+  }
+
+  function renderSpotChips() {
+    var box = $("#spotChips");
+    var favs = getFavs();
+    var list = [];
+
+    favs.forEach(function (f) {
+      list.push({ name: f.name, area: f.area || "", lat: f.lat, lon: f.lon, id: f.id || "", fav: true });
+    });
+
+    D.SPOTS.forEach(function (s) {
+      if (state.region !== "전체" && s.region !== state.region) return;
+      if (favs.some(function (f) { return Math.abs(f.lat - s.lat) < 0.0008 && Math.abs(f.lon - s.lon) < 0.0008; })) return;
+      list.push({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id, fav: false });
+    });
+
+    if (!list.length) {
+      box.innerHTML = '<span class="muted small" style="padding:6px 4px">저장된 포인트가 없습니다. 지도에서 찍어 보세요.</span>';
+      return;
+    }
+
+    box.innerHTML = list.map(function (s, i) {
+      var active = Math.abs(state.spot.lat - s.lat) < 0.0008 && Math.abs(state.spot.lon - s.lon) < 0.0008;
+      return '<button type="button" class="chip' + (active ? " is-active" : "") + '" data-i="' + i + '">' +
+        (s.fav ? '<span class="star">★</span>' : "") + esc(s.name) + "</button>";
+    }).join("");
+
+    $$("#spotChips .chip").forEach(function (b) {
+      b.onclick = function () {
+        var s = list[Number(b.dataset.i)];
+        selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id }, true);
+      };
+    });
+  }
+
+  function renderDateChips() {
+    var box = $("#dateChips");
+    var today = A.todayISO();
+    var items = [];
+    for (var i = 0; i < 7; i++) {
+      var d = A.addDays(today, i);
+      items.push('<button type="button" class="chip' + (state.date === d ? " is-active" : "") +
+        '" data-date="' + d + '">' + esc(A.fmtDayLabel(d)) + "</button>");
+    }
+    items.push('<label class="chip" style="gap:6px">📅 <input type="date" id="datePick" value="' + state.date +
+      '" min="' + today + '" max="' + A.addDays(today, 13) + '" style="border:0;background:transparent;color:inherit;font-size:12px;width:112px" /></label>');
+    box.innerHTML = items.join("");
+
+    $$("#dateChips .chip[data-date]").forEach(function (b) {
+      b.onclick = function () { setDate(b.dataset.date); };
+    });
+    var pick = $("#datePick");
+    if (pick) {
+      pick.onchange = function () { if (pick.value) setDate(pick.value); };
+    }
+  }
+
+  function setDate(d) {
+    state.date = d;
+    renderDateChips();
+    load(true);
+  }
+
+  /* ---------------- selection ---------------- */
+  function selectSpot(spot, moveMap) {
+    state.spot = spot;
+    state.fromGeocode = !!spot.fromGeocode;
+    setJSON(LS.last, spot);
+    renderSpotChips();
+    load(true);
+    if (moveMap && window.HJ_MAP) window.HJ_MAP.flyTo(spot.lat, spot.lon);
+  }
+
+  function setSpotFromPoint(lat, lon, name, area) {
+    var near = D.nearestSpot(lat, lon);
+    selectSpot({
+      name: name || (near.km < 3 ? near.spot.name : "지도 지점"),
+      area: area || (near.km < 3 ? near.spot.area : near.km.toFixed(1) + "km · " + near.spot.name + " 인근"),
+      lat: lat, lon: lon, id: near.km < 3 ? near.spot.id : ""
+    }, false);
+  }
+
+  /* ---------------- loading ---------------- */
+  function load(showSpinner) {
+    if (state.loading) return;
+    state.loading = true;
+    state.error = "";
+    if (showSpinner) {
+      $("#seaContent").innerHTML = '<div class="status"><span class="spinner"></span> ' +
+        esc(state.spot.name) + " 바다 정보를 불러오는 중…</div>";
+    }
+
+    A.load(state.spot.lat, state.spot.lon, state.date).then(function (model) {
+      state.model = model;
+      state.loading = false;
+      renderSea();
+      if (window.HJ_MAP) window.HJ_MAP.highlight(state.spot.lat, state.spot.lon);
+    }).catch(function (err) {
+      state.loading = false;
+      state.error = err && err.message ? err.message : "정보를 불러오지 못했습니다.";
+      $("#seaContent").innerHTML =
+        '<div class="card"><div class="error-box">' + esc(state.error) +
+        '</div><div style="margin-top:10px"><button class="btn btn-ghost btn-sm" id="retryBtn" type="button">다시 시도</button></div></div>';
+      var r = $("#retryBtn");
+      if (r) r.onclick = function () { load(true); };
+    });
+  }
+
+  /* ---------------- render: gauge ---------------- */
+  function gaugeSvg(safety) {
+    var r = 50, len = Math.PI * r;
+    var frac = Math.max(0.02, Math.min(1, safety.score / 100));
+    var color = { good: "var(--good)", fair: "var(--fair)", caution: "var(--caution)", danger: "var(--danger)" }[safety.cls];
+    return '<svg viewBox="0 0 120 70" aria-hidden="true">' +
+      '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="var(--surface-3)" stroke-width="11" stroke-linecap="round"/>' +
+      '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="' + color + '" stroke-width="11" stroke-linecap="round" ' +
+      'stroke-dasharray="' + len.toFixed(1) + '" stroke-dashoffset="' + (len * (1 - frac)).toFixed(1) + '"/>' +
+      '<text x="60" y="60" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="Inter, sans-serif">100</text>' +
+      "</svg>";
+  }
+
+  /* ---------------- render: tide chart ---------------- */
+  function tideSvg(model) {
+    var tide = model.tide;
+    if (!tide || tide.points.length < 4) {
+      return '<div class="status">조위 데이터가 없습니다. 예보 범위(약 7일)를 벗어난 날짜일 수 있어요.</div>';
+    }
+    var host = $("#seaContent");
+    var W = Math.max(300, Math.min(960, Math.round((host ? host.clientWidth : 360) - 36)));
+    var H = Math.max(138, Math.min(200, Math.round(W * 0.34)));
+    var padL = 10, padR = 10, padT = 22, padB = 22;
+
+    var levels = tide.points.map(function (p) { return p.level; });
+    var min = Math.min.apply(null, levels), max = Math.max.apply(null, levels);
+    var span = (max - min) || 0.2;
+    var lo = min - span * 0.2, hi = max + span * 0.2, rng = hi - lo;
+
+    function x(t) { return padL + (t / 1440) * (W - padL - padR); }
+    function y(v) { return padT + (1 - (v - lo) / rng) * (H - padT - padB); }
+
+    var d = "";
+    tide.points.forEach(function (p, i) {
+      d += (i ? " L " : "M ") + x(p.t).toFixed(1) + " " + y(p.level).toFixed(1);
+    });
+    var area = d + " L " + x(1440).toFixed(1) + " " + (H - padB) + " L " + x(0).toFixed(1) + " " + (H - padB) + " Z";
+
+    var shade = model.windows.map(function (w) {
+      var st = Math.max(0, w.t - 90), en = Math.min(1440, w.t + 90);
+      return '<rect x="' + x(st).toFixed(1) + '" y="' + padT + '" width="' + Math.max(0, x(en) - x(st)).toFixed(1) +
+        '" height="' + (H - padT - padB) + '" fill="var(--cyan)" opacity="0.09"/>';
+    }).join("");
+
+    var ticks = [0, 6, 12, 18, 24].map(function (hh) {
+      var t = hh * 60;
+      return '<line x1="' + x(t).toFixed(1) + '" y1="' + padT + '" x2="' + x(t).toFixed(1) + '" y2="' + (H - padB) +
+        '" stroke="var(--border-soft)" stroke-width="1"/>' +
+        '<text x="' + Math.min(W - 12, Math.max(12, x(t))).toFixed(1) + '" y="' + (H - 7) +
+        '" text-anchor="middle" font-size="9.5" fill="var(--muted)">' + A.fmtHM(t) + "</text>";
+    }).join("");
+
+    var marks = tide.extremes.map(function (e) {
+      var isHigh = e.type === "high";
+      var col = isHigh ? "var(--danger)" : "var(--blue)";
+      var ty = isHigh ? y(e.level) - 8 : y(e.level) + 14;
+      return '<circle cx="' + x(e.t).toFixed(1) + '" cy="' + y(e.level).toFixed(1) + '" r="3.6" fill="' + col + '"/>' +
+        '<text x="' + Math.min(W - 22, Math.max(22, x(e.t))).toFixed(1) + '" y="' + ty.toFixed(1) +
+        '" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--text-2)">' + e.hhmm + "</text>";
+    }).join("");
+
+    var nowMark = "";
+    if (model.date === A.todayISO()) {
+      var k = A.kstNow();
+      var nowM = k.getHours() * 60 + k.getMinutes();
+      nowMark = '<line x1="' + x(nowM).toFixed(1) + '" y1="' + (padT - 7) + '" x2="' + x(nowM).toFixed(1) + '" y2="' + (H - padB) +
+        '" stroke="var(--cyan)" stroke-width="1.3" stroke-dasharray="3 3"/>' +
+        '<circle cx="' + x(nowM).toFixed(1) + '" cy="' + (padT - 7) + '" r="2.6" fill="var(--cyan)"/>';
+    }
+
+    return '<svg class="tide-svg" viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H +
+      '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="조위 곡선">' +
+      '<defs><linearGradient id="tideFill" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="var(--cyan)" stop-opacity="0.34"/>' +
+      '<stop offset="100%" stop-color="var(--cyan)" stop-opacity="0.02"/></linearGradient></defs>' +
+      shade + ticks +
+      '<path d="' + area + '" fill="url(#tideFill)"/>' +
+      '<path d="' + d + '" fill="none" stroke="var(--cyan)" stroke-width="2.1" stroke-linejoin="round"/>' +
+      marks + nowMark + "</svg>";
+  }
+
+  /* ---------------- render: tide phase ---------------- */
+  function tidePhaseText(model) {
+    if (!model.tide || !model.tide.extremes.length) return "";
+    if (model.date !== A.todayISO()) return "";
+    var nowM = A.kstNow().getHours() * 60 + A.kstNow().getMinutes();
+    var next = null;
+    for (var i = 0; i < model.tide.extremes.length; i++) {
+      if (model.tide.extremes[i].t > nowM) { next = model.tide.extremes[i]; break; }
+    }
+    if (!next) return "오늘 남은 조위 이벤트가 없습니다";
+    var gap = Math.round(next.t - nowM);
+    var h = Math.floor(gap / 60), m = gap % 60;
+    var label = next.type === "high" ? "만조" : "간조";
+    return "지금은 " + (next.type === "high" ? "물이 차오르는 중" : "물이 빠지는 중") +
+      " · " + label + " " + next.hhmm + " (약 " + (h ? h + "시간 " : "") + m + "분 후)";
+  }
+
+  /* ---------------- render: sea ---------------- */
+  function renderSea() {
+    var m = state.model;
+    if (!m) return;
+    var s = m.summary || {};
+    var info = A.weatherInfo(s.code);
+    var fav = isFav(state.spot.lat, state.spot.lon);
+    var tc = m.tideClass || {};
+    var windows = m.windows || [];
+    var near = D.nearestSpot(state.spot.lat, state.spot.lon);
+    var regionLabel = near.km < 3 ? near.spot.region : "";
+    var dateLabel = state.date === A.todayISO() ? "오늘" : A.fmtDayLabel(state.date) + " (" + A.weekdayKR(state.date) + ")";
+
+    var heroHtml =
+      '<article class="card hero">' +
+        '<div class="hero-top">' +
+          '<div style="min-width:0">' +
+            '<h1 class="hero-name">' + esc(state.spot.name) + "</h1>" +
+            '<div class="hero-sub">' + esc(state.spot.area || "") + (regionLabel ? " · " + regionLabel + "권" : "") +
+              " · " + esc(dateLabel) + "</div>" +
+          "</div>" +
+          '<div class="hero-badges">' +
+            '<span class="badge ' + m.safety.cls + '">' + esc(m.safety.label) + " " + m.safety.score + "점</span>" +
+            (tc.label ? '<span class="badge tide">🌊 ' + esc(tc.label) + (tc.rangeCm ? " · 조차 " + tc.rangeCm + "cm" : "") + "</span>" : "") +
+          "</div>" +
+        "</div>" +
+
+        '<div class="gauge-row">' +
+          '<div class="gauge">' + gaugeSvg(m.safety) + '<div class="gauge-val">' + m.safety.score + '<small>/100</small></div></div>' +
+          '<div class="gauge-info">' +
+            '<div class="gauge-title">' + info.emoji + " " + esc(info.label) + " · " +
+              (s.tmin !== null && s.tmin !== undefined ? Math.round(s.tmin) + "°" : "-") + " / " +
+              (s.tmax !== null && s.tmax !== undefined ? Math.round(s.tmax) + "°" : "-") + "</div>" +
+            '<div class="gauge-reasons">' + esc(m.safety.reasons.slice(0, 3).join(" · ")) + "</div>" +
+          "</div>" +
+        "</div>" +
+
+        (tidePhaseText(m) ? '<div class="hint-row" style="font-size:12.5px;color:var(--cyan);font-weight:700">🌊 ' + esc(tidePhaseText(m)) + "</div>" : "") +
+
+        '<div class="hero-actions">' +
+          '<button class="btn btn-ghost btn-sm" id="favBtn" type="button">' + (fav ? "★ 저장됨" : "☆ 즐겨찾기") + "</button>" +
+          '<button class="btn btn-ghost btn-sm" id="catchFromSpot" type="button">🐟 조과 기록</button>' +
+          '<button class="btn btn-ghost btn-sm" id="mapFromSpot" type="button">🛰 지도에서 보기</button>' +
+          '<button class="btn btn-ghost btn-sm" id="shareBtn" type="button">↗ 공유</button>' +
+        "</div>" +
+      "</article>";
+
+    /* 골든타임 */
+    var winHtml = windows.length
+      ? '<article class="card">' +
+          '<div class="sec-title"><span>⏰ 해루질 골든타임 (간조 전후 90분)</span><span class="mono">' +
+            (m.tide ? "조차 " + m.tide.rangeCm + "cm" : "") + "</span></div>" +
+          '<div class="win-grid">' + windows.map(function (w) {
+            return '<div class="win-card">' +
+              '<div><div class="win-time">' + w.start + " ~ " + w.end + "</div>" +
+              '<div class="win-sub">' + (w.isNight ? "🌙 야간 간조" : "☀️ 주간 간조") +
+              " · 간조 " + w.lowTime + " (" + w.lowCm + "cm)</div></div>" +
+              '<span class="win-ico">' + (w.isNight ? "🔦" : "🪣") + "</span></div>";
+          }).join("") + "</div>" +
+        "</article>"
+      : '<article class="card"><div class="status">이 날짜의 간조 정보를 계산할 수 없습니다.</div></article>';
+
+    /* 조위 */
+    var tideHtml = '<article class="card">' +
+      '<div class="sec-title"><span>🌓 조위 곡선 · 고·저조</span><span class="mono">' + esc(tc.label || "") + "</span></div>" +
+      tideSvg(m) +
+      '<div class="tide-legend"><span><i class="dot high"></i>만조</span><span><i class="dot low"></i>간조</span>' +
+      '<span style="color:var(--cyan)">▮ 골든타임</span>' +
+      '<span>기준: 평균해면(MSL)</span></div>' +
+      '<div class="tide-cols">' +
+        '<div class="tide-col low"><h4>▼ 간조</h4>' +
+          (m.tide && m.tide.lows.length ? m.tide.lows.map(function (e) {
+            return '<div class="tide-item"><b>' + e.hhmm + "</b><span><b>" + e.cm + "</b>cm</span></div>";
+          }).join("") : '<div class="tide-item">정보 없음</div>') + "</div>" +
+        '<div class="tide-col high"><h4>▲ 만조</h4>' +
+          (m.tide && m.tide.highs.length ? m.tide.highs.map(function (e) {
+            return '<div class="tide-item"><b>' + e.hhmm + "</b><span><b>" + e.cm + "</b>cm</span></div>";
+          }).join("") : '<div class="tide-item">정보 없음</div>') + "</div>" +
+      "</div>" +
+      '<p class="muted small" style="margin-top:9px">조위는 Open-Meteo 해수면 모델 값입니다. 국립해양조사원 물때표와 수십 cm 차이가 날 수 있으니, 간조 30분 전에는 반드시 철수하세요.</p>' +
+    "</article>";
+
+    /* 핵심 지표 */
+    var windDeg = s.windDir;
+    var metrics = '<article class="card">' +
+      '<div class="sec-title"><span>🧭 바다 · 기상 지표</span><span class="mono">' + (m.now ? "지금" : esc(dateLabel)) + "</span></div>" +
+      '<div class="metric-grid">' +
+        metric("기온", num(m.now && m.now.temp !== null ? m.now.temp : s.tmax, 0) + "<small>°C</small>",
+          "최저 " + num(s.tmin, 0) + "° / 최고 " + num(s.tmax, 0) + "°", "🌡") +
+        metric("체감", num(m.now && m.now.feels, 0) + "<small>°C</small>",
+          m.now ? "습도 " + num(m.now.hum, 0) + "%" : "일 평균 기준", "🥶") +
+        metric("수온", num(s.sst, 1) + "<small>°C</small>", s.sst !== null && s.sst <= 10 ? "저체온 주의" : "표층 수온", "🌊") +
+        metric("바람", num(m.now && m.now.wind !== null ? m.now.wind : s.windAvg, 1) + "<small>m/s</small>",
+          compassMini(windDeg) + " " + esc(A.windDirName(windDeg)) + "풍 · 최대 " + num(s.windMax, 1) + "m/s", "💨") +
+        metric("돌풍", num(m.now && m.now.gust !== null ? m.now.gust : s.gustMax, 1) + "<small>m/s</small>",
+          (s.gustMax || 0) >= 15 ? "돌풍 주의" : "안정", "🌪") +
+        metric("파고", num(m.now && m.now.wave !== null ? m.now.wave : s.waveMax, 1) + "<small>m</small>",
+          "파주기 " + num(s.period, 0) + "s · 파향 " + esc(A.windDirName(s.waveDir)), "〰") +
+        metric("기압", num(s.press, 0) + "<small>hPa</small>",
+          s.pressTrend === null ? "추세 없음" : (s.pressTrend > 1 ? "↗ 상승 " + s.pressTrend.toFixed(1) :
+            s.pressTrend < -1 ? "↘ 하강 " + s.pressTrend.toFixed(1) : "→ 유지"), "⏱") +
+        metric("강수", num(s.pop, 0) + "<small>%</small>", "예상 " + num(s.rainSum, 1) + "mm", "☔") +
+        metric("일출 · 일몰", (m.sun.sunrise || "-") + "<small>·</small>" + (m.sun.sunset || "-"), "구름 " + num(s.cloud, 0) + "% · UV " + num(s.uv, 1), "🌅") +
+      "</div>" +
+    "</article>";
+
+    /* 시간별 */
+    var hourlyHtml = '<article class="card">' +
+      '<div class="sec-title"><span>🕒 시간대별</span><span class="mono">기온 · 바람 · 파고</span></div>' +
+      '<div class="hourly">' +
+      (m.hourly.length ? m.hourly.map(function (h, i) {
+        var w = A.weatherInfo(h.code);
+        var now = m.date === A.todayISO() && i === A.kstNow().getHours();
+        return '<div class="hour' + (now ? " is-now" : "") + '">' +
+          '<div class="h-time">' + h.time + "</div>" +
+          '<div class="h-ico">' + w.emoji + "</div>" +
+          '<div class="h-temp">' + num(h.temp, 0) + "°</div>" +
+          '<div class="h-wind">' + num(h.wind, 1) + "m/s</div>" +
+          '<div class="h-wave">' + num(h.wave, 1) + "m</div>" +
+          "</div>";
+      }).join("") : '<div class="status">시간별 자료가 없습니다.</div>') +
+      "</div></article>";
+
+    /* 7일 */
+    var daysHtml = '<article class="card">' +
+      '<div class="sec-title"><span>📅 7일 전망</span><span class="mono">안전 · 파고 · 물때</span></div>' +
+      '<div class="days">' +
+      m.days.map(function (d) {
+        var w = A.weatherInfo(d.code);
+        var sel = d.date === state.date;
+        return '<button type="button" class="day' + (sel ? " is-active" : "") + '" data-day="' + d.date + '">' +
+          '<div class="d-top"><span class="d-wd">' + A.weekdayKR(d.date) + '</span><span class="d-date">' +
+            d.date.slice(5).replace("-", "/") + "</span></div>" +
+          '<div style="display:flex;align-items:center;justify-content:space-between">' +
+            '<span class="d-ico">' + w.emoji + '</span>' +
+            '<span class="d-temp">' + num(d.tmin, 0) + '<span>/' + num(d.tmax, 0) + "</span></span>" +
+          "</div>" +
+          '<div class="d-meta"><span>🌊' + d.wave.toFixed(1) + "m</span><span>💨" + d.wind.toFixed(0) + "m/s</span></div>" +
+          '<div class="d-meta"><span>' + (d.tide ? "조차 " + d.tide.rangeCm + "cm" : "-") + "</span><span>" + num(d.pop, 0) + "%</span></div>" +
+          '<div class="d-safety ' + d.safety + '"></div>' +
+        "</button>";
+      }).join("") +
+      "</div></article>";
+
+    /* 장비 체크리스트 + 제휴 */
+    var gearState = getJSON(LS.gear, {});
+    var gearHtml = '<article class="card">' +
+      '<div class="sec-title"><span>🎒 준비물 체크리스트</span><span class="mono small">' +
+        Object.keys(gearState).filter(function (k) { return gearState[k]; }).length + "/" + D.GEAR.length + "</span></div>" +
+      '<div class="check-list">' + D.GEAR.map(function (g) {
+        var on = !!gearState[g.key];
+        return '<div class="check' + (on ? " done" : "") + '">' +
+          '<input type="checkbox" id="gear-' + g.key + '" data-gear="' + g.key + '"' + (on ? " checked" : "") + " />" +
+          '<label for="gear-' + g.key + '">' + g.icon + " " + esc(g.name) +
+            '<div class="g-why muted">' + esc(g.why) + "</div></label></div>";
+      }).join("") + "</div>" +
+      '<div class="sec-title" style="margin-top:16px"><span>장비 최저가</span><span class="muted small">제휴 링크</span></div>' +
+      '<div class="gear-grid">' + D.GEAR.slice(0, 8).map(function (g) {
+        return '<div class="gear"><span class="g-ico">' + g.icon + "</span>" +
+          '<span class="g-name">' + esc(g.name.split(" ")[0]) + "</span>" +
+          '<span class="g-why">' + esc(g.why) + "</span>" +
+          '<a href="' + D.gearLink(g) + '" target="_blank" rel="noopener sponsored">최저가 보기 →</a></div>';
+      }).join("") + "</div>" +
+    "</article>";
+
+    /* 안전 수칙 */
+    var rulesHtml = '<article class="card" id="rules">' +
+      '<div class="sec-title"><span>🛡 해루질 안전 수칙</span><span class="mono small">꼭 읽어 주세요</span></div>' +
+      '<div class="rules">' + D.SAFETY_RULES.map(function (r, i) {
+        return '<div class="rule"><span class="r-num">' + (i + 1) + "</span><div><h4>" + esc(r.t) + "</h4>" +
+          "<p>" + esc(r.d) + "</p></div></div>";
+      }).join("") + "</div></article>";
+
+    /* 물때 가이드 */
+    var guideHtml = '<article class="card" id="guide">' +
+      '<div class="sec-title"><span>📖 물때 보는 법</span></div>' +
+      '<div class="prose">' +
+        "<p><b>물때</b>는 음력과 조수 간만의 주기로 정해집니다. 보통 <b>사리(대조)</b>에는 만조와 간조의 차이가 가장 크고, <b>조금(소조)</b>에는 가장 작습니다. 갯벌 해루질은 조차가 큰 사리 물때가 유리합니다.</p>" +
+        "<p>이 앱은 선택한 날짜의 <b>조차(만조 − 간조)</b>를 앞뒤 3일과 비교해 사리·중간·조금을 표시합니다. 절대적인 수치가 아니라 상대적인 분류이니, 옆 동네 물때표와 함께 보세요.</p>" +
+        "<p><b>골든타임</b>은 간조 시각 전후 90분입니다. 물이 가장 낮을 때 갯벌이 넓게 드러나지만, 그때부터 다시 물이 차오르기 시작한다는 뜻이기도 합니다. 간조 30분 전 철수를 원칙으로 하세요.</p>" +
+        "<p>안전 점수는 <b>파고 · 풍속 · 돌풍 · 강수확률 · 기온 · 수온 · 시정</b>을 종합해 0~100점으로 계산합니다. 80점 이상이면 좋음, 65점 이상 양호, 45점 이상 주의, 그 아래는 입수를 권하지 않습니다.</p>" +
+      "</div></article>";
+
+    /* FAQ */
+    var faqHtml = '<article class="card faq">' +
+      '<div class="sec-title"><span>❓ 자주 묻는 질문</span></div>' +
+      "<details><summary>물때표와 조위가 왜 조금 다른가요?</summary><p>국립해양조사원 물때표는 각 항의 관측값을 기반으로 하고, 이 앱은 Open-Meteo의 전지구 해수면 모델 값을 사용합니다. 수십 cm의 차이가 날 수 있어, 안전을 위해 여유 있게 판단하는 것이 좋습니다.</p></details>" +
+      "<details><summary>예보가 없는 날짜는 어떻게 하나요?</summary><p>해양 예보는 약 7~10일 앞까지 제공됩니다. 그 이후 날짜는 조위·파고가 비어 있을 수 있습니다.</p></details>" +
+      "<details><summary>인터넷 없이도 쓸 수 있나요?</summary><p>앱 화면은 오프라인에서도 열리지만, 날씨·조위는 실시간 데이터라 인터넷이 필요합니다. 한 번 조회한 값은 화면에 남아 있습니다.</p></details>" +
+      "<details><summary>조과 기록은 어디에 저장되나요?</summary><p>사용 중인 브라우저(localStorage)에만 저장됩니다. 서버로 전송되지 않으며, CSV·JSON으로 백업할 수 있습니다.</p></details>" +
+    "</article>";
+
+    var adTop = '<div class="ad-slot" data-ad="sea-top">광고 영역 · AdSense 코드 삽입 위치</div>';
+    var adBottom = '<div class="ad-slot" data-ad="sea-bottom">광고 영역 · AdSense 코드 삽입 위치</div>';
+
+    $("#seaContent").innerHTML = heroHtml + winHtml + tideHtml + metrics + hourlyHtml + adTop +
+      daysHtml + gearHtml + adBottom + rulesHtml + guideHtml + faqHtml;
+
+    bindSeaActions();
+  }
+
+  function metric(label, value, sub, icon) {
+    return '<div class="metric"><div class="metric-label">' + icon + " " + esc(label) + "</div>" +
+      '<div class="metric-value">' + value + "</div>" +
+      '<div class="metric-sub">' + sub + "</div></div>";
+  }
+
+  function compassMini(deg) {
+    if (deg === null || deg === undefined) return "";
+    return '<span class="compass"><svg viewBox="0 0 24 24" style="transform:rotate(' + A.windArrow(deg) + 'deg)">' +
+      '<path d="M12 3 L16 18 L12 15 L8 18 Z" fill="var(--cyan)"/></svg></span>';
+  }
+
+  function bindSeaActions() {
+    var favBtn = $("#favBtn");
+    if (favBtn) {
+      favBtn.onclick = function () {
+        if (isFav(state.spot.lat, state.spot.lon)) {
+          removeFav(state.spot.lat, state.spot.lon);
+          toast("즐겨찾기에서 삭제했습니다.");
+        } else {
+          addFav({ name: state.spot.name, area: state.spot.area, lat: state.spot.lat, lon: state.spot.lon, id: state.spot.id || "" });
+          toast("즐겨찾기에 저장했습니다.");
+        }
+        renderSea();
+      };
+    }
+
+    var gearBox = $("#seaContent");
+    $$("[data-gear]", gearBox).forEach(function (cb) {
+      cb.onchange = function () {
+        var st = getJSON(LS.gear, {});
+        st[cb.dataset.gear] = cb.checked;
+        setJSON(LS.gear, st);
+        var row = cb.closest(".check");
+        if (row) row.classList.toggle("done", cb.checked);
+      };
+    });
+
+    $$("[data-day]", gearBox).forEach(function (b) {
+      b.onclick = function () { setDate(b.dataset.day); };
+    });
+
+    var cfs = $("#catchFromSpot");
+    if (cfs) cfs.onclick = function () {
+      if (window.HJ_CATCH) window.HJ_CATCH.openSheet({
+        spot: state.spot.name + (state.spot.area ? " · " + state.spot.area : ""),
+        date: state.date,
+        tide: (state.model && state.model.tideClass ? state.model.tideClass.label : "")
+      });
+    };
+
+    var mfs = $("#mapFromSpot");
+    if (mfs) mfs.onclick = function () {
+      setView("map");
+      if (window.HJ_MAP) window.HJ_MAP.flyTo(state.spot.lat, state.spot.lon);
+    };
+
+    var sb = $("#shareBtn");
+    if (sb) sb.onclick = function () { shareCurrent(); };
+  }
+
+  function shareCurrent() {
+    var m = state.model;
+    var text = state.spot.name + " · " + A.fmtDayLabel(state.date) +
+      (m ? " · " + m.tideClass.label + " · " + m.safety.label + " " + m.safety.score + "점" : "");
+    var url = location.href.split("#")[0] + "?lat=" + state.spot.lat.toFixed(4) + "&lon=" + state.spot.lon.toFixed(4) +
+      "&name=" + encodeURIComponent(state.spot.name) + "&date=" + state.date;
+    if (navigator.share) {
+      navigator.share({ title: "해루질 올인원", text: text, url: url }).catch(function () {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(text + "\n" + url).then(function () {
+        toast("링크를 복사했습니다.");
+      }).catch(function () { toast(url); });
+    } else {
+      toast(url);
+    }
+  }
+
+  /* ---------------- search ---------------- */
+  var searchTimer = null;
+
+  function renderSuggest(items, isGeo) {
+    var box = $("#suggest");
+    if (!items.length) {
+      box.hidden = true;
+      return;
+    }
+    box.innerHTML = items.map(function (s, i) {
+      return '<button type="button" data-i="' + i + '">' +
+        '<span class="s-ico">' + (isGeo ? "📍" : "🌊") + "</span>" +
+        '<span><span class="s-name">' + esc(s.name) + '</span><br><span class="s-area">' + esc(s.area || "") +
+        (s.dist !== undefined ? " · " + s.dist.toFixed(1) + "km" : "") + "</span></span></button>";
+    }).join("");
+    box.hidden = false;
+    $$("#suggest button").forEach(function (b) {
+      b.onclick = function () {
+        var s = items[Number(b.dataset.i)];
+        box.hidden = true;
+        $("#q").value = s.name;
+        selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true }, true);
+        if (window.HJ_MAP) window.HJ_MAP.flyTo(s.lat, s.lon);
+      };
+    });
+  }
+
+  function localMatches(q) {
+    var t = q.trim().toLowerCase();
+    if (!t) return D.SPOTS.slice(0, 8);
+    return D.SPOTS.filter(function (s) {
+      return (s.name + " " + s.area + " " + s.region + " " + s.targets.join(" ")).toLowerCase().indexOf(t) !== -1;
+    }).slice(0, 8).map(function (s) {
+      return { name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id };
+    });
+  }
+
+  function doSearch(q) {
+    var local = localMatches(q);
+    if (local.length) {
+      renderSuggest(local, false);
+      return;
+    }
+    renderSuggest([{ name: "검색 중…", area: "Open-Meteo 지오코딩" }], true);
+    A.geocode(q).then(function (res) {
+      if (!res.length) {
+        $("#suggest").innerHTML = '<div style="padding:12px;font-size:13px;color:var(--muted)">' +
+          "‘" + esc(q) + "’ 결과가 없습니다. 해변 이름이나 동네를 조금 더 자세히 적어 보세요.</div>";
+        $("#suggest").hidden = false;
+        return;
+      }
+      renderSuggest(res, true);
+    });
+  }
+
+  function ui_isSeaVisible() {
+    var v = document.getElementById("view-sea");
+    return !!(v && v.classList.contains("is-active"));
+  }
+
+  function gps() {
+    if (!navigator.geolocation) {
+      toast("이 브라우저에서는 위치를 쓸 수 없습니다.", true);
+      return;
+    }
+    toast("현재 위치를 확인하는 중…");
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      var near = D.nearestSpot(lat, lon);
+      setSpotFromPoint(lat, lon,
+        near.km < 25 ? near.spot.name : "내 위치",
+        near.km < 25 ? near.spot.area : "GPS " + lat.toFixed(3) + ", " + lon.toFixed(3));
+      if (window.HJ_MAP) window.HJ_MAP.flyTo(lat, lon);
+      toast(near.km < 25 ? "가까운 포인트: " + near.spot.name : "현재 위치 기준으로 조회합니다.");
+    }, function () {
+      toast("위치 권한이 거부되었습니다. 브라우저 설정에서 허용해 주세요.", true);
+    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+  }
+
+  /* ---------------- saved points ---------------- */
+  function renderSavedPoints() {
+    var box = $("#mapSaved");
+    if (!box) return;
+    var favs = getFavs();
+    if (!favs.length) {
+      box.innerHTML = '<div class="muted small" style="padding:8px 2px">아직 저장한 지점이 없습니다. 지도에서 지점을 찍고 <b>즐겨찾기 저장</b>을 눌러 보세요.</div>';
+      return;
+    }
+    box.innerHTML = favs.map(function (f, i) {
+      return '<div class="saved-item">' +
+        '<span>📌</span><span style="min-width:0"><span class="s-name">' + esc(f.name) + "</span><br>" +
+        '<span class="s-coord">' + esc(f.area || "") + " · " + f.lat.toFixed(4) + ", " + f.lon.toFixed(4) + "</span></span>" +
+        '<button class="btn btn-ghost btn-sm" data-goto="' + i + '">보기</button>' +
+        '<button class="btn btn-ghost btn-sm" data-del="' + i + '">✕</button>' +
+      "</div>";
+    }).join("");
+
+    $$("#mapSaved [data-goto]").forEach(function (b) {
+      b.onclick = function () {
+        var f = favs[Number(b.dataset.goto)];
+        selectSpot({ name: f.name, area: f.area, lat: f.lat, lon: f.lon, id: f.id || "" }, true);
+        setView("sea");
+      };
+    });
+    $$("#mapSaved [data-del]").forEach(function (b) {
+      b.onclick = function () {
+        var f = favs[Number(b.dataset.del)];
+        removeFav(f.lat, f.lon);
+        toast("삭제했습니다.");
+      };
+    });
+  }
+
+  /* ---------------- URL params ---------------- */
+  function readParams() {
+    try {
+      var p = new URLSearchParams(location.search);
+      var lat = parseFloat(p.get("lat"));
+      var lon = parseFloat(p.get("lon"));
+      var name = p.get("name");
+      var date = p.get("date");
+      if (isFinite(lat) && isFinite(lon)) {
+        state.spot = { name: name || "공유 지점", area: "", lat: lat, lon: lon, id: "" };
+      }
+      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) state.date = date;
+      return !!state.spot;
+    } catch (e) { return false; }
+  }
+
+  /* ---------------- init ---------------- */
+  function init() {
+    state.theme = getJSON(LS.theme, "dark") === "light" ? "light" : "dark";
+    state.base = getJSON(LS.base, "sat") === "osm" ? "osm" : "sat";
+    applyTheme();
+
+    var last = getJSON(LS.last, null);
+    if (last && isFinite(last.lat)) {
+      state.spot = {
+        name: last.name || "저장 지점", area: last.area || "",
+        lat: last.lat, lon: last.lon, id: last.id || ""
+      };
+    }
+    readParams();
+
+    $("#themeBtn").onclick = function () {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      setJSON(LS.theme, state.theme);
+      applyTheme();
+    };
+
+    $$(".tabbar .tab").forEach(function (b) {
+      b.onclick = function () { setView(b.dataset.view); };
+    });
+
+    renderRegionChips();
+    renderSpotChips();
+    renderDateChips();
+    renderSavedPoints();
+
+    $("#gpsBtn").onclick = gps;
+
+    /* PWA 설치 버튼 */
+    var deferredPrompt = null;
+    var installBtn = $("#installBtn");
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installBtn) installBtn.hidden = false;
+    });
+    if (installBtn) {
+      installBtn.onclick = function () {
+        if (!deferredPrompt) {
+          toast("브라우저 메뉴에서 ‘홈 화면에 추가’를 선택하세요.");
+          return;
+        }
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function () {
+          deferredPrompt = null;
+          installBtn.hidden = true;
+        }).catch(function () {});
+      };
+    }
+    window.addEventListener("appinstalled", function () {
+      if (installBtn) installBtn.hidden = true;
+    });
+
+    $("#searchForm").onsubmit = function (e) {
+      e.preventDefault();
+      var q = $("#q").value.trim();
+      if (!q) return;
+      var local = localMatches(q);
+      if (local.length === 1) {
+        var s = local[0];
+        $("#suggest").hidden = true;
+        selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id }, true);
+      } else {
+        doSearch(q);
+      }
+    };
+
+    var qInput = $("#q");
+    qInput.addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      var v = qInput.value.trim();
+      if (v.length < 1) { $("#suggest").hidden = true; return; }
+      searchTimer = setTimeout(function () { doSearch(v); }, 260);
+    });
+    qInput.addEventListener("focus", function () {
+      if (qInput.value.trim()) doSearch(qInput.value.trim());
+    });
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest(".search-wrap")) $("#suggest").hidden = true;
+    });
+
+    $("#mapClearBtn").onclick = function () {
+      if (!getFavs().length) return;
+      if (!confirm("저장한 포인트를 모두 삭제할까요?")) return;
+      setJSON(LS.favs, []);
+      renderSavedPoints();
+      renderSpotChips();
+      toast("모두 삭제했습니다.");
+    };
+
+    if (window.HJ_MAP) window.HJ_MAP.init({ state: state, onPick: setSpotFromPoint });
+
+    var lastW = window.innerWidth;
+    var rz;
+    window.addEventListener("resize", function () {
+      clearTimeout(rz);
+      rz = setTimeout(function () {
+        if (Math.abs(window.innerWidth - lastW) < 40) return;
+        lastW = window.innerWidth;
+        if (state.model && ui_isSeaVisible()) renderSea();
+        if (window.HJ_MAP) window.HJ_MAP.refresh();
+      }, 250);
+    });
+
+    load(true);
+
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+  }
+
+  /* ---------------- expose for other modules ---------------- */
+  window.HJ = {
+    $: $, $$: $$, esc: esc, toast: toast, beep: beep,
+    state: state,
+    getFavs: getFavs, addFav: addFav, isFav: isFav,
+    setView: setView,
+    setSpotFromPoint: setSpotFromPoint,
+    fmtDayLabel: A.fmtDayLabel
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

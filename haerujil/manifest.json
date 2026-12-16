@@ -1,0 +1,22 @@
+{
+  "name": "해루질 올인원 — 물때·바다날씨·지도·조과",
+  "short_name": "해루질",
+  "description": "물때와 조위 곡선, 바다 날씨, 입수 안전 점수, 위성지도 포인트, 조과 기록, 숨참기 타이머를 한 화면에.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05121e",
+  "theme_color": "#05121e",
+  "lang": "ko",
+  "categories": ["weather", "navigation", "sports", "utilities"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "지도", "url": "./index.html#map" },
+    { "name": "조과 기록", "url": "./index.html#catch" }
+  ]
+}

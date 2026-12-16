@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>무성님의 웹앱 — SharpTrade · 해루질 올인원</title>
+<meta name="description" content="SharpTrade 주식 차트·AI 시그널·매매일지와 해루질 올인원 — 물때·바다날씨·위성지도·조과기록·숨참기 타이머." />
+<meta name="theme-color" content="#0b0f17" />
+<style>
+  :root {
+    --bg: #070a10;
+    --bg2: #0e1522;
+    --card: rgba(255, 255, 255, 0.04);
+    --line: rgba(255, 255, 255, 0.10);
+    --text: #eef2f8;
+    --muted: #93a0b4;
+    --green: #22c55e;
+    --blue: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100svh;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(34, 197, 94, 0.16), transparent 60%),
+      radial-gradient(900px 500px at 95% 0%, rgba(56, 189, 248, 0.16), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 28px 18px 44px;
+  }
+  main { width: 100%; max-width: 520px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12.5px; letter-spacing: .04em; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+    background: rgba(255,255,255,.03);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+  h1 { font-size: 26px; line-height: 1.28; margin: 18px 0 8px; letter-spacing: -0.02em; }
+  h1 span { color: var(--muted); font-weight: 500; }
+  p.lead { color: var(--muted); font-size: 14.5px; line-height: 1.65; margin: 0 0 24px; }
+
+  a.app-card {
+    display: block; text-decoration: none; color: inherit;
+    background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+    border: 1px solid var(--line); border-radius: 20px;
+    padding: 18px 18px 16px; margin-bottom: 14px;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+  a.app-card:active { transform: scale(.985); }
+  @media (hover: hover) {
+    a.app-card:hover { border-color: rgba(255,255,255,.28); background: rgba(255,255,255,.07); }
+  }
+  .card-top { display: flex; align-items: center; gap: 13px; margin-bottom: 10px; }
+  .icon {
+    width: 48px; height: 48px; border-radius: 14px; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 23px;
+    border: 1px solid var(--line);
+  }
+  .icon.green { background: rgba(34, 197, 94, .14); }
+  .icon.blue { background: rgba(56, 189, 248, .14); }
+  .card-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .card-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .card-desc { font-size: 13.5px; color: #c7d0dd; line-height: 1.6; margin: 0 0 12px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tag { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; }
+  .open {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 14px; font-weight: 700;
+  }
+  .open.green { color: var(--green); }
+  .open.blue { color: var(--blue); }
+  footer { margin-top: 22px; text-align: center; font-size: 12px; color: #6b778a; line-height: 1.7; }
+  .hint {
+    margin-top: 18px; border: 1px dashed var(--line); border-radius: 14px;
+    padding: 12px 14px; font-size: 12.5px; color: var(--muted); line-height: 1.65;
+  }
+</style>
+</head>
+<body>
+<main>
+  <span class="eyebrow"><span class="dot"></span> 무성님의 개인 웹앱 2종 · 무료 호스팅</span>
+  <h1>폰에서 바로 여는<br /><span>두 개의 올인원 웹앱</span></h1>
+  <p class="lead">
+    아래 카드를 누르면 바로 실행됩니다. 크롬 메뉴의 <strong>「홈 화면에 추가」</strong>를 누르면
+    일반 앱처럼 바탕화면 아이콘으로도 쓸 수 있어요.
+  </p>
+
+  <a class="app-card" href="./haerujil/">
+    <div class="card-top">
+      <div class="icon blue">🌊</div>
+      <div>
+        <div class="card-title">해루질 올인원</div>
+        <div class="card-sub">물때 · 바다날씨 · 위성지도 · 조과 · 숨참기</div>
+      </div>
+    </div>
+    <p class="card-desc">
+      간조·만조 시각과 조위 곡선, 파고·풍속·수온, 입수 안전 점수, 위성지도 포인트 저장,
+      조과 기록장, CO₂/O₂ 숨참기 타이머를 한 화면에.
+    </p>
+    <div class="tags">
+      <span class="tag">전국 40개 스팟</span>
+      <span class="tag">실시간 바다날씨</span>
+      <span class="tag">오프라인 PWA</span>
+    </div>
+    <span class="open blue">해루질 앱 열기 →</span>
+  </a>
+
+  <a class="app-card" href="./sharptrade/">
+    <div class="card-top">
+      <div class="icon green">📈</div>
+      <div>
+        <div class="card-title">SharpTrade 올인원</div>
+        <div class="card-sub">차트 · AI 시그널 · 조건검색 · 매매일지 · 계산기</div>
+      </div>
+    </div>
+    <p class="card-desc">
+      국내·미국 주식 캔들차트와 보조지표 설정, 기술적 시그널 점수, 다중 조건검색기,
+      매매일지와 포지션·물타기 계산기까지 하나로.
+    </p>
+    <div class="tags">
+      <span class="tag">KR · US 주식</span>
+      <span class="tag">RSI · MACD · 볼린저</span>
+      <span class="tag">데이터 JSON/CSV 백업</span>
+    </div>
+    <span class="open green">SharpTrade 열기 →</span>
+  </a>
+
+  <div class="hint">
+    💡 <strong>앱 설치 팁</strong> — 안드로이드 크롬: 주소창 오른쪽 <strong>⋮</strong> → <strong>홈 화면에 추가</strong>.
+    두 앱 모두 데이터는 무성님 폰 브라우저 안에만 저장되고 바깥으로 나가지 않습니다.
+  </div>
+
+  <footer>
+    SharpTrade · 해루질 올인원 — 무성님 전용 웹앱 · GitHub Pages 무료 호스팅
+  </footer>
+</main>
+</body>
+</html>

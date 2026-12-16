@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SharpTrade All-in-One — 차트 · AI 시그널 · 조건검색 · 매매일지</title>
+  <meta name="description" content="SharpTrade All-in-One: 인터랙티브 캔들 차트, 기술적 지표 설정, AI 기술적 시그널 분석, 다중 조건 주식 검색기, 매매일지와 리스크 계산기를 하나로. 국내·미국 주식 지원." />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <meta property="og:title" content="SharpTrade All-in-One — Chart · AI Signal · Screener · Journal" />
+  <meta property="og:description" content="Interactive candlestick chart, technical indicator settings, AI-style signal score, multi-condition stock screener and a trading journal in one static app." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ============ SIDEBAR (desktop) ============ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28"><path d="M4 23 L12 14 L18 19 L28 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="7" r="2.6" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>SharpTrade</strong>
+          <small data-i18n="brand.tagline">올인원 차트 · 시그널</small>
+        </span>
+      </div>
+
+      <nav class="nav" aria-label="Main">
+        <button class="nav-item is-active" data-view="dashboard" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          <span data-i18n="nav.dashboard">대시보드</span>
+        </button>
+        <button class="nav-item" data-view="chart" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18V9M8 18V5M12 18v-6M16 18V7M20 18v-4"/><path d="M3 21h18" stroke-linecap="round"/></svg>
+          <span data-i18n="nav.chart">차트 · AI 시그널</span>
+        </button>
+        <button class="nav-item" data-view="screener" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8.6 11.2l1.7 1.7 3.1-3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span data-i18n="nav.screener">조건검색기</span>
+        </button>
+        <button class="nav-item" data-view="trades" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="20" cy="18" r="1.6" fill="currentColor" stroke="none"/></svg>
+          <span data-i18n="nav.trades">매매일지</span>
+          <em class="nav-count" id="navTradeCount">0</em>
+        </button>
+        <button class="nav-item" data-view="calc" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h2M8 16h2M14 12h2M14 16h2"/></svg>
+          <span data-i18n="nav.calc">계산기</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button class="nav-item nav-sub" data-view="settings" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/></svg>
+          <span data-i18n="nav.settings">설정 · 데이터</span>
+        </button>
+        <div class="data-note" id="sideDataNote">
+          <span class="dot"></span>
+          <span data-i18n="side.dataNote">가격 데이터: 내장 시뮬레이션 180일</span>
+        </div>
+        <p class="foot-note" data-i18n="foot.local">데이터는 이 브라우저에만 저장됩니다.</p>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar-title">
+          <h1 id="viewTitle" data-i18n="nav.dashboard">대시보드</h1>
+          <p id="viewSub" data-i18n="dash.sub">성과 요약 · 오늘의 시그널</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="seg" id="langToggle" role="group" aria-label="Language">
+            <button type="button" data-lang="ko" class="is-active">KO</button>
+            <button type="button" data-lang="en">EN</button>
+          </div>
+          <div class="seg" id="ccyToggle" role="group" aria-label="Currency">
+            <button type="button" data-ccy="KRW" class="is-active">₩</button>
+            <button type="button" data-ccy="USD">$</button>
+          </div>
+          <button class="icon-btn" id="themeBtn" type="button" title="Theme" aria-label="Toggle theme">
+            <svg class="ico-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg>
+            <svg class="ico-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>
+          </button>
+          <button class="icon-btn" id="settingsBtn" type="button" title="Settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/></svg>
+          </button>
+          <button class="btn btn-primary" id="addTradeBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            <span data-i18n="trade.add">매매 추가</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="content">
+        <!-- ================= DASHBOARD ================= -->
+        <section class="view is-active" id="view-dashboard">
+          <div class="kpi-grid">
+            <article class="kpi" data-tone="pnl">
+              <header><span data-i18n="kpi.net">순손익</span><i class="kpi-ico">Σ</i></header>
+              <strong class="kpi-value" id="kpiNet">—</strong>
+              <footer><span id="kpiNetSub" class="muted">—</span></footer>
+            </article>
+            <article class="kpi" data-tone="win">
+              <header><span data-i18n="kpi.winrate">승률</span><i class="kpi-ico">%</i></header>
+              <strong class="kpi-value" id="kpiWin">—</strong>
+              <footer><span id="kpiWinSub" class="muted">—</span></footer>
+            </article>
+            <article class="kpi" data-tone="pf">
+              <header><span data-i18n="kpi.profitFactor">손익비 (PF)</span><i class="kpi-ico">÷</i></header>
+              <strong class="kpi-value" id="kpiPF">—</strong>
+              <footer><span id="kpiPFSub" class="muted">—</span></footer>
+            </article>
+            <article class="kpi" data-tone="r">
+              <header><span data-i18n="kpi.avgR">평균 R</span><i class="kpi-ico">R</i></header>
+              <strong class="kpi-value" id="kpiR">—</strong>
+              <footer><span id="kpiRSub" class="muted">—</span></footer>
+            </article>
+          </div>
+
+          <!-- 오늘의 기술적 시그널 Top 5 -->
+          <article class="card signal-strip-card">
+            <header class="card-head">
+              <div>
+                <h2 data-i18n="strip.title">오늘의 기술적 시그널 포착 Top 5</h2>
+                <p class="muted" data-i18n="strip.sub">국내 + 미국 · 지표 계산 점수 상위 종목 (클릭하면 차트로 이동)</p>
+              </div>
+              <button class="link-btn" data-view="screener" type="button" data-i18n="strip.all">전체 보기 →</button>
+            </header>
+            <div class="signal-strip" id="signalStrip"></div>
+          </article>
+
+          <div class="chart-grid">
+            <article class="card">
+              <header class="card-head">
+                <div>
+                  <h2 data-i18n="dash.monthly">월별 손익</h2>
+                  <p class="muted" data-i18n="dash.monthlySub">최근 6개월, 청산 기준</p>
+                </div>
+                <span class="pill" id="monthlyPill">—</span>
+              </header>
+              <div class="chart-slot" id="monthlyChart"></div>
+            </article>
+            <article class="card">
+              <header class="card-head">
+                <div>
+                  <h2 data-i18n="dash.equity">누적 자산 곡선</h2>
+                  <p class="muted" data-i18n="dash.equitySub">누적 순손익 (단위: 표시 통화)</p>
+                </div>
+                <span class="pill" id="equityPill">—</span>
+              </header>
+              <div class="chart-slot" id="equityChart"></div>
+            </article>
+          </div>
+
+          <div class="dash-bottom">
+            <article class="card">
+              <header class="card-head">
+                <h2 data-i18n="dash.recent">최근 매매</h2>
+                <button class="link-btn" data-view="trades" type="button" data-i18n="dash.viewAll">전체 보기 →</button>
+              </header>
+              <div id="recentList" class="row-list"></div>
+            </article>
+            <article class="card card-insight">
+              <header class="card-head">
+                <h2 data-i18n="dash.stats">성과 요약</h2>
+              </header>
+              <dl class="stat-list" id="statList"></dl>
+            </article>
+          </div>
+
+          <article class="card empty-card" id="dashEmpty" hidden>
+            <h2 data-i18n="empty.title">아직 기록이 없습니다</h2>
+            <p class="muted" data-i18n="empty.desc">첫 매매를 기록하거나 데모 데이터로 화면을 미리 확인해 보세요.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" data-action="add" type="button" data-i18n="trade.add">매매 추가</button>
+              <button class="btn btn-ghost" data-action="demo" type="button" data-i18n="empty.demo">데모 데이터 불러오기</button>
+            </div>
+          </article>
+        </section>
+
+        <!-- ================= CHART · AI SIGNAL ================= -->
+        <section class="view" id="view-chart">
+          <div class="chart-layout">
+            <div class="chart-main">
+              <article class="card stock-card">
+                <div class="stock-picker">
+                  <div class="stock-search">
+                    <label class="search">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+                      <input id="stockSearch" type="search" data-i18n-ph="chart.searchPh" placeholder="종목명 또는 티커 (예: 005930, NVDA)" autocomplete="off" list="tickerList" />
+                      <datalist id="tickerList"></datalist>
+                    </label>
+                    <button class="btn btn-ghost btn-sm" id="stockGoBtn" type="button" data-i18n="chart.load">불러오기</button>
+                  </div>
+                  <div class="seg" id="chartMarket" role="group" aria-label="Market">
+                    <button type="button" data-market="KR" class="is-active">국내</button>
+                    <button type="button" data-market="US">미국</button>
+                  </div>
+                </div>
+                <div class="stock-chips" id="stockChips"></div>
+
+                <div class="chart-head">
+                  <div class="chart-title">
+                    <h2 id="chartName">삼성전자</h2>
+                    <span class="code-tag" id="chartCode">005930 · KOSPI</span>
+                    <span class="data-badge" id="dataBadge">시뮬레이션</span>
+                  </div>
+                  <div class="chart-quote">
+                    <strong id="chartPrice">—</strong>
+                    <span id="chartChange" class="muted">—</span>
+                  </div>
+                </div>
+
+                <div class="chart-toolbar">
+                  <div class="seg seg-tf" id="timeframe" role="group" aria-label="Timeframe">
+                    <button type="button" data-bars="22">1M</button>
+                    <button type="button" data-bars="63" class="is-active">3M</button>
+                    <button type="button" data-bars="126">6M</button>
+                  </div>
+                  <div class="ind-toggles" id="indToggles">
+                    <button type="button" class="ind on" data-ind="ma5">MA5</button>
+                    <button type="button" class="ind on" data-ind="ma20">MA20</button>
+                    <button type="button" class="ind on" data-ind="ma60">MA60</button>
+                    <button type="button" class="ind" data-ind="ma120">MA120</button>
+                    <button type="button" class="ind" data-ind="bb">볼린저</button>
+                    <button type="button" class="ind on" data-ind="vol">거래량</button>
+                    <button type="button" class="ind on" data-ind="rsi">RSI</button>
+                    <button type="button" class="ind on" data-ind="macd">MACD</button>
+                    <button type="button" class="ind on ind-ai" data-ind="markers">AI 시그널</button>
+                  </div>
+                  <div class="chart-btns">
+                    <button class="btn btn-ghost btn-sm live-btn" id="liveBtn" type="button" data-i18n="chart.live">실시간 시도</button>
+                    <button class="btn btn-ghost btn-sm cfg-btn" id="sigCfgBtn" type="button" data-i18n="sig.cfgBtn">신호 기준</button>
+                  </div>
+                </div>
+                <div class="cfg-chip-row">
+                  <span class="cfg-chip" id="cfgChip">RSI 30 / 70 · 거래량 200% · MA · BB</span>
+                </div>
+
+                <div class="chart-wrap">
+                  <canvas id="chartCanvas" class="chart-canvas"></canvas>
+                  <div class="chart-tip" id="chartTip" hidden></div>
+                </div>
+                <div class="chart-legend" id="chartLegend"></div>
+              </article>
+
+              <article class="card signal-history">
+                <header class="card-head">
+                  <div>
+                    <h2 data-i18n="sig.history">최근 매수 · 매도 신호</h2>
+                    <p class="muted" data-i18n="sig.historySub">현재 설정한 신호 기준으로 계산된 최근 60봉 내 신호</p>
+                  </div>
+                  <span class="pill" id="historyPill">—</span>
+                </header>
+                <div class="hist-list" id="signalHistory"></div>
+              </article>
+            </div>
+
+            <aside class="chart-side">
+              <article class="card signal-card">
+                <header class="card-head">
+                  <div>
+                    <h2 data-i18n="sig.title">AI 기술적 시그널 분석</h2>
+                    <p class="muted" data-i18n="sig.sub">지표 계산 결과 (투자 조언 아님)</p>
+                  </div>
+                  <span class="pill pill-accent" id="signalDate">—</span>
+                </header>
+
+                <div class="gauge-row">
+                  <div class="gauge">
+                    <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+                      <circle class="gauge-track" cx="60" cy="60" r="50" />
+                      <circle class="gauge-fill" id="gaugeFill" cx="60" cy="60" r="50" transform="rotate(-90 60 60)" />
+                    </svg>
+                    <div class="gauge-label">
+                      <strong id="signalScore">—</strong>
+                      <small data-i18n="sig.score">시그널 점수</small>
+                    </div>
+                  </div>
+                  <div class="gauge-copy">
+                    <strong id="signalStatus" class="status-badge">—</strong>
+                    <p class="muted small" id="signalSummary">—</p>
+                    <div class="marker-tags" id="markerTags"></div>
+                  </div>
+                </div>
+
+                <div class="part-list" id="partList">
+                  <div class="part" data-part="trend">
+                    <span class="part-name" data-i18n="sig.trend">추세</span>
+                    <div class="part-bar"><i id="barTrend"></i></div>
+                    <b id="valTrend">—</b>
+                  </div>
+                  <div class="part" data-part="momentum">
+                    <span class="part-name" data-i18n="sig.momentum">모멘텀</span>
+                    <div class="part-bar"><i id="barMomentum"></i></div>
+                    <b id="valMomentum">—</b>
+                  </div>
+                  <div class="part" data-part="volatility">
+                    <span class="part-name" data-i18n="sig.volatility">변동성</span>
+                    <div class="part-bar"><i id="barVolatility"></i></div>
+                    <b id="valVolatility">—</b>
+                  </div>
+                  <div class="part" data-part="volume">
+                    <span class="part-name" data-i18n="sig.volume">거래량</span>
+                    <div class="part-bar"><i id="barVolume"></i></div>
+                    <b id="valVolume">—</b>
+                  </div>
+                </div>
+
+                <dl class="snap-grid" id="snapGrid"></dl>
+                <ul class="signal-notes" id="signalNotes"></ul>
+
+                <div class="btn-row wrap signal-actions">
+                  <button class="btn btn-primary" id="btnLogTrade" type="button" data-i18n="sig.logTrade">이 종목 매매일지에 기록</button>
+                  <button class="btn btn-ghost" id="btnSendCalc" type="button" data-i18n="sig.toCalc">포지션 계산기로 보내기</button>
+                </div>
+                <p class="hint small" data-i18n="sig.disclaimer">이 화면은 가격·거래량으로 지표를 계산해 보여주는 도구입니다. 매수·매도 추천이나 투자 조언이 아니며, 판단과 결과는 본인 책임입니다.</p>
+              </article>
+
+              <article class="card news-card">
+                <header class="card-head">
+                  <div>
+                    <h2>📰 <span data-i18n="news.title">종목 관련 뉴스</span></h2>
+                    <p class="muted small" id="newsLabel">예시 뉴스 (오프라인 큐레이션)</p>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" id="newsLiveBtn" type="button" data-i18n="news.live">실시간 시도</button>
+                </header>
+                <ul class="news-list" id="newsList"></ul>
+                <p class="hint small" id="newsNote" data-i18n="news.note">표시된 뉴스는 앱에 내장된 예시 데이터입니다. 실제 보도가 아니며, 실시간 시도 시 공개 RSS에서 가져옵니다.</p>
+              </article>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ================= SCREENER ================= -->
+        <section class="view" id="view-screener">
+          <article class="card">
+            <header class="card-head">
+              <div>
+                <h2 data-i18n="scr.title">다중 조건 주식 검색기</h2>
+                <p class="muted" data-i18n="scr.sub">6가지 전략 프리셋 또는 직접 조건을 조합해 국내·미국 종목을 한 번에 검색합니다.</p>
+              </div>
+              <div class="seg" id="scrMarket" role="group" aria-label="Market">
+                <button type="button" data-market="all" class="is-active" data-i18n="scr.all">전체</button>
+                <button type="button" data-market="KR" data-i18n="scr.kr">국내</button>
+                <button type="button" data-market="US" data-i18n="scr.us">미국</button>
+              </div>
+            </header>
+
+            <div class="scr-toolbar">
+              <span class="cfg-chip" id="scrCfgChip">RSI 30/70 · 거래량 200%</span>
+              <button class="btn btn-ghost btn-sm" id="scrSigCfgBtn" type="button" data-i18n="sig.cfgBtn">신호 기준</button>
+              <span class="spacer"></span>
+              <span class="pill" id="scrSignalSummary">매수 0 · 매도 0</span>
+            </div>
+
+            <div class="preset-block">
+              <span class="block-label" data-i18n="scr.presets">전략 프리셋</span>
+              <div class="preset-row" id="presetRow"></div>
+            </div>
+
+            <div class="preset-block" id="savedBlock" hidden>
+              <span class="block-label" data-i18n="scr.saved">내 조건식</span>
+              <div class="chip-row" id="savedFormulas"></div>
+            </div>
+
+            <div class="custom-box">
+              <div class="custom-head">
+                <h3 data-i18n="scr.custom">나만의 조건검색식 만들기</h3>
+                <button class="link-btn" id="resetCustom" type="button" data-i18n="scr.reset">조건 초기화</button>
+              </div>
+              <div class="formula-name-row">
+                <input id="cfName" type="text" maxlength="40" data-i18n-ph="scr.namePh" placeholder="조건식 이름 (예: 내 단타 눌림목식)" autocomplete="off" />
+                <button class="btn btn-primary btn-sm" id="saveFormulaBtn" type="button" data-i18n="scr.saveFormula">조건식 저장</button>
+              </div>
+              <div class="custom-grid">
+                <label class="field">
+                  <span data-i18n="scr.minRsi">RSI 최소</span>
+                  <input id="cfMinRsi" type="number" inputmode="decimal" placeholder="0" min="0" max="100" step="1" />
+                </label>
+                <label class="field">
+                  <span data-i18n="scr.maxRsi">RSI 최대</span>
+                  <input id="cfMaxRsi" type="number" inputmode="decimal" placeholder="100" min="0" max="100" step="1" />
+                </label>
+                <label class="field">
+                  <span data-i18n="scr.ma20">MA20 대비 위치</span>
+                  <select id="cfMa20" class="select">
+                    <option value="any" data-i18n="scr.any">무관</option>
+                    <option value="above" data-i18n="scr.above">현재가 &gt; MA20</option>
+                    <option value="below" data-i18n="scr.below">현재가 &lt; MA20</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span data-i18n="scr.ma60">MA60 대비 위치</span>
+                  <select id="cfMa60" class="select">
+                    <option value="any" data-i18n="scr.any">무관</option>
+                    <option value="above" data-i18n="scr.above60">현재가 &gt; MA60</option>
+                    <option value="below" data-i18n="scr.below60">현재가 &lt; MA60</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span data-i18n="scr.minVol">거래량 배율 최소 (20일 평균 대비)</span>
+                  <input id="cfMinVol" type="number" inputmode="decimal" placeholder="0.0" min="0" step="0.1" />
+                </label>
+                <label class="field">
+                  <span data-i18n="scr.minScore">시그널 점수 최소</span>
+                  <input id="cfMinScore" type="number" inputmode="decimal" placeholder="0" min="0" max="100" step="1" />
+                </label>
+                <label class="field">
+                  <span data-i18n="scr.minChange">당일 등락률 최소 (%)</span>
+                  <input id="cfMinChange" type="number" inputmode="decimal" placeholder="0.0" step="0.1" />
+                </label>
+                <label class="field">
+                  <span data-i18n="scr.signal">현재 신호</span>
+                  <select id="cfSignal" class="select">
+                    <option value="any" data-i18n="scr.anySignal">무관</option>
+                    <option value="buy" data-i18n="sig.buy">매수 신호</option>
+                    <option value="sell" data-i18n="sig.sell">매도 신호</option>
+                  </select>
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="check"><input type="checkbox" id="cfGolden" /> <span data-i18n="scr.golden">골든크로스 발생</span></label>
+                <label class="check"><input type="checkbox" id="cfBB" /> <span data-i18n="scr.bb">볼린저 하단 터치</span></label>
+              </div>
+            </div>
+
+            <div class="scr-summary">
+              <span id="scrSummary" class="muted">—</span>
+              <span class="pill" id="scrCount">0</span>
+            </div>
+
+            <div class="table-head scr-head">
+              <span data-i18n="scr.colTicker">종목</span>
+              <span data-i18n="scr.colMarket">시장</span>
+              <span data-i18n="scr.colPrice">현재가</span>
+              <span data-i18n="scr.colChange">등락</span>
+              <span>RSI</span>
+              <span data-i18n="scr.colScore">시그널</span>
+              <span data-i18n="scr.colSignal">신호</span>
+              <span data-i18n="scr.colMatched">충족 조건</span>
+            </div>
+            <div id="scrBody" class="row-list scr-list"></div>
+            <div id="scrEmpty" class="empty" hidden data-i18n="scr.empty">조건에 맞는 종목이 없습니다. 프리셋을 바꾸거나 조건을 완화해 보세요.</div>
+          </article>
+        </section>
+
+        <!-- ================= TRADES ================= -->
+        <section class="view" id="view-trades">
+          <article class="card">
+            <div class="toolbar">
+              <label class="search">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+                <input id="tradeSearch" type="search" data-i18n-ph="trades.searchPh" placeholder="종목, 세팅, 메모 검색" autocomplete="off" />
+              </label>
+              <select id="filterSide" class="select">
+                <option value="all" data-i18n="trades.allSide">전체 포지션</option>
+                <option value="long" data-i18n="trades.long">롱</option>
+                <option value="short" data-i18n="trades.short">숏</option>
+              </select>
+              <select id="filterResult" class="select">
+                <option value="all" data-i18n="trades.allResult">전체 결과</option>
+                <option value="win" data-i18n="trades.win">수익</option>
+                <option value="loss" data-i18n="trades.loss">손실</option>
+                <option value="open" data-i18n="trades.open">진행 중</option>
+              </select>
+              <select id="filterSetup" class="select"></select>
+              <select id="sortBy" class="select">
+                <option value="date-desc" data-i18n="trades.sortDateDesc">최신순</option>
+                <option value="date-asc" data-i18n="trades.sortDateAsc">오래된순</option>
+                <option value="pnl-desc" data-i18n="trades.sortPnlDesc">수익 높은순</option>
+                <option value="pnl-asc" data-i18n="trades.sortPnlAsc">손실 큰순</option>
+                <option value="r-desc" data-i18n="trades.sortRDesc">R 높은순</option>
+              </select>
+            </div>
+
+            <div class="table-head" id="tradeTableHead">
+              <span data-i18n="trades.colDate">날짜</span>
+              <span data-i18n="trades.colTicker">종목</span>
+              <span data-i18n="trades.colEntry">진입 / 청산</span>
+              <span data-i18n="trades.colQty">수량</span>
+              <span data-i18n="trades.colNet">순손익</span>
+              <span data-i18n="trades.colR">R</span>
+              <span></span>
+            </div>
+            <div id="tradeList" class="row-list trade-list"></div>
+            <div class="list-foot">
+              <span class="muted" id="tradeCountLabel">—</span>
+              <div class="btn-row">
+                <button class="btn btn-ghost btn-sm" data-action="export-csv" type="button" data-i18n="trades.exportCsv">CSV 내보내기</button>
+                <button class="btn btn-ghost btn-sm" data-action="import-csv" type="button" data-i18n="trades.importCsv">CSV 가져오기</button>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- ================= CALCULATORS ================= -->
+        <section class="view" id="view-calc">
+          <div class="calc-grid">
+            <article class="card">
+              <header class="card-head">
+                <div>
+                  <h2 data-i18n="calc.posTitle">포지션 사이즈 계산기</h2>
+                  <p class="muted" data-i18n="calc.posSub">손절가까지의 리스크로 매수 수량을 계산합니다.</p>
+                </div>
+                <span class="pill pill-accent" data-i18n="calc.posBadge">리스크 기반</span>
+              </header>
+
+              <div class="form-grid">
+                <label class="field">
+                  <span data-i18n="calc.balance">계좌 잔고</span>
+                  <input id="psBalance" type="number" inputmode="decimal" placeholder="10000000" value="10000000" min="0" step="any" />
+                </label>
+                <label class="field">
+                  <span data-i18n="calc.riskPct">1회 리스크 (%)</span>
+                  <input id="psRiskPct" type="number" inputmode="decimal" value="1" min="0" step="0.1" />
+                </label>
+                <label class="field">
+                  <span data-i18n="calc.entry">진입가</span>
+                  <input id="psEntry" type="number" inputmode="decimal" placeholder="71500" value="71500" min="0" step="any" />
+                </label>
+                <label class="field">
+                  <span data-i18n="calc.stop">손절가</span>
+                  <input id="psStop" type="number" inputmode="decimal" placeholder="69500" value="69500" min="0" step="any" />
+                </label>
+              </div>
+              <p class="hint small" id="psSourceHint" hidden></p>
+
+              <div class="seg seg-wide" id="psSide" role="group">
+                <button type="button" data-side="long" class="is-active" data-i18n="calc.long">롱 (매수)</button>
+                <button type="button" data-side="short" data-i18n="calc.short">숏 (공매도)</button>
+              </div>
+
+              <div class="result-grid" id="psResult">
+                <div class="result main">
+                  <span data-i18n="calc.shares">매수 수량</span>
+                  <strong id="psShares">—</strong>
+                  <small id="psSharesSub"></small>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.maxLoss">최대 손실</span>
+                  <strong id="psMaxLoss">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.positionValue">투입 금액</span>
+                  <strong id="psValue">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.riskPerShare">주당 리스크</span>
+                  <strong id="psRiskShare">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.pctOfAccount">계좌 대비</span>
+                  <strong id="psPct">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.stopDist">손절 거리</span>
+                  <strong id="psStopDist">—</strong>
+                </div>
+              </div>
+              <p class="hint" id="psHint"></p>
+            </article>
+
+            <article class="card">
+              <header class="card-head">
+                <div>
+                  <h2 data-i18n="calc.avgTitle">물타기 · 평균단가 계산기</h2>
+                  <p class="muted" data-i18n="calc.avgSub">추가 매수 후 평균단가와 손익분기점을 계산합니다.</p>
+                </div>
+                <span class="pill" data-i18n="calc.avgBadge">평균단가</span>
+              </header>
+
+              <div class="form-grid">
+                <label class="field">
+                  <span data-i18n="calc.heldQty">보유 수량</span>
+                  <input id="adQty" type="number" inputmode="decimal" value="100" min="0" step="any" />
+                </label>
+                <label class="field">
+                  <span data-i18n="calc.avgPrice">평균 단가</span>
+                  <input id="adAvg" type="number" inputmode="decimal" value="71500" min="0" step="any" />
+                </label>
+                <label class="field">
+                  <span data-i18n="calc.marketPrice">현재가</span>
+                  <input id="adPrice" type="number" inputmode="decimal" value="63000" min="0" step="any" />
+                </label>
+                <label class="field">
+                  <span id="adExtraLabel">추가 매수 금액</span>
+                  <input id="adExtra" type="number" inputmode="decimal" value="2000000" min="0" step="any" />
+                </label>
+              </div>
+
+              <div class="seg seg-wide" id="adMode" role="group">
+                <button type="button" data-mode="budget" class="is-active" data-i18n="calc.byBudget">금액으로</button>
+                <button type="button" data-mode="qty" data-i18n="calc.byQty">수량으로</button>
+                <button type="button" data-mode="target" data-i18n="calc.byTarget">목표 평균가로</button>
+              </div>
+
+              <div class="result-grid">
+                <div class="result main">
+                  <span data-i18n="calc.newAvg">새 평균단가</span>
+                  <strong id="adNewAvg">—</strong>
+                  <small id="adNewAvgSub"></small>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.newQty">총 보유 수량</span>
+                  <strong id="adNewQty">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.invested">총 투자금</span>
+                  <strong id="adInvested">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.breakeven">본전까지</span>
+                  <strong id="adBreakeven">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.pnlNow">현재 평가손익</span>
+                  <strong id="adPnlNow">—</strong>
+                </div>
+                <div class="result">
+                  <span data-i18n="calc.extraNeeded">추가 매수</span>
+                  <strong id="adExtraNeeded">—</strong>
+                </div>
+              </div>
+              <p class="hint warn" data-i18n="calc.avgWarn"></p>
+              <p class="hint" id="adHint"></p>
+            </article>
+          </div>
+
+          <article class="card card-rules">
+            <header class="card-head"><h2 data-i18n="calc.rulesTitle">리스크 관리 3원칙</h2></header>
+            <ol class="rules">
+              <li data-i18n="calc.rule1">1회 손실은 계좌의 1~2% 이내로 제한합니다.</li>
+              <li data-i18n="calc.rule2">손절가는 진입 전에 정하고, 수량은 손절가에서 역산합니다.</li>
+              <li data-i18n="calc.rule3">평균 R이 0.3R 이상 유지되는지 월말에 점검합니다.</li>
+            </ol>
+          </article>
+        </section>
+
+        <!-- ================= SETTINGS ================= -->
+        <section class="view" id="view-settings">
+          <div class="calc-grid">
+            <article class="card">
+              <header class="card-head"><h2 data-i18n="set.dataTitle">데이터 백업 · 복원</h2></header>
+              <p class="muted" data-i18n="set.dataDesc">모든 기록은 이 브라우저에만 저장됩니다. 기기를 바꾸기 전에 JSON으로 백업하세요.</p>
+              <div class="btn-row wrap">
+                <button class="btn btn-primary" data-action="export-json" type="button" data-i18n="set.exportJson">JSON 백업</button>
+                <button class="btn btn-ghost" data-action="import-json" type="button" data-i18n="set.importJson">JSON 복원</button>
+                <button class="btn btn-ghost" data-action="export-csv" type="button" data-i18n="set.exportCsv">CSV 내보내기</button>
+                <button class="btn btn-ghost" data-action="demo" type="button" data-i18n="empty.demo">데모 데이터 불러오기</button>
+                <button class="btn btn-danger" data-action="clear-all" type="button" data-i18n="set.clear">전체 삭제</button>
+              </div>
+              <p class="hint" id="storageInfo"></p>
+            </article>
+
+            <article class="card">
+              <header class="card-head"><h2 data-i18n="set.prefTitle">환경 설정</h2></header>
+              <div class="pref-row">
+                <span data-i18n="set.language">언어</span>
+                <div class="seg" id="langToggle2">
+                  <button type="button" data-lang="ko" class="is-active">한국어</button>
+                  <button type="button" data-lang="en">English</button>
+                </div>
+              </div>
+              <div class="pref-row">
+                <span data-i18n="set.currency">통화 표시</span>
+                <div class="seg" id="ccyToggle2">
+                  <button type="button" data-ccy="KRW" class="is-active">₩ KRW</button>
+                  <button type="button" data-ccy="USD">$ USD</button>
+                </div>
+              </div>
+              <div class="pref-row">
+                <span data-i18n="set.theme">테마</span>
+                <div class="seg" id="themeSeg">
+                  <button type="button" data-theme-opt="dark" class="is-active" data-i18n="set.dark">다크</button>
+                  <button type="button" data-theme-opt="light" data-i18n="set.light">라이트</button>
+                </div>
+              </div>
+              <div class="pref-row">
+                <span data-i18n="set.plan">현재 플랜</span>
+                <span class="pill" id="planPill">Free</span>
+              </div>
+              <p class="hint" data-i18n="set.currencyNote"></p>
+            </article>
+          </div>
+
+          <article class="card about-card">
+            <h2>SharpTrade All-in-One <small class="muted" id="versionLabel">v2.0.0</small></h2>
+            <p class="muted" data-i18n="about.desc">차트 · AI 시그널 · 조건검색 · 매매일지가 한 앱에 들어 있습니다. 서버 없이 동작하며 Cloudflare Pages, GitHub Pages, Vercel, Netlify 등 어떤 정적 호스팅에도 그대로 올릴 수 있습니다.</p>
+            <p class="muted" data-i18n="about.data">가격 데이터는 기본적으로 앱에 내장된 180일 OHLCV 시뮬레이션입니다(오프라인·정적 호스팅에서도 동작). ‘실시간 시도’ 버튼을 누르면 공개 시세 API를 한 번 호출하고, 실패하면 자동으로 시뮬레이션으로 돌아갑니다.</p>
+            <p class="muted small" data-i18n="about.disclaimer">이 앱은 투자 조언을 제공하지 않습니다. 모든 매매 판단과 결과는 사용자 본인의 책임입니다.</p>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============ MOBILE TAB BAR ============ -->
+  <nav class="tabbar" aria-label="Main">
+    <button type="button" class="tab is-active" data-view="dashboard">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+      <span data-i18n="nav.dashboard">대시보드</span>
+    </button>
+    <button type="button" class="tab" data-view="chart">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18V9M8 18V5M12 18v-6M16 18V7M20 18v-4"/><path d="M3 21h18" stroke-linecap="round"/></svg>
+      <span data-i18n="nav.chartShort">차트</span>
+    </button>
+    <button type="button" class="tab" data-view="screener">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8.6 11.2l1.7 1.7 3.1-3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span data-i18n="nav.screenerShort">조건검색</span>
+    </button>
+    <button type="button" class="tab" data-view="trades">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span data-i18n="nav.trades">매매일지</span>
+    </button>
+    <button type="button" class="tab" data-view="calc">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h2M8 16h2M14 12h2M14 16h2"/></svg>
+      <span data-i18n="nav.calc">계산기</span>
+    </button>
+  </nav>
+
+  <!-- ============ TRADE MODAL ============ -->
+  <div class="modal-backdrop" id="tradeModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="modal-head">
+        <h2 id="modalTitle">매매 기록</h2>
+        <button class="icon-btn" data-close="tradeModal" type="button" aria-label="Close">✕</button>
+      </header>
+      <form id="tradeForm" class="modal-body" novalidate>
+        <input type="hidden" id="fId" />
+        <div class="form-grid two">
+          <label class="field">
+            <span data-i18n="form.date">날짜</span>
+            <input id="fDate" type="date" required />
+          </label>
+          <label class="field">
+            <span data-i18n="form.ticker">종목</span>
+            <input id="fTicker" type="text" placeholder="005930 · 삼성전자" required autocomplete="off" />
+          </label>
+        </div>
+
+        <div class="seg seg-wide" id="fSide" role="group">
+          <button type="button" data-side="long" class="is-active" data-i18n="form.long">롱</button>
+          <button type="button" data-side="short" data-i18n="form.short">숏</button>
+        </div>
+
+        <div class="form-grid three">
+          <label class="field">
+            <span data-i18n="form.entry">진입가</span>
+            <input id="fEntry" type="number" inputmode="decimal" step="any" min="0" required />
+          </label>
+          <label class="field">
+            <span data-i18n="form.exit">청산가</span>
+            <input id="fExit" type="number" inputmode="decimal" step="any" min="0" placeholder="진행 중이면 비움" />
+          </label>
+          <label class="field">
+            <span data-i18n="form.stop">손절가</span>
+            <input id="fStop" type="number" inputmode="decimal" step="any" min="0" />
+          </label>
+        </div>
+
+        <div class="form-grid two">
+          <label class="field">
+            <span data-i18n="form.shares">수량</span>
+            <input id="fShares" type="number" inputmode="decimal" step="any" min="0" required />
+          </label>
+          <label class="field">
+            <span data-i18n="form.fees">수수료 · 세금</span>
+            <input id="fFees" type="number" inputmode="decimal" step="any" min="0" value="0" />
+          </label>
+        </div>
+
+        <div class="form-grid two">
+          <label class="field">
+            <span data-i18n="form.setup">세팅 태그</span>
+            <select id="fSetup" class="select"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="form.emotion">감정 태그</span>
+            <select id="fEmotion" class="select"></select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span data-i18n="form.notes">메모</span>
+          <textarea id="fNotes" rows="3" data-i18n-ph="form.notesPh" placeholder="진입 근거, 시장 상황, 다음에 개선할 점"></textarea>
+        </label>
+
+        <div class="modal-preview" id="modalPreview"></div>
+
+        <footer class="modal-foot">
+          <button class="btn btn-danger btn-ghost-danger" type="button" id="deleteTradeBtn" hidden data-i18n="form.delete">삭제</button>
+          <span class="spacer"></span>
+          <button class="btn btn-ghost" type="button" data-close="tradeModal" data-i18n="form.cancel">취소</button>
+          <button class="btn btn-primary" type="submit" data-i18n="form.save">저장</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ SIGNAL RULE MODAL ============ -->
+  <div class="modal-backdrop" id="sigCfgModal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="sigCfgTitle">
+      <header class="modal-head">
+        <h2 id="sigCfgTitle" data-i18n="sig.cfgTitle">매수 / 매도 신호 기준</h2>
+        <button class="icon-btn" data-close="sigCfgModal" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted small" data-i18n="sig.cfgDesc">기준을 바꾸면 차트의 매수·매도 마커와 조건검색 신호가 즉시 다시 계산됩니다.</p>
+        <div class="form-grid two">
+          <label class="field">
+            <span data-i18n="sig.rsiBuy">RSI 매수 (≤)</span>
+            <input id="cfgRsiBuy" type="number" min="1" max="99" step="1" />
+          </label>
+          <label class="field">
+            <span data-i18n="sig.rsiSell">RSI 매도 (≥)</span>
+            <input id="cfgRsiSell" type="number" min="2" max="100" step="1" />
+          </label>
+        </div>
+        <label class="field">
+          <span data-i18n="sig.volSpike">거래량 급증 배율 (%)</span>
+          <input id="cfgVolSpike" type="number" min="50" max="1000" step="10" />
+        </label>
+        <div class="switch-list">
+          <label class="switch"><input type="checkbox" id="cfgMaGolden" /> <span data-i18n="sig.maGolden">MA 골든크로스 (5↑20) → 매수</span></label>
+          <label class="switch"><input type="checkbox" id="cfgMaDead" /> <span data-i18n="sig.maDead">MA 데드크로스 (5↓20) → 매도</span></label>
+          <label class="switch"><input type="checkbox" id="cfgBbLower" /> <span data-i18n="sig.bbLower">볼린저 하단 이탈 후 복귀 → 매수</span></label>
+          <label class="switch"><input type="checkbox" id="cfgBbUpper" /> <span data-i18n="sig.bbUpper">볼린저 상단 터치 → 매도</span></label>
+        </div>
+        <div class="modal-preview" id="cfgPreview"></div>
+        <footer class="modal-foot">
+          <button class="btn btn-ghost btn-sm" id="cfgReset" type="button" data-i18n="sig.cfgReset">기본값</button>
+          <span class="spacer"></span>
+          <button class="btn btn-ghost" type="button" data-close="sigCfgModal" data-i18n="form.cancel">취소</button>
+          <button class="btn btn-primary" id="cfgApply" type="button" data-i18n="sig.cfgApply">적용</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PRO MODAL ============ -->
+  <div class="modal-backdrop" id="proModal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <header class="modal-head">
+        <h2 data-i18n="pro.title">SharpTrade Pro</h2>
+        <button class="icon-btn" data-close="proModal" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted" id="proLimitText"></p>
+        <ul class="pro-list">
+          <li data-i18n="pro.f1">무제한 매매 기록 (Free: 30건)</li>
+          <li data-i18n="pro.f2">고급 통계 · 세팅별 성과 분석</li>
+          <li data-i18n="pro.f3">CSV / JSON 자동 백업 안내</li>
+          <li data-i18n="pro.f4">평생 업데이트</li>
+        </ul>
+        <a class="btn btn-primary btn-block" id="proBuyLink" href="pro.html" target="_blank" rel="noopener" data-i18n="pro.cta">Pro 알아보기</a>
+        <button class="btn btn-ghost btn-block" id="proDemoBtn" type="button" data-i18n="pro.demo">Pro 기능 미리 보기 (데모)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="fileInput" accept=".json,.csv,application/json,text/csv" hidden />
+
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/charts.js"></script>
+  <script src="assets/js/market.js"></script>
+  <script src="assets/js/news.js"></script>
+  <script src="assets/js/candles.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

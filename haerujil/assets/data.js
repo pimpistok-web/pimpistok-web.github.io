@@ -1,0 +1,145 @@
+/* =========================================================
+   해루질 올인원 — 정적 데이터
+   스팟 · 어종 · 장비 · 상수
+   ========================================================= */
+window.HJ_DATA = (function () {
+  "use strict";
+
+  /* 대표 좌표는 해수욕장·항구 기준의 근사값입니다.
+     현장에서 지도 탭으로 정확한 지점을 찍어 저장할 수 있습니다. */
+  var SPOTS = [
+    /* ---------- 서해 ---------- */
+    { id: "mongsanpo", name: "몽산포", area: "충남 태안", region: "서해", lat: 36.6695, lon: 126.2837, bed: "갯벌", targets: ["낙지", "백합", "동죽"], note: "넓은 갯벌, 초보자 무난", level: "쉬움" },
+    { id: "manripo", name: "만리포", area: "충남 태안", region: "서해", lat: 36.7897, lon: 126.1459, bed: "모래", targets: ["백합", "동죽"], note: "모래사장 중심, 파도 주의", level: "보통" },
+    { id: "kkotji", name: "꽃지", area: "충남 태안", region: "서해", lat: 36.4970, lon: 126.3330, bed: "갯벌", targets: ["낙지", "백합", "꽃게"], note: "할미·할아비바위 일대 암반", level: "보통" },
+    { id: "bangpo", name: "방포항", area: "충남 태안", region: "서해", lat: 36.5183, lon: 126.3223, bed: "암반", targets: ["소라", "전복", "해삼"], note: "항 주변 암반, 물때 필수", level: "어려움" },
+    { id: "daecheon", name: "대천해수욕장", area: "충남 보령", region: "서해", lat: 36.3060, lon: 126.5130, bed: "모래", targets: ["백합", "동죽", "키조개"], note: "조차가 큰 대표 갯벌", level: "쉬움" },
+    { id: "muchangpo", name: "무창포", area: "충남 보령", region: "서해", lat: 36.2843, lon: 126.5475, bed: "갯벌", targets: ["백합", "동죽", "낙지"], note: "바닷길 열리는 포인트", level: "쉬움" },
+    { id: "chunjangdae", name: "춘장대", area: "충남 서천", region: "서해", lat: 36.1600, lon: 126.5300, bed: "갯벌", targets: ["바지락", "동죽"], note: "한산한 갯벌, 조개 위주", level: "쉬움" },
+    { id: "jebudo", name: "제부도", area: "경기 화성", region: "서해", lat: 37.2550, lon: 126.5900, bed: "갯벌", targets: ["바지락", "동죽", "낙지"], note: "수도권 접근성, 주차 혼잡", level: "쉬움" },
+    { id: "jeongok", name: "전곡항", area: "경기 화성", region: "서해", lat: 37.2153, lon: 126.6475, bed: "갯벌", targets: ["바지락", "소라"], note: "항 방파제 암반 혼합", level: "보통" },
+    { id: "dongmak", name: "동막해변", area: "인천 강화", region: "서해", lat: 37.5990, lon: 126.4300, bed: "갯벌", targets: ["바지락", "동죽"], note: "조수 간만 큼, 진입로 확인", level: "쉬움" },
+    { id: "eulwangri", name: "을왕리", area: "인천 중구", region: "서해", lat: 37.4475, lon: 126.3726, bed: "갯벌", targets: ["바지락"], note: "서울 근교, 인파 많음", level: "쉬움" },
+    { id: "gyeokpo", name: "격포 · 채석강", area: "전북 부안", region: "서해", lat: 35.6250, lon: 126.4650, bed: "암반", targets: ["소라", "전복", "해삼"], note: "암반 지형, 미끄럼 주의", level: "어려움" },
+    { id: "seonyudo", name: "선유도", area: "전북 군산", region: "서해", lat: 35.8130, lon: 126.4120, bed: "모래", targets: ["백합", "바지락"], note: "섬 갯벌, 배 시간 확인", level: "보통" },
+    { id: "jeungdo", name: "증도", area: "전남 신안", region: "서해", lat: 34.9800, lon: 126.1400, bed: "갯벌", targets: ["낙지", "바지락", "동죽"], note: "갯벌 생태계, 넓은 조간대", level: "보통" },
+
+    /* ---------- 남해 ---------- */
+    { id: "songjeong", name: "송정", area: "부산 해운대", region: "남해", lat: 35.1786, lon: 129.1997, bed: "암반·모래", targets: ["소라", "해삼", "문어"], note: "도심 근접, 야간 조명 좋음", level: "보통" },
+    { id: "gwangalli", name: "광안리", area: "부산 수영", region: "남해", lat: 35.1530, lon: 129.1180, bed: "모래", targets: ["바지락"], note: "도심 해변, 조개 위주", level: "쉬움" },
+    { id: "yeonhwari", name: "연화리", area: "부산 기장", region: "남해", lat: 35.2226, lon: 129.2255, bed: "암반", targets: ["소라", "전복", "문어"], note: "해녀 조업 지역, 암반 풍부", level: "보통" },
+    { id: "ilgwang", name: "일광", area: "부산 기장", region: "남해", lat: 35.2620, lon: 129.2380, bed: "암반", targets: ["소라", "해삼"], note: "방파제 좌우 암반", level: "보통" },
+    { id: "gujora", name: "구조라", area: "경남 거제", region: "남해", lat: 34.8030, lon: 128.6250, bed: "갯벌", targets: ["바지락", "낙지"], note: "몽돌·갯벌 혼합", level: "쉬움" },
+    { id: "hakdong", name: "학동", area: "경남 거제", region: "남해", lat: 34.7863, lon: 128.6380, bed: "몽돌", targets: ["소라", "전복"], note: "몽돌밭, 발목 주의", level: "보통" },
+    { id: "dadae", name: "다대", area: "경남 거제", region: "남해", lat: 34.7060, lon: 128.5960, bed: "갯벌", targets: ["바지락", "낙지"], note: "한적한 갯벌", level: "쉬움" },
+    { id: "saryangdo", name: "사량도", area: "경남 통영", region: "남해", lat: 34.8000, lon: 128.2500, bed: "암반", targets: ["전복", "소라", "해삼"], note: "섬 포인트, 배편 필수", level: "어려움" },
+    { id: "hansando", name: "한산도", area: "경남 통영", region: "남해", lat: 34.7600, lon: 128.4800, bed: "갯벌", targets: ["바지락", "낙지"], note: "갯벌과 암반 혼합", level: "보통" },
+    { id: "bangjukpo", name: "방죽포", area: "전남 여수", region: "남해", lat: 34.6697, lon: 127.7597, bed: "몽돌", targets: ["소라", "문어"], note: "돌산도 몽돌 해변", level: "보통" },
+    { id: "manseongri", name: "만성리", area: "전남 여수", region: "남해", lat: 34.7333, lon: 127.7333, bed: "모래", targets: ["바지락"], note: "검은 모래 해변", level: "쉬움" },
+    { id: "sangju", name: "상주", area: "경남 남해", region: "남해", lat: 34.7200, lon: 127.9900, bed: "모래", targets: ["바지락"], note: "은모래 해변, 가족 적합", level: "쉬움" },
+    { id: "sinjido", name: "신지도", area: "전남 완도", region: "남해", lat: 34.3400, lon: 126.8500, bed: "갯벌", targets: ["낙지", "바지락"], note: "연육교로 접근", level: "보통" },
+
+    /* ---------- 동해 ---------- */
+    { id: "anmok", name: "안목", area: "강원 강릉", region: "동해", lat: 37.7710, lon: 128.9470, bed: "모래", targets: ["소라", "문어"], note: "커피거리 앞 해변", level: "쉬움" },
+    { id: "sageunjin", name: "사근진", area: "강원 강릉", region: "동해", lat: 37.7900, lon: 128.9100, bed: "암반", targets: ["소라", "전복"], note: "암반 지대, 너울 주의", level: "어려움" },
+    { id: "cheongho", name: "청호", area: "강원 속초", region: "동해", lat: 38.1900, lon: 128.6100, bed: "모래", targets: ["문어", "소라"], note: "영랑호 인근, 수심 완만", level: "쉬움" },
+    { id: "naksan", name: "낙산", area: "강원 양양", region: "동해", lat: 37.9450, lon: 128.7900, bed: "모래", targets: ["소라", "문어"], note: "동해 대표 해변", level: "쉬움" },
+    { id: "jangho", name: "장호항", area: "강원 삼척", region: "동해", lat: 37.2900, lon: 129.3200, bed: "암반", targets: ["전복", "소라", "해삼"], note: "스쿠버 명소, 암반 풍부", level: "어려움" },
+    { id: "guryongpo", name: "구룡포", area: "경북 포항", region: "동해", lat: 35.9920, lon: 129.5620, bed: "암반", targets: ["전복", "소라"], note: "항 주변 암반, 조류 주의", level: "어려움" },
+    { id: "wolpo", name: "월포", area: "경북 포항", region: "동해", lat: 36.1300, lon: 129.4300, bed: "모래", targets: ["문어", "소라"], note: "긴 백사장, 너울 주의", level: "보통" },
+    { id: "hupo", name: "후포", area: "경북 울진", region: "동해", lat: 36.6800, lon: 129.4500, bed: "암반", targets: ["전복", "소라"], note: "동해 암반, 수온 낮음", level: "어려움" },
+
+    /* ---------- 제주 ---------- */
+    { id: "hyeopjae", name: "협재", area: "제주 제주시", region: "제주", lat: 33.3941, lon: 126.2397, bed: "모래", targets: ["소라", "문어"], note: "에메랄드 해변, 조류 완만", level: "쉬움" },
+    { id: "ihoteu", name: "이호테우", area: "제주 제주시", region: "제주", lat: 33.4980, lon: 126.4540, bed: "모래", targets: ["바지락"], note: "도심 근접, 말등대", level: "쉬움" },
+    { id: "gimnyeong", name: "김녕", area: "제주 제주시", region: "제주", lat: 33.5570, lon: 126.7430, bed: "암반", targets: ["전복", "소라", "해삼"], note: "해녀 체험 지역, 암반", level: "보통" },
+    { id: "sinchang", name: "신창", area: "제주 제주시", region: "제주", lat: 33.3480, lon: 126.1700, bed: "모래", targets: ["바지락"], note: "풍차 해안, 조개 위주", level: "쉬움" },
+    { id: "sehwa", name: "세화", area: "제주 제주시", region: "제주", lat: 33.5250, lon: 126.8600, bed: "암반", targets: ["소라", "문어"], note: "동쪽 암반 포인트", level: "보통" }
+  ];
+
+  var SPECIES = ["낙지", "주꾸미", "꽃게", "백합", "동죽", "바지락", "키조개", "소라", "전복", "해삼", "문어", "굴", "홍합", "멍게", "광어", "우럭", "농어", "망둥어", "기타"];
+
+  var GEAR = [
+    { key: "lantern", name: "헤드랜턴 · 손랜턴", why: "야간 필수, 예비 배터리까지", q: "해루질 헤드랜턴 방수", icon: "🔦" },
+    { key: "gloves", name: "해루질 장갑", why: "조개·암반 부상 방지", q: "해루질 장갑 5mm", icon: "🧤" },
+    { key: "boots", name: "갯벌 스패츠 · 장화", why: "수심 20cm 이상 진입", q: "갯벌 스패츠 해루질", icon: "🥾" },
+    { key: "bucket", name: "채집통 · 망사백", why: "조과 보관, 물빠짐 중요", q: "해루질 채집통 망사", icon: "🪣" },
+    { key: "tool", name: "죽창 · 집게", why: "낙지·전복 채취용", q: "해루질 죽창 집게", icon: "🥢" },
+    { key: "vest", name: "구명조끼", why: "너울·수심 급변 대비", q: "구명조끼 자동팽창", icon: "🦺" },
+    { key: "hotpack", name: "핫팩 · 방한", why: "겨울 갯벌 체온 유지", q: "핫팩 대용량", icon: "🔥" },
+    { key: "drybag", name: "방수팩 · 건식백", why: "폰·차키 보호", q: "스마트폰 방수팩", icon: "📱" }
+  ];
+
+  var SAFETY_RULES = [
+    { t: "물때표를 두 번 확인하세요", d: "집을 나서기 전과 현장 도착 후, 간조 시각과 조위를 다시 확인합니다. 30분 차이로 물이 발목에서 무릎이 됩니다." },
+    { t: "돌아올 시간을 먼저 정하세요", d: "간조 30분 전에는 무조건 육지로 나옵니다. 갯벌은 물이 차는 속도가 들어오는 속도보다 빠른 곳이 많습니다." },
+    { t: "혼자 가지 마세요", d: "2인 1조가 기본입니다. 한 사람은 항상 육지 쪽에서 상황을 봅니다." },
+    { t: "밤에는 불빛 두 개", d: "랜턴은 머리와 손에 하나씩. 예비 배터리는 방수팩에 넣어 둡니다." },
+    { t: "파고 1m·풍속 10m/s면 취소", d: "이 앱의 안전 점수가 '주의' 이하이면 출조를 미루는 것이 맞습니다." },
+    { t: "갯벌에서는 뛰지 마세요", d: "발이 빠지면 무릎 부상으로 이어집니다. 무릎까지 빠지면 몸을 낮춰 기어 나옵니다." },
+    { t: "해산물은 바로 보관하세요", d: "여름철에는 아이스박스가 없으면 2시간 안에 상합니다." },
+    { t: "출조 전 기상특보 확인", d: "풍랑주의보·태풍 정보는 이 앱의 예보보다 우선입니다." }
+  ];
+
+  var TIMER_SAFETY = [
+    "모든 훈련은 물 밖(육상·수영장)에서, 감독자와 함께 진행합니다.",
+    "숨참기 전 과호흡(hyperventilation)은 절대 금지입니다. 의식 소실의 가장 큰 원인입니다.",
+    "휴식 시간은 정해진 시간을 지킵니다. 몸이 힘들면 라운드를 중단합니다.",
+    "단독 수중 훈련, 수영장에서의 무감독 훈련은 사고로 이어집니다.",
+    "어지럼·시야 흐림·손끝 저림이 오면 즉시 중단하고 호흡을 회복합니다."
+  ];
+
+  var REGIONS = ["전체", "서해", "남해", "동해", "제주"];
+
+  /* 제휴 링크 설정: 발급받은 제휴 코드가 있으면 여기에 넣으세요.
+     비어 있으면 일반 검색 링크로 연결됩니다. */
+  var AFFILIATE = {
+    coupangId: "",   // 예: "AF1234567"
+    naverId: ""      // 예: "nexearch"
+  };
+
+  function gearLink(item) {
+    if (AFFILIATE.coupangId) {
+      return "https://link.coupang.com/a/" + encodeURIComponent(AFFILIATE.coupangId) + "?keyword=" + encodeURIComponent(item.q);
+    }
+    return "https://search.shopping.naver.com/search/all?query=" + encodeURIComponent(item.q);
+  }
+
+  function findSpot(id) {
+    for (var i = 0; i < SPOTS.length; i++) if (SPOTS[i].id === id) return SPOTS[i];
+    return null;
+  }
+
+  function nearestSpot(lat, lon) {
+    var best = null, bestD = Infinity;
+    SPOTS.forEach(function (s) {
+      var d = haversine(lat, lon, s.lat, s.lon);
+      if (d < bestD) { bestD = d; best = s; }
+    });
+    return { spot: best, km: bestD };
+  }
+
+  function haversine(lat1, lon1, lat2, lon2) {
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  return {
+    SPOTS: SPOTS,
+    SPECIES: SPECIES,
+    GEAR: GEAR,
+    SAFETY_RULES: SAFETY_RULES,
+    TIMER_SAFETY: TIMER_SAFETY,
+    REGIONS: REGIONS,
+    AFFILIATE: AFFILIATE,
+    gearLink: gearLink,
+    findSpot: findSpot,
+    nearestSpot: nearestSpot,
+    haversine: haversine
+  };
+})();
