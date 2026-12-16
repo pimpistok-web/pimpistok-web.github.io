@@ -7,7 +7,7 @@
   "use strict";
 
   var KEY = "sharptrade.allinone.v1";
-  var VERSION = "2.2.0";
+  var VERSION = "2.3.0";
   var FREE_LIMIT = 30;
 
   /* Deployed SharpTrade realtime server (Cloudflare Worker).
