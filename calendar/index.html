@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>2027 계절 달력 — Seasonal Calendar · 세계 공휴일 · D-Day · PC 배경화면</title>
+  <meta name="description" content="2027년 12개월 계절 사진 달력. 한국·미국·일본·영국·캐나다·호주 공휴일 전환, D-Day와 월별 메모, 1920×1080 PC 배경화면 PNG 저장, A4 인쇄·PDF, 오프라인 PWA." />
+  <meta name="theme-color" content="#0c1420" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta property="og:title" content="2027 계절 달력 — Seasonal Calendar" />
+  <meta property="og:description" content="12개월 실제 계절 사진과 6개국 2027 공휴일, D-Day, 월별 메모, PC 배경화면·A4 PDF 내보내기." />
+  <meta property="og:type" content="website" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+  <!-- ============================ MAIN APP ============================ -->
+  <div id="app" class="app">
+    <div class="bg-layer" id="bgLayer" aria-hidden="true"></div>
+    <div class="bg-shade" aria-hidden="true"></div>
+
+    <header class="topbar glass">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26"><rect x="4" y="6" width="24" height="22" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 13h24M10 3.5v5M22 3.5v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="20.5" r="2.6" fill="currentColor"/></svg>
+        </span>
+        <div class="brand-text">
+          <strong id="brandTitle">2027 계절 달력</strong>
+          <small id="brandTagline">계절 사진과 세계 공휴일, D-Day를 한눈에</small>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <div class="seg" id="viewSwitch" role="group">
+          <button type="button" id="viewCalendarBtn" class="is-active" data-view="calendar">달력 보기</button>
+          <button type="button" id="viewPcBtn" data-view="pc">PC 월페이퍼 모드</button>
+        </div>
+        <div class="seg lang-seg" id="langSwitch" role="group"></div>
+      </div>
+    </header>
+
+    <div id="ddayBanner" class="banner glass" role="status" hidden></div>
+
+    <main class="layout">
+      <!-- Hero / calendar -->
+      <section class="hero-col">
+        <div class="hero glass">
+          <div class="hero-top">
+            <button type="button" class="nav-arrow" id="prevMonthBtn" aria-label="이전 달">‹</button>
+            <div class="hero-title">
+              <div class="hero-year" id="heroYear">2027</div>
+              <h1 class="hero-month" id="heroMonth">1월</h1>
+              <p class="hero-theme" id="heroTheme">겨울 설원과 소나무</p>
+            </div>
+            <button type="button" class="nav-arrow" id="nextMonthBtn" aria-label="다음 달">›</button>
+            <button type="button" class="btn small" id="todayBtn">오늘</button>
+          </div>
+
+          <div class="country-row" id="countryRow" role="group"></div>
+
+          <div class="calendar-card">
+            <div class="cal-head" id="calHead"></div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+
+          <div class="memo-box">
+            <div class="memo-head">
+              <label for="memoInput" id="memoTitle">이번 달 메모</label>
+              <span class="memo-tools">
+                <span id="memoSaved" class="memo-saved" aria-live="polite"></span>
+                <button type="button" id="memoClear" class="link-btn">지우기</button>
+              </span>
+            </div>
+            <textarea id="memoInput" rows="3" maxlength="800" spellcheck="false"></textarea>
+            <p class="hint" id="memoEmptyNote"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Side column -->
+      <aside class="side-col">
+        <section class="panel glass clock-panel">
+          <div class="clock-time" id="clockTime">--:--:--</div>
+          <div class="clock-date" id="clockDate"></div>
+        </section>
+
+        <section class="panel glass" id="ddayPanel">
+          <h2 id="ddayTitle">다가오는 D-Day</h2>
+          <div id="ddayList" class="dday-list"></div>
+          <form id="ddayForm" class="dday-form" autocomplete="off">
+            <input id="ddayName" type="text" maxlength="40" />
+            <div class="form-row">
+              <label class="sr-only" for="ddayDate" id="ddayDateLabel">날짜</label>
+              <input id="ddayDate" type="date" min="2020-01-01" max="2099-12-31" />
+            </div>
+            <div class="form-row checks">
+              <label><input type="checkbox" id="ddayRepeat" checked /> <span id="ddayRepeatLbl">매년 반복</span></label>
+              <label><input type="checkbox" id="ddayNotify" checked /> <span id="ddayNotifyLbl">알림 받기</span></label>
+            </div>
+            <button type="submit" class="btn primary" id="ddaySaveBtn">추가</button>
+          </form>
+        </section>
+
+        <section class="panel glass">
+          <h2 id="notifyTitle">브라우저 알림</h2>
+          <div class="notify-status"><span class="dot" id="notifyDot"></span><span id="notifyStatus">꺼짐</span></div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="notifyBtn">알림 허용</button>
+            <button type="button" class="btn" id="notifyTestBtn">테스트 알림</button>
+          </div>
+          <p class="hint" id="notifyNote"></p>
+        </section>
+
+        <section class="panel glass">
+          <h2 id="exportTitle">내보내기 · 저장</h2>
+          <div class="btn-col">
+            <button type="button" class="btn primary" id="exportPngBtn">PC 배경화면 PNG (1920×1080)</button>
+            <button type="button" class="btn" id="exportPrintBtn">A4 인쇄 / PDF로 저장</button>
+          </div>
+          <p class="hint" id="exportNote"></p>
+          <span id="exportStatus" class="sr-only" aria-live="polite"></span>
+        </section>
+      </aside>
+
+      <!-- Holidays & info column -->
+      <section class="info-col">
+        <section class="panel glass" id="holidayPanel">
+          <h2 id="holidaysTitle">이 달의 공휴일</h2>
+          <ul id="holidayList" class="holiday-list"></ul>
+          <div id="notableWrap">
+            <h3 id="notableTitle">기념일 · 절기</h3>
+            <ul id="notableList" class="notable-list"></ul>
+          </div>
+          <p class="source-note" id="countrySource"></p>
+        </section>
+
+        <details class="panel glass install-panel" id="installPanel">
+          <summary id="installTitle">PC 앱처럼 쓰기 (Windows / Chrome)</summary>
+          <ol id="installSteps"></ol>
+        </details>
+
+        <p class="credit-line" id="photoCredit"></p>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== PC WALLPAPER / WIDGET MODE ===================== -->
+  <div id="pcView" class="pc-view" hidden>
+    <div class="pc-bg" id="pcBg" aria-hidden="true"></div>
+    <div class="pc-shade" aria-hidden="true"></div>
+
+    <div class="pc-toolbar" id="pcToolbar">
+      <button type="button" class="btn glass-btn" id="pcExitBtn">← 일반 보기</button>
+      <div class="pc-toolbar-right">
+        <button type="button" class="btn glass-btn" id="pcPrevBtn" aria-label="이전 달">‹</button>
+        <button type="button" class="btn glass-btn" id="pcNextBtn" aria-label="다음 달">›</button>
+        <button type="button" class="btn glass-btn" id="pcFullscreenBtn">전체 화면</button>
+      </div>
+    </div>
+
+    <div class="pc-stage" id="pcStage">
+      <div class="pc-head">
+        <div class="pc-clock-wrap">
+          <div class="pc-clock" id="pcClock">--:--:--</div>
+          <div class="pc-date" id="pcDate"></div>
+        </div>
+        <div class="pc-title">
+          <span class="pc-year" id="pcYear">2027</span>
+          <h1 class="pc-month" id="pcMonth">1월</h1>
+          <p class="pc-theme" id="pcTheme"></p>
+        </div>
+        <div class="pc-country-wrap">
+          <div class="pc-country" id="pcCountry"></div>
+          <span class="pc-hint" id="pcHint"></span>
+        </div>
+      </div>
+
+      <div class="pc-main">
+        <section class="pc-cal glass">
+          <div class="pc-cal-head" id="pcCalHead"></div>
+          <div class="pc-cal-grid" id="pcCalGrid"></div>
+        </section>
+        <aside class="pc-side">
+          <div class="pc-side-block glass">
+            <h2 id="pcDdayTitle">다가오는 D-Day</h2>
+            <div id="pcDdayList" class="pc-dday-list"></div>
+          </div>
+          <div class="pc-side-block glass">
+            <h2 id="pcHolTitle">이 달의 공휴일</h2>
+            <ul id="pcHolidayList" class="pc-holiday-list"></ul>
+          </div>
+        </aside>
+      </div>
+
+      <div class="pc-memo glass">
+        <div class="pc-memo-head">
+          <span id="pcMemoLabel">이번 달 메모</span>
+          <span id="pcMemoSaved" class="memo-saved" aria-live="polite"></span>
+        </div>
+        <textarea id="pcMemoInput" rows="2" maxlength="800" spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div id="printSheet" class="print-sheet" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/wallpaper.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

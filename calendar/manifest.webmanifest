@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "2027 계절 달력 — Seasonal Calendar",
+  "short_name": "2027 달력",
+  "description": "12개월 계절 사진과 6개국 2027 공휴일, D-Day, 월별 메모, PC 배경화면 PNG·A4 PDF 내보내기.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1420",
+  "theme_color": "#0c1420",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
