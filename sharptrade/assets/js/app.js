@@ -124,7 +124,7 @@
       "disc.more": "{n}건 더 보기", "disc.less": "접기",
       "disc.sourceNaver": "네이버 금융 공시 전체 보기", "disc.sourceSec": "SEC EDGAR 원문 보기",
       "worker.title": "실시간 서버 (Cloudflare Worker)",
-      "worker.desc": "Worker 주소를 넣으면 시세 · 180일 캔들 · 뉴스 · 공시가 실시간으로 바뀝니다. 비우면 내장 데이터로 동작합니다.",
+      "worker.desc": "기본으로 실시간 서버가 연결되어 있습니다. 주소를 바꾸거나 '해제'를 누르면 내장 데이터로 동작합니다.",
       "worker.url": "Worker 주소",
       "worker.save": "저장 · 연결", "worker.test": "연결 테스트", "worker.clear": "해제",
       "worker.statusOff": "아직 연결되지 않았습니다 · 시세·캔들·뉴스·공시는 내장 데이터로 표시됩니다.",
@@ -328,7 +328,7 @@
       "disc.more": "Show {n} more", "disc.less": "Collapse",
       "disc.sourceNaver": "All disclosures on Naver Finance", "disc.sourceSec": "Open on SEC EDGAR",
       "worker.title": "Realtime server (Cloudflare Worker)",
-      "worker.desc": "Add the Worker URL to switch quotes, 180-day candles, news and disclosures to live data. Leave it empty to stay on built-in data.",
+      "worker.desc": "A realtime server is connected by default. Change the address or press Disconnect to use built-in data instead.",
       "worker.url": "Worker URL",
       "worker.save": "Save · connect", "worker.test": "Test connection", "worker.clear": "Disconnect",
       "worker.statusOff": "Not connected · quotes, candles, news and disclosures use built-in data.",
@@ -1057,7 +1057,8 @@
   /* ---------------- realtime server (Cloudflare Worker) ---------------- */
   function workerBase() {
     var s = S.getSettings();
-    return s && s.workerUrl ? s.workerUrl : "";
+    if (!s || s.workerOff) return "";
+    return s.workerUrl ? s.workerUrl : "";
   }
 
   function setWorkerStatus(msg, isErr) {
@@ -2088,7 +2089,7 @@
     var raw = workerUrlFromInput();
     var base = D.normalizeBase(raw);
     if (String(raw || "").trim() && !base) { toast(t("worker.badUrl"), true); return; }
-    S.setSettings({ workerUrl: base });
+    S.setSettings({ workerUrl: base, workerOff: !base });
     state = S.getState();
     clearLiveData();
     if (!base) {

@@ -10,6 +10,11 @@
   var VERSION = "2.2.0";
   var FREE_LIMIT = 30;
 
+  /* Deployed SharpTrade realtime server (Cloudflare Worker).
+     Pre-filled so the app shows live quotes, candles, news and disclosures
+     out of the box. The user can change it or switch it off in Settings. */
+  var DEFAULT_WORKER_URL = "https://sharptrade-worker.pimpistok.workers.dev";
+
   var DEFAULT_SETTINGS = {
     lang: "ko",
     currency: "KRW",
@@ -26,7 +31,9 @@
       bbUpper: true
     },
     /* SharpTrade realtime server (Cloudflare Worker). Empty = built-in data. */
-    workerUrl: "",
+    workerUrl: DEFAULT_WORKER_URL,
+    /* true = the user switched the realtime server off (keep it off despite the default) */
+    workerOff: false,
     /* saved custom screener formulas */
     formulas: []
   };
@@ -75,6 +82,9 @@
       if (s.theme === "dark" || s.theme === "light") out.theme = s.theme;
       out.pro = !!s.pro;
       if (typeof s.workerUrl === "string") out.workerUrl = s.workerUrl.trim().slice(0, 200);
+      out.workerOff = !!s.workerOff;
+      /* nobody has switched it off and no address is saved → use the shipped realtime server */
+      if (!out.workerOff && !out.workerUrl) out.workerUrl = DEFAULT_WORKER_URL;
       if (s.signals && typeof s.signals === "object") {
         Object.keys(out.signals).forEach(function (k) {
           if (s.signals[k] !== undefined) out.signals[k] = s.signals[k];
