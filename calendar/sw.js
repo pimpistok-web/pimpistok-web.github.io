@@ -1,6 +1,6 @@
-/* 2027 Seasonal & Country-Holiday Calendar — Service Worker (v1, network-first)
+/* 2027 Seasonal & Country-Holiday Calendar — Service Worker (v2, network-first)
    Always tries the network first so updates show up immediately; falls back to cache offline. */
-var CACHE = "season-calendar-v1";
+var CACHE = "season-calendar-v2";
 var ASSETS = [
   "./",
   "./index.html",

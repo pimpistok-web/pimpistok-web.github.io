@@ -154,13 +154,19 @@
     <div class="pc-toolbar" id="pcToolbar">
       <button type="button" class="btn glass-btn" id="pcExitBtn">← 일반 보기</button>
       <div class="pc-toolbar-right">
+        <div class="seg pc-size-seg" id="pcSizeSwitch" role="group" aria-label="PC 화면 크기">
+          <button type="button" id="pcCompactBtn" data-size="compact">작게 보기 (위젯)</button>
+          <button type="button" id="pcExpandBtn" data-size="full" class="is-active">전체 화면 보기</button>
+        </div>
+        <button type="button" class="btn glass-btn" id="pcPopoutBtn">작은 창으로 띄우기</button>
         <button type="button" class="btn glass-btn" id="pcPrevBtn" aria-label="이전 달">‹</button>
         <button type="button" class="btn glass-btn" id="pcNextBtn" aria-label="다음 달">›</button>
-        <button type="button" class="btn glass-btn" id="pcFullscreenBtn">전체 화면</button>
+        <button type="button" class="btn glass-btn" id="pcFullscreenBtn">브라우저 전체 화면</button>
       </div>
     </div>
 
     <div class="pc-stage" id="pcStage">
+      <button type="button" class="pc-widget-expand" id="pcWidgetExpandBtn" aria-label="전체 화면 보기" title="전체 화면 보기">⤢</button>
       <div class="pc-head">
         <div class="pc-clock-wrap">
           <div class="pc-clock" id="pcClock">--:--:--</div>

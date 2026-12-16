@@ -47,6 +47,7 @@
     country: "KR",
     lang: "ko",
     view: "calendar",
+    compact: false,
     ddays: [],
     memos: {}
   };
@@ -288,7 +289,13 @@
     $("#photoCredit").textContent = t("photoCredit");
     // PC view
     $("#pcExitBtn").textContent = "← " + t("pcExit");
-    $("#pcFullscreenBtn").textContent = t("pcFullscreen");
+    $("#pcFullscreenBtn").textContent = document.fullscreenElement ? t("pcFullscreenExit") : t("pcFullscreen");
+    $("#pcCompactBtn").textContent = t("pcCompactOn");
+    $("#pcExpandBtn").textContent = t("pcCompactOff");
+    $("#pcPopoutBtn").textContent = t("pcPopout");
+    $("#pcSizeSwitch").setAttribute("aria-label", t("pcSizeLabel"));
+    $("#pcWidgetExpandBtn").setAttribute("aria-label", t("pcCompactOff"));
+    $("#pcWidgetExpandBtn").title = t("pcCompactOff");
     $("#pcPrevBtn").setAttribute("aria-label", t("prevMonth"));
     $("#pcNextBtn").setAttribute("aria-label", t("nextMonth"));
     $("#pcHint").textContent = t("pcHint");
@@ -521,7 +528,10 @@
       if (hols.some(function (h) { return h.type === "public"; })) cls.push("is-public");
       else if (hols.some(function (h) { return h.type === "sub"; })) cls.push("is-sub");
       if (cell.inMonth && cell.y === td.y && cell.m === td.m && cell.d === td.d) cls.push("is-today");
-      var inner = '<span class="pc-daynum">' + cell.d + "</span>";
+      var dots = "";
+      if (hols.some(function (h) { return h.type === "public"; })) dots += '<span class="pc-dot is-pub"></span>';
+      if (hols.some(function (h) { return h.type === "sub"; })) dots += '<span class="pc-dot is-sub"></span>';
+      var inner = '<span class="pc-daynum">' + cell.d + "</span>" + (dots ? '<span class="pc-dots">' + dots + "</span>" : "");
       for (var i = 0; i < hols.length && i < 2; i++) {
         inner += '<span class="pc-hol' + (hols[i].type === "sub" ? " is-sub" : "") + '">' + esc(hName(hols[i].entry)) + "</span>";
       }
@@ -739,9 +749,68 @@
     });
   }
 
+  /* ---------------- PC compact / mini widget ---------------- */
+  function updatePcModeUI() {
+    var isPc = state.view === "pc";
+    var isCompact = isPc && !!state.compact;
+    var pv = $("#pcView");
+    if (pv) pv.classList.toggle("is-compact", isCompact);
+    document.body.classList.toggle("pc-compact", isCompact);
+    var cb = $("#pcCompactBtn"), eb = $("#pcExpandBtn");
+    if (cb) { cb.classList.toggle("is-active", isCompact); cb.setAttribute("aria-pressed", isCompact ? "true" : "false"); }
+    if (eb) { eb.classList.toggle("is-active", isPc && !isCompact); eb.setAttribute("aria-pressed", isPc && !isCompact ? "true" : "false"); }
+  }
+  function setCompact(on) {
+    state.compact = !!on;
+    if (state.view !== "pc") {
+      state.view = "pc";
+      document.body.classList.add("pc-mode");
+      $("#app").hidden = true;
+      $("#pcView").hidden = false;
+      renderPcView();
+    }
+    updatePcModeUI();
+    syncUrl();
+  }
+  function requestBrowserFullscreen() {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        var r = document.documentElement.requestFullscreen();
+        if (r && r.catch) r.catch(function () {});
+      }
+    } catch (e) { /* ignore — layout still expands without browser fullscreen */ }
+  }
+  function expandPcView() {
+    setCompact(false);
+    requestBrowserFullscreen();
+  }
+  function openPopoutWidget() {
+    try {
+      var p = new URLSearchParams();
+      p.set("country", state.country);
+      p.set("lang", state.lang);
+      p.set("month", String(state.month));
+      p.set("view", "pc");
+      p.set("compact", "1");
+      var url = location.pathname + "?" + p.toString();
+      var sw = (window.screen && window.screen.availWidth) || 1280;
+      var sh = (window.screen && window.screen.availHeight) || 800;
+      var w = Math.min(420, Math.max(320, sw - 24));
+      var h = Math.min(620, Math.max(460, sh - 80));
+      var left = Math.max(0, sw - w - 24);
+      var top = Math.max(0, Math.min(80, sh - h - 40));
+      var win = window.open(url, "seasonCalendarMiniWidget",
+        "popup=yes,width=" + w + ",height=" + h + ",left=" + left + ",top=" + top + ",resizable=yes,scrollbars=no");
+      if (!win) { toast(t("pcPopoutBlocked")); return; }
+      try { win.focus(); } catch (e) { /* ignore */ }
+      toast(t("pcPopoutOpened"));
+    } catch (e) { toast(t("pcPopoutBlocked")); }
+  }
+
   /* ---------------- view & navigation ---------------- */
   function setView(view) {
     state.view = view === "pc" ? "pc" : "calendar";
+    if (state.view !== "pc") state.compact = false;
     var isPc = state.view === "pc";
     document.body.classList.toggle("pc-mode", isPc);
     $("#app").hidden = isPc;
@@ -754,6 +823,7 @@
     }
     $("#viewCalendarBtn").classList.toggle("is-active", !isPc);
     $("#viewPcBtn").classList.toggle("is-active", isPc);
+    updatePcModeUI();
     syncUrl();
   }
   function setMonth(m) {
@@ -770,6 +840,7 @@
       p.set("lang", state.lang);
       p.set("month", String(state.month));
       if (state.view === "pc") p.set("view", "pc"); else p.delete("view");
+      if (state.view === "pc" && state.compact) p.set("compact", "1"); else p.delete("compact");
       history.replaceState(null, "", location.pathname + "?" + p.toString() + location.hash);
     } catch (e) { /* ignore */ }
   }
@@ -785,6 +856,7 @@
     var m = parseInt(p.get("month"), 10);
     if (m >= 1 && m <= 12) state.month = m;
     if (p.get("view") === "pc") state.view = "pc";
+    if (p.get("compact") === "1") { state.compact = true; state.view = "pc"; }
     if (p.get("product") === "1") PRODUCT = true;
   }
 
@@ -805,6 +877,7 @@
     document.body.classList.toggle("pc-mode", state.view === "pc");
     $("#viewCalendarBtn").classList.toggle("is-active", state.view !== "pc");
     $("#viewPcBtn").classList.toggle("is-active", state.view === "pc");
+    updatePcModeUI();
   }
   function renderMemoSync() {
     var v = getMemo();
@@ -835,6 +908,14 @@
         else if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
       } catch (e) { /* ignore */ }
     });
+    document.addEventListener("fullscreenchange", function () {
+      var fb = $("#pcFullscreenBtn");
+      if (fb) fb.textContent = document.fullscreenElement ? t("pcFullscreenExit") : t("pcFullscreen");
+    });
+    $("#pcCompactBtn").addEventListener("click", function () { setCompact(true); });
+    $("#pcExpandBtn").addEventListener("click", expandPcView);
+    $("#pcWidgetExpandBtn").addEventListener("click", expandPcView);
+    $("#pcPopoutBtn").addEventListener("click", openPopoutWidget);
 
     // memo (normal view)
     $("#memoInput").addEventListener("input", function (e) { onMemoInput(e.target.value, "normal"); });
@@ -893,6 +974,7 @@
     clockTimer = setInterval(tickClock, 1000);
     // PC mode view flag
     if (state.view === "pc") document.body.classList.add("pc-mode");
+    if (window.opener) document.body.classList.add("pc-popout");
     // notifications check at open + every 60s
     checkNotifications();
     setInterval(function () { checkNotifications(); }, 60000);
@@ -907,6 +989,8 @@
       state: state,
       setMonth: setMonth,
       setView: setView,
+      setCompact: setCompact,
+      expandPcView: expandPcView,
       setCountry: function (code) {
         if (D.COUNTRIES[code]) { state.country = code; state.lang = D.COUNTRIES[code].defaultLang; renderAll(); }
       },

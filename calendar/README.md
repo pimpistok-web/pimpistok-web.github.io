@@ -17,9 +17,10 @@
 | D-Day 관리 | 제목·날짜·매년 반복·알림 여부를 등록하면 달력 셀과 PC 모드·월페이퍼에 `D-10` / `D-DAY` 배지 표시 |
 | 브라우저 알림 | `Notification.requestPermission()` 지원, D-7 · D-1 · D-DAY에 알림, 테스트 알림 버튼, 앱 내 D-Day 배너 |
 | PC 월페이퍼 모드 | 16:9 몰입형 화면: 계절 사진 + 디지털 시계 + 월간 달력 + 다가오는 D-Day + 하단 메모 입력 |
+| PC 미니 위젯 · 작은 창 | 상단 바에서 **작게 보기 (위젯)** ↔ **전체 화면 보기** 전환. 작게 보기에서는 최대 412px 플로팅 카드에 디지털 시계·월간 달력·D-Day·메모를 압축 표시. **작은 창으로 띄우기** 버튼으로 420×620 미니 창(`?view=pc&compact=1`)을 띄워 다른 작업 중에도 화면 모서리에 달력 위젯을 띄워 둘 수 있음 |
 | PC 배경화면 PNG | 1920×1080 `<canvas>`로 현재 달의 사진·공휴일·D-Day·메모를 그려 PNG로 저장 |
 | A4 인쇄 / PDF | `@media print` A4 가로 레이아웃 (계절 사진, 달력, 공휴일, D-Day, 메모 포함) |
-| PWA | `manifest.webmanifest`, 아이콘, 네트워크 우선 `sw.js` (`season-calendar-v1`) — 오프라인에서도 열림 |
+| PWA | `manifest.webmanifest`, 아이콘, 네트워크 우선 `sw.js` (`season-calendar-v2`) — 오프라인에서도 열림 |
 
 > ℹ️ **웹 알림의 한계**: 브라우저 알림은 이 브라우저(또는 설치한 PWA·고정해 둔 탭)가 **열려 있을 때만** 표시됩니다. PC를 켤 때 자동으로 열리게 하려면 README 아래 "PC 앱처럼 쓰기" 안내나 앱 안의 설치 안내를 참고하세요.
 
@@ -31,6 +32,7 @@
 - `lang`: `ko` | `en` | `ja`
 - `month`: `1`–`12`
 - `view=pc`: PC 월페이퍼 모드로 시작
+- `compact=1`: PC 미니 위젯(작게 보기) 모드로 시작 (`view=pc` 자동 적용)
 - `product=1`: 판매용 PDF 제작용 인쇄 템플릿 (D-Day 상자 숨김 + 빈 줄노트 메모)
 
 ## 2027 공휴일 데이터 (2026-12-16 검증)
@@ -56,7 +58,7 @@
 apps/season-calendar-web/
 ├── index.html
 ├── manifest.webmanifest
-├── sw.js                       # network-first, season-calendar-v1
+├── sw.js                       # network-first, season-calendar-v2
 ├── assets/
 │   ├── app.css
 │   ├── js/data.js              # 6개국 공휴일·12개월 테마·i18n(ko/en/ja)
