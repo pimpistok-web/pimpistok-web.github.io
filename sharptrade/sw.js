@@ -1,5 +1,13 @@
-/* SharpTrade All-in-One — offline shell cache */
-var CACHE = "sharptrade-allinone-v3";
+/* SharpTrade All-in-One — app shell cache
+   ------------------------------------------------------------------
+   2026-12-16 (v4)
+   • 네트워크 우선(Network-First)으로 바꿨습니다. 이전 버전은 캐시 우선이라
+     GitHub Pages에 app.js · krx_index.js를 새로 올려도 폰에서는 예전 파일이
+     계속 열렸습니다. 이제 HTML · JS · CSS · JSON은 항상 네트워크를 먼저
+     확인하고, 성공하면 캐시를 갱신합니다. 오프라인일 때만 캐시를 씁니다.
+   • 새 버전 파일을 추가하면 CACHE 이름을 올려 주세요.
+   ------------------------------------------------------------------ */
+var CACHE = "sharptrade-allinone-v4";
 var ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +17,7 @@ var ASSETS = [
   "./assets/js/krx_index.js",
   "./assets/js/market.js",
   "./assets/js/news.js",
+  "./assets/js/disclosures.js",
   "./assets/js/candles.js",
   "./assets/js/app.js",
   "./manifest.json",
@@ -18,26 +27,74 @@ var ASSETS = [
 ];
 
 self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(
+    caches.open(CACHE).then(function (c) {
+      /* 개별 파일 실패가 전체 설치를 막지 않도록 하나씩 넣습니다. */
+      return Promise.all(ASSETS.map(function (url) {
+        return c.add(new Request(url, { cache: "reload" })).catch(function () { return null; });
+      }));
+    }).then(function () { return self.skipWaiting(); })
+  );
 });
 
 self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+  e.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    }).then(function () { return self.clients.claim(); })
+  );
 });
 
-self.addEventListener("fetch", function (e) {
-  if (e.request.method !== "GET") return;
-  var url = new URL(e.request.url);
-  if (url.origin !== location.origin) return;
-  e.respondWith(
-    caches.match(e.request).then(function (hit) {
-      return hit || fetch(e.request).then(function (res) {
+self.addEventListener("message", function (e) {
+  if (e.data === "SKIP_WAITING") self.skipWaiting();
+});
+
+function isCodeRequest(req, url) {
+  var dest = req.destination;
+  if (dest === "script" || dest === "style" || dest === "worker" || dest === "manifest") return true;
+  return /\.(?:js|css|json|html?)$/i.test(url.pathname);
+}
+
+function networkFirst(req, isDoc) {
+  return fetch(req, { cache: "no-cache" }).then(function (res) {
+    if (res && res.ok && res.status === 200) {
+      var copy = res.clone();
+      caches.open(CACHE).then(function (c) { c.put(req, copy); });
+    }
+    return res;
+  }).catch(function () {
+    return caches.match(req).then(function (hit) {
+      if (hit) return hit;
+      if (isDoc) return caches.match("./index.html");
+      return new Response("/* offline */", { status: 504, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    });
+  });
+}
+
+function cacheFirst(req) {
+  return caches.match(req).then(function (hit) {
+    if (hit) return hit;
+    return fetch(req).then(function (res) {
+      if (res && res.ok) {
         var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-        return res;
-      }).catch(function () { return caches.match("./index.html"); });
-    })
-  );
+        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      }
+      return res;
+    });
+  });
+}
+
+self.addEventListener("fetch", function (e) {
+  var req = e.request;
+  if (req.method !== "GET") return;
+  var url = new URL(req.url);
+  /* 실시간 서버(Worker)·외부 RSS는 서비스 워커가 가로채지 않습니다. */
+  if (url.origin !== location.origin) return;
+
+  var isDoc = req.mode === "navigate" || req.destination === "document";
+  if (isDoc || isCodeRequest(req, url)) {
+    e.respondWith(networkFirst(req, isDoc));
+    return;
+  }
+  e.respondWith(cacheFirst(req));
 });

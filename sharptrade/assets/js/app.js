@@ -10,6 +10,7 @@
   var C = window.Charts;
   var M = window.Market;
   var N = window.News;
+  var D = window.Disclosures;
   S.load();
 
   var state = S.getState();
@@ -26,7 +27,8 @@
     adMode: "budget",
     psSide: "long",
     prefill: null,
-    chart: { code: "005930", market: "KR", bars: 63, liveCandles: null, liveCode: null },
+    chart: { code: "005930", market: "KR", bars: 63, liveCandles: null, liveCode: null, liveNews: null, liveDisc: null, liveQuote: null, liveAt: null, liveBusy: false },
+    discExpanded: false,
     show: { ma5: true, ma20: true, ma60: true, ma120: false, bb: false, vol: true, rsi: true, macd: true, markers: true },
     scr: {
       market: "all",
@@ -53,6 +55,7 @@
       "scr.sub": "다중 조건 종목 검색", "trades.sub": "모든 매매 기록", "calc.sub": "포지션 · 평균단가",
       "set.sub": "백업 · 환경 설정",
       "side.dataNote": "가격 데이터: 내장 시뮬레이션 180일",
+      "side.dataLive": "가격 데이터: 실시간 (네이버 · 야후)",
       "kpi.net": "순손익", "kpi.winrate": "승률", "kpi.profitFactor": "손익비 (PF)", "kpi.avgR": "평균 R",
       "dash.monthly": "월별 손익", "dash.monthlySub": "최근 6개월 · 청산 기준",
       "dash.equity": "누적 자산 곡선", "dash.equitySub": "누적 순손익",
@@ -105,6 +108,36 @@
       "news.curated": "예시 뉴스 (오프라인 큐레이션)", "news.liveLabel": "실시간 RSS",
       "news.fail": "뉴스를 가져오지 못했습니다. 예시 뉴스를 유지합니다.",
       "news.empty": "표시할 뉴스가 없습니다.",
+      "news.liveWorker": "실시간 뉴스 · 네이버 금융",
+      "disc.title": "종목 공시 · 영향도 분석", "disc.refresh": "실시간 시도",
+      "disc.note": "공시 제목을 규칙으로 분류한 참고 정보입니다. 실제 주가 영향은 계약 규모·조건에 따라 달라지며 투자 조언이 아닙니다.",
+      "disc.curated": "예시 공시 — 실시간 서버 연결 전",
+      "disc.liveLabel": "실시간 공시 · {time} 갱신",
+      "disc.empty": "표시할 공시가 없습니다.",
+      "disc.sumMeta": "최근 {n}건 · 호재 {pos} · 주의 {warn} · 중립 {neu}",
+      "disc.verdict.pos": "호재 우위", "disc.verdict.warn": "주의 우위", "disc.verdict.neu": "중립",
+      "disc.recentAvg": "최근 3건 평균 영향도",
+      "disc.score": "영향도 점수",
+      "disc.enReason": "Classified automatically from the filing title — open the original filing before acting.",
+      "disc.alert": "거래소 경고: {v}",
+      "disc.exampleBadge": "예시",
+      "disc.more": "{n}건 더 보기", "disc.less": "접기",
+      "disc.sourceNaver": "네이버 금융 공시 전체 보기", "disc.sourceSec": "SEC EDGAR 원문 보기",
+      "worker.title": "실시간 서버 (Cloudflare Worker)",
+      "worker.desc": "Worker 주소를 넣으면 시세 · 180일 캔들 · 뉴스 · 공시가 실시간으로 바뀝니다. 비우면 내장 데이터로 동작합니다.",
+      "worker.url": "Worker 주소",
+      "worker.save": "저장 · 연결", "worker.test": "연결 테스트", "worker.clear": "해제",
+      "worker.statusOff": "아직 연결되지 않았습니다 · 시세·캔들·뉴스·공시는 내장 데이터로 표시됩니다.",
+      "worker.statusSet": "저장된 주소: {url}",
+      "worker.statusLive": "실시간 연결됨 · {time} 기준 · 응답 {ms}ms",
+      "worker.statusTesting": "연결 확인 중…",
+      "worker.needUrl": "설정에서 Worker 주소를 먼저 넣어 주세요.",
+      "worker.badUrl": "주소 형식이 올바르지 않습니다. 예: https://sharptrade-worker.계정.workers.dev",
+      "worker.ok": "실시간 데이터로 전환했습니다 ({ms}ms)",
+      "worker.fail": "실시간 서버 응답 실패: {msg}",
+      "worker.healthOk": "서버 응답 정상 · {service} v{version}",
+      "worker.healthFail": "연결 실패: {msg}",
+      "worker.cleared": "실시간 연결을 해제했습니다. 내장 데이터로 표시합니다.",
       "chart.searchPh": "종목명 또는 종목코드 (예: 엑스게이트, 356680, NVDA)", "chart.load": "불러오기",
       "chart.suggestEmpty": "일치하는 종목이 없습니다. 종목명이나 6자리 종목코드를 확인해 주세요.",
       "chart.suggestCount": "{n}개 일치",
@@ -226,6 +259,7 @@
       "scr.sub": "Multi-condition stock search", "trades.sub": "Every trade you logged", "calc.sub": "Sizing & averaging",
       "set.sub": "Backup & preferences",
       "side.dataNote": "Price data: built-in 180-day simulation",
+      "side.dataLive": "Price data: live (Naver · Yahoo)",
       "kpi.net": "Net P&L", "kpi.winrate": "Win rate", "kpi.profitFactor": "Profit factor", "kpi.avgR": "Avg R",
       "dash.monthly": "Monthly P&L", "dash.monthlySub": "Last 6 months, closed trades",
       "dash.equity": "Equity curve", "dash.equitySub": "Cumulative net P&L",
@@ -278,6 +312,36 @@
       "news.curated": "Example news (offline curated)", "news.liveLabel": "Live RSS",
       "news.fail": "Could not load news. Keeping the example items.",
       "news.empty": "No news to show.",
+      "news.liveWorker": "Live news · Naver Finance",
+      "disc.title": "Disclosures · impact analysis", "disc.refresh": "Try live",
+      "disc.note": "Impact labels are rule-based readings of each filing title. Actual price impact depends on the size and terms of the filing — not investment advice.",
+      "disc.curated": "Example disclosures — live server not connected",
+      "disc.liveLabel": "Live disclosures · updated {time}",
+      "disc.empty": "No disclosures to show.",
+      "disc.sumMeta": "{n} recent · positive {pos} · caution {warn} · neutral {neu}",
+      "disc.verdict.pos": "Net positive", "disc.verdict.warn": "Net caution", "disc.verdict.neu": "Neutral",
+      "disc.recentAvg": "Avg impact of last 3",
+      "disc.score": "impact score",
+      "disc.enReason": "Classified automatically from the filing title — open the original filing before acting.",
+      "disc.alert": "Exchange alert: {v}",
+      "disc.exampleBadge": "Example",
+      "disc.more": "Show {n} more", "disc.less": "Collapse",
+      "disc.sourceNaver": "All disclosures on Naver Finance", "disc.sourceSec": "Open on SEC EDGAR",
+      "worker.title": "Realtime server (Cloudflare Worker)",
+      "worker.desc": "Add the Worker URL to switch quotes, 180-day candles, news and disclosures to live data. Leave it empty to stay on built-in data.",
+      "worker.url": "Worker URL",
+      "worker.save": "Save · connect", "worker.test": "Test connection", "worker.clear": "Disconnect",
+      "worker.statusOff": "Not connected · quotes, candles, news and disclosures use built-in data.",
+      "worker.statusSet": "Saved URL: {url}",
+      "worker.statusLive": "Live · as of {time} · {ms}ms",
+      "worker.statusTesting": "Checking connection…",
+      "worker.needUrl": "Add the Worker URL in Settings first.",
+      "worker.badUrl": "That does not look like a URL. Example: https://sharptrade-worker.account.workers.dev",
+      "worker.ok": "Switched to live data ({ms}ms)",
+      "worker.fail": "Realtime server error: {msg}",
+      "worker.healthOk": "Server OK · {service} v{version}",
+      "worker.healthFail": "Connection failed: {msg}",
+      "worker.cleared": "Disconnected. Showing built-in data.",
       "chart.searchPh": "Name or code (e.g. 엑스게이트, 356680, NVDA)", "chart.load": "Load",
       "chart.suggestEmpty": "No matching stock. Check the name or the 6-digit code.",
       "chart.suggestCount": "{n} matches",
@@ -842,11 +906,11 @@
   }
 
   /* ---------------- news ---------------- */
-  function renderNews(stock, liveItems) {
+  function renderNews(stock, liveItems, liveLabel) {
     var box = $("#newsList");
     if (!box) return;
-    var data = liveItems ? { items: liveItems, live: true } : N.getNews(stock);
-    $("#newsLabel").textContent = liveItems ? t("news.liveLabel") : t("news.curated");
+    var data = (liveItems && liveItems.length) ? { items: liveItems, live: true } : N.getNews(stock);
+    $("#newsLabel").textContent = data.live ? (liveLabel || t("news.liveLabel")) : t("news.curated");
     if (!data.items.length) {
       box.innerHTML = '<li class="empty">' + t("news.empty") + "</li>";
       return;
@@ -856,16 +920,219 @@
       var sent = state.settings.lang === "en"
         ? (it.sentiment === "호재" ? "Positive" : it.sentiment === "주의" ? "Caution" : "Neutral")
         : it.sentiment;
+      var titleHtml = (it.link && /^https?:\/\//i.test(it.link))
+        ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + "</a>"
+        : esc(it.title);
+      var dateTxt = it.date ? it.date.slice(5).replace("-", "/") : "";
       return '<li class="news-item">' +
         '<div class="news-top">' +
           '<span class="sent ' + cls + '">' + esc(sent) + "</span>" +
           '<span class="news-src">' + esc(it.source) + "</span>" +
-          '<span class="news-date">' + esc(it.date.slice(5).replace("-", "/")) + "</span>" +
+          '<span class="news-date">' + esc(dateTxt) + "</span>" +
         "</div>" +
-        '<p class="news-title">' + esc(it.title) + "</p>" +
-        '<p class="news-sum">' + esc(it.summary) + "</p>" +
+        '<p class="news-title">' + titleHtml + "</p>" +
+        (it.summary ? '<p class="news-sum">' + esc(it.summary) + "</p>" : "") +
         "</li>";
     }).join("");
+  }
+
+  /* ---------------- disclosures · impact analysis ---------------- */
+  var KIND_LABEL = { ko: { 호재: "호재", 주의: "주의", 중립: "중립" }, en: { 호재: "Positive", 주의: "Caution", 중립: "Neutral" } };
+
+  function kindLabel(kind) {
+    return (KIND_LABEL[state.settings.lang] || KIND_LABEL.ko)[kind] || kind;
+  }
+
+  function scoreText(v) {
+    if (!v) return "0.0";
+    return (v > 0 ? "+" : "") + v.toFixed(1);
+  }
+
+  /* 같은 제목의 공시가 거래소 재공지로 여러 번 오는 경우가 있어 표시 전에 묶습니다. */
+  function uniqueDisclosures(items) {
+    var seen = {}, out = [];
+    (items || []).forEach(function (it) {
+      var key = String(it.title || "").replace(/\s+/g, "");
+      if (!key || seen[key]) return;
+      seen[key] = 1;
+      out.push(it);
+    });
+    return out;
+  }
+
+  function renderDisclosures(stock, liveItems) {
+    var box = $("#discList");
+    if (!box || !D) return;
+    var isLive = !!(liveItems && liveItems.length);
+    var all = uniqueDisclosures(D.annotate(isLive ? liveItems : D.exampleDisclosures(stock)));
+    var limit = 8;
+    var items = ui.discExpanded ? all : all.slice(0, limit);
+    var label = $("#discLabel");
+    if (label) {
+      if (isLive) {
+        var when = "";
+        try {
+          when = new Date(ui.chart.liveAt || Date.now()).toLocaleTimeString(lang(), { hour: "2-digit", minute: "2-digit" });
+        } catch (e) { when = ""; }
+        label.textContent = t("disc.liveLabel", { time: when });
+      } else {
+        label.textContent = t("disc.curated");
+      }
+    }
+
+    var sum = D.summarize(all);
+    var alert = isLive && ui.chart.liveQuote && ui.chart.liveQuote.alert ? String(ui.chart.liveQuote.alert) : "";
+    var head = '<div class="disc-sum-head">' +
+      '<span class="disc-verdict ' + sum.tone + '">' + esc(t("disc.verdict." + sum.tone)) + "</span>" +
+      '<span class="disc-sum-meta">' + esc(t("disc.sumMeta", { n: sum.count, pos: sum.pos, warn: sum.warn, neu: sum.neu })) + "</span>" +
+      '<span class="disc-sum-score ' + sum.tone + '" title="' + esc(t("disc.recentAvg")) + '">' + scoreText(sum.recentAvg) + "</span>" +
+      "</div>";
+    if (alert) head += '<div class="disc-alert">⚠ ' + esc(t("disc.alert", { v: alert })) + "</div>";
+    var total = sum.pos + sum.warn + sum.neu;
+    if (total) {
+      head += '<div class="disc-bar">' +
+        '<i class="pos" style="width:' + (sum.pos / total * 100) + '%"></i>' +
+        '<i class="warn" style="width:' + (sum.warn / total * 100) + '%"></i>' +
+        '<i class="neu" style="width:' + (sum.neu / total * 100) + '%"></i>' +
+        "</div>";
+    }
+    var sumBox = $("#discSummary");
+    if (sumBox) sumBox.innerHTML = head;
+
+    if (!items.length) {
+      box.innerHTML = '<li class="empty">' + t("disc.empty") + "</li>";
+      return;
+    }
+
+    var footerHtml = discFooter(all, items.length);
+
+    box.innerHTML = items.map(function (it) {
+      var im = it.impact;
+      var cls = im.score > 0.2 ? "pos" : im.score < -0.2 ? "warn" : "neu";
+      var dateTxt = it.date ? it.date.slice(5).replace("-", "/") : "";
+      var titleHtml = (it.link && /^https?:\/\//i.test(it.link))
+        ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + "</a>"
+        : esc(it.title);
+      var reason = state.settings.lang === "en" ? t("disc.enReason") : im.reason;
+      var exampleTag = it.example ? '<span class="disc-example">' + esc(t("disc.exampleBadge")) + "</span>" : "";
+      return '<li class="disc-item ' + cls + '">' +
+        '<div class="disc-top">' +
+          '<span class="sent ' + cls + '">' + esc(kindLabel(im.kind)) + "</span>" +
+          '<span class="disc-tag">' + esc(im.tag) + "</span>" +
+          exampleTag +
+          '<span class="disc-date">' + esc(dateTxt) + "</span>" +
+        "</div>" +
+        '<p class="disc-title">' + titleHtml + "</p>" +
+        '<p class="disc-reason">' + esc(reason) + "</p>" +
+        "</li>";
+    }).join("") + footerHtml;
+  }
+
+  function discFooter(all, shown) {
+    var parts = "";
+    if (all.length > shown) {
+      parts += '<li class="disc-more-row"><button type="button" class="link-btn" data-disc-more="1">' +
+        esc(t("disc.more", { n: all.length - shown })) + "</button></li>";
+    } else if (ui.discExpanded && all.length > 8) {
+      parts += '<li class="disc-more-row"><button type="button" class="link-btn" data-disc-more="0">' +
+        esc(t("disc.less")) + "</button></li>";
+    }
+    var link = all.length && all[0].link && /^https?:\/\//i.test(all[0].link) ? all[0].link : "";
+    if (link) {
+      var label = (all[0].source || "").indexOf("SEC") >= 0 ? t("disc.sourceSec") : t("disc.sourceNaver");
+      parts += '<li class="disc-more-row"><a class="link-btn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + " ↗</a></li>";
+    }
+    return parts;
+  }
+
+  /* ---------------- realtime server (Cloudflare Worker) ---------------- */
+  function workerBase() {
+    var s = S.getSettings();
+    return s && s.workerUrl ? s.workerUrl : "";
+  }
+
+  function setWorkerStatus(msg, isErr) {
+    var el = $("#workerStatus");
+    if (!el) return;
+    el.textContent = msg;
+    el.className = "hint small" + (isErr ? " warn" : "");
+  }
+
+  function liveStatusText() {
+    if (!ui.chart.liveAt) return "";
+    var when = "";
+    try {
+      when = new Date(ui.chart.liveAt).toLocaleTimeString(lang(), { hour: "2-digit", minute: "2-digit" });
+    } catch (e) { when = ""; }
+    return t("worker.statusLive", { time: when, ms: ui.chart.liveMs || "—" });
+  }
+
+  function setLiveBusy(busy) {
+    ui.chart.liveBusy = busy;
+    if ($("#discLiveBtn")) $("#discLiveBtn").disabled = busy;
+    if ($("#liveBtn")) $("#liveBtn").disabled = busy;
+    if ($("#newsLiveBtn")) $("#newsLiveBtn").disabled = busy;
+  }
+
+  function fetchLiveAll(opts) {
+    opts = opts || {};
+    var base = workerBase();
+    var a = currentAnalysis();
+    var st = a.stock || M.getStock(ui.chart.code, ui.chart.market);
+    if (!base) {
+      if (!opts.silent) toast(t("worker.needUrl"), true);
+      return;
+    }
+    if (ui.chart.liveBusy) return;
+    var code = st.code, market = st.market;
+    setLiveBusy(true);
+    if (!opts.silent) setWorkerStatus(t("worker.statusTesting"));
+    D.fetchLive(base, st, function (err, data) {
+      setLiveBusy(false);
+      if (ui.chart.code !== code || ui.chart.market !== market) return;
+      if (err) {
+        if (!opts.silent) toast(t("worker.fail", { msg: err.message || "error" }), true);
+        setWorkerStatus(t("worker.fail", { msg: err.message || "error" }), true);
+        return;
+      }
+      if (data.candles && data.candles.length >= 60) {
+        ui.chart.liveCandles = data.candles;
+        ui.chart.liveCode = code;
+      }
+      ui.chart.liveQuote = data.quote;
+      ui.chart.liveNews = data.news && data.news.length ? data.news : null;
+      ui.chart.liveDisc = data.disclosures && data.disclosures.length ? data.disclosures : null;
+      ui.chart.liveAt = data.fetchedAt;
+      ui.chart.liveMs = data.elapsedMs;
+      refreshChart();
+      renderNews(st, ui.chart.liveNews, t("news.liveWorker"));
+      renderDisclosures(st, ui.chart.liveDisc);
+      setSideDataNote(true);
+      setWorkerStatus(liveStatusText());
+      if (!opts.silent) toast(t("worker.ok", { ms: data.elapsedMs || "—" }));
+    });
+  }
+
+  function setSideDataNote(isLive) {
+    var el = $("#sideDataNote");
+    if (!el) return;
+    el.setAttribute("data-i18n", isLive ? "side.dataLive" : "side.dataNote");
+    el.textContent = isLive ? t("side.dataLive") : t("side.dataNote");
+  }
+
+  function clearLiveData() {
+    ui.chart.liveCandles = null;
+    ui.chart.liveCode = null;
+    ui.chart.liveNews = null;
+    ui.chart.liveDisc = null;
+    ui.chart.liveQuote = null;
+    ui.chart.liveAt = null;
+    ui.chart.liveMs = null;
+    if ($("#workerStatus")) {
+      var base = workerBase();
+      setWorkerStatus(base ? t("worker.statusSet", { url: base }) : t("worker.statusOff"));
+    }
+    setSideDataNote(false);
   }
 
   /* ---------------- stock selection ---------------- */
@@ -891,14 +1158,14 @@
     var st = M.getStock(code, market || ui.chart.market);
     ui.chart.code = st.code;
     ui.chart.market = st.market;
-    ui.chart.liveCandles = null;
-    ui.chart.liveCode = null;
+    clearLiveData();
     if (market && market !== st.market) {
       ui.chart.market = st.market;
     }
     renderStockChips();
     refreshChart();
     renderNews(st, null);
+    renderDisclosures(st, null);
     hideSuggest();
     if (!opts.silent) {
       var inp = $("#stockSearch");
@@ -907,6 +1174,8 @@
         inp.blur();
       }
     }
+    /* a live server is configured → pull live quote / candles / news / filings */
+    if (!opts.noLive && workerBase()) fetchLiveAll({ silent: true });
   }
 
   /* ---- unified KOSPI/KOSDAQ + US search index ---- */
@@ -1431,6 +1700,12 @@
     var when = state.updatedAt ? new Date(state.updatedAt) : null;
     var whenStr = when ? when.toLocaleString(lang(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
     $("#storageInfo").textContent = t("storage.used", { kb: (bytes / 1024).toFixed(1), when: whenStr });
+
+    var wi = $("#workerUrlInput");
+    if (wi && document.activeElement !== wi) wi.value = state.settings.workerUrl || "";
+    if (ui.chart.liveAt) setWorkerStatus(liveStatusText());
+    else if (state.settings.workerUrl) setWorkerStatus(t("worker.statusSet", { url: state.settings.workerUrl }));
+    else setWorkerStatus(t("worker.statusOff"));
   }
 
   function renderAll() {
@@ -1445,6 +1720,9 @@
     renderCfgChips();
     renderScreener();
     if (chart) refreshChart();
+    var curStock = M.getStock(ui.chart.code, ui.chart.market);
+    renderNews(curStock, ui.chart.liveNews, t("news.liveWorker"));
+    renderDisclosures(curStock, ui.chart.liveDisc);
     var hasTrades = S.getTrades().length > 0;
     $("#dashEmpty").hidden = hasTrades;
     var nc = $("#navTradeCount");
@@ -1764,6 +2042,7 @@
   }
 
   function tryLiveQuote() {
+    if (workerBase()) { fetchLiveAll(); return; }
     var code = ui.chart.code, market = ui.chart.market;
     var btn = $("#liveBtn");
     btn.disabled = true;
@@ -1778,6 +2057,7 @@
   }
 
   function tryLiveNews() {
+    if (workerBase()) { fetchLiveAll(); return; }
     var a = currentAnalysis();
     var st = a.stock || M.getStock(ui.chart.code, ui.chart.market);
     var btn = $("#newsLiveBtn");
@@ -1786,6 +2066,54 @@
       btn.disabled = false;
       if (err || !items || !items.length) { toast(t("news.fail"), true); return; }
       renderNews(st, items);
+    });
+  }
+
+  /* ---------------- worker settings actions ---------------- */
+  function workerUrlFromInput() {
+    var el = $("#workerUrlInput");
+    return el ? el.value : "";
+  }
+
+  function saveWorkerUrl() {
+    var raw = workerUrlFromInput();
+    var base = D.normalizeBase(raw);
+    if (String(raw || "").trim() && !base) { toast(t("worker.badUrl"), true); return; }
+    S.setSettings({ workerUrl: base });
+    state = S.getState();
+    clearLiveData();
+    if (!base) {
+      setWorkerStatus(t("worker.statusOff"));
+      toast(t("worker.cleared"));
+      refreshChart();
+      renderNews(M.getStock(ui.chart.code, ui.chart.market), null);
+      renderDisclosures(M.getStock(ui.chart.code, ui.chart.market), null);
+      return;
+    }
+    setWorkerStatus(t("worker.statusTesting"));
+    D.checkHealth(base, function (err, info) {
+      if (err) {
+        var msg = err.message || "error";
+        setWorkerStatus(t("worker.healthFail", { msg: msg }), true);
+        toast(t("worker.healthFail", { msg: msg }), true);
+        return;
+      }
+      setWorkerStatus(t("worker.healthOk", { service: info.service || "sharptrade-worker", version: info.version || "?" }));
+      toast(t("worker.healthOk", { service: info.service || "sharptrade-worker", version: info.version || "?" }));
+      fetchLiveAll({ silent: true });
+    });
+  }
+
+  function testWorkerUrl() {
+    var base = D.normalizeBase(workerUrlFromInput());
+    if (!base) { toast(t("worker.badUrl"), true); return; }
+    setWorkerStatus(t("worker.statusTesting"));
+    D.checkHealth(base, function (err, info) {
+      if (err) {
+        setWorkerStatus(t("worker.healthFail", { msg: err.message || "error" }), true);
+        return;
+      }
+      setWorkerStatus(t("worker.healthOk", { service: info.service || "sharptrade-worker", version: info.version || "?" }));
     });
   }
 
@@ -1959,6 +2287,24 @@
     });
     $("#liveBtn").addEventListener("click", tryLiveQuote);
     $("#newsLiveBtn").addEventListener("click", tryLiveNews);
+    if ($("#discLiveBtn")) $("#discLiveBtn").addEventListener("click", function () { fetchLiveAll(); });
+    var discList = $("#discList");
+    if (discList) discList.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-disc-more]");
+      if (!btn) return;
+      ui.discExpanded = btn.getAttribute("data-disc-more") === "1";
+      renderDisclosures(M.getStock(ui.chart.code, ui.chart.market), ui.chart.liveDisc);
+    });
+    if ($("#workerSaveBtn")) $("#workerSaveBtn").addEventListener("click", saveWorkerUrl);
+    if ($("#workerTestBtn")) $("#workerTestBtn").addEventListener("click", testWorkerUrl);
+    if ($("#workerClearBtn")) $("#workerClearBtn").addEventListener("click", function () {
+      var el = $("#workerUrlInput");
+      if (el) el.value = "";
+      saveWorkerUrl();
+    });
+    if ($("#workerUrlInput")) $("#workerUrlInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); saveWorkerUrl(); }
+    });
     $("#sigCfgBtn").addEventListener("click", openSigCfg);
     $("#scrSigCfgBtn").addEventListener("click", openSigCfg);
     $("#btnLogTrade").addEventListener("click", logTradeFromChart);
@@ -2138,7 +2484,22 @@
     if (label) label.textContent = t("mode.budgetLabel");
 
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      /* 2026-12-16: sw.js is now network-first, so a returning phone gets the
+         latest app.js / krx_index.js instead of a stale cache-first copy. */
       navigator.serviceWorker.register("sw.js").catch(function () { /* offline cache is optional */ });
+
+      /* a new worker took control → reload once so the open tab shows the new build.
+         Only when this page was already controlled (an update, not the first install). */
+      var hadController = !!navigator.serviceWorker.controller;
+      var lastReload = 0;
+      try { lastReload = Number(sessionStorage.getItem("sharptrade.swReloadedAt") || 0); } catch (e) { lastReload = 0; }
+      if (hadController) navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (window.__stControllerReloaded) return;
+        if (Date.now() - lastReload < 15000) return;   /* loop guard */
+        window.__stControllerReloaded = true;
+        try { sessionStorage.setItem("sharptrade.swReloadedAt", String(Date.now())); } catch (e) { /* ignore */ }
+        location.reload();
+      });
     }
   }
 

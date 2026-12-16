@@ -874,7 +874,20 @@
     load(true);
 
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      /* 2026-12-16: sw.js는 이제 네트워크 우선이라, 배포 후 폰에서도 최신 파일이 열립니다. */
       navigator.serviceWorker.register("sw.js").catch(function () {});
+
+      /* 새 워커가 제어권을 가져가면 한 번만 새로고침 (이미 제어 중이던 페이지에서만) */
+      var hadController = !!navigator.serviceWorker.controller;
+      var lastReload = 0;
+      try { lastReload = Number(sessionStorage.getItem("haerujil.swReloadedAt") || 0); } catch (e) { lastReload = 0; }
+      if (hadController) navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (window.__hjControllerReloaded) return;
+        if (Date.now() - lastReload < 15000) return;
+        window.__hjControllerReloaded = true;
+        try { sessionStorage.setItem("haerujil.swReloadedAt", String(Date.now())); } catch (e) {}
+        location.reload();
+      });
     }
   }
 

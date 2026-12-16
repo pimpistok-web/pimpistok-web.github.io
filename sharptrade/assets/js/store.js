@@ -7,7 +7,7 @@
   "use strict";
 
   var KEY = "sharptrade.allinone.v1";
-  var VERSION = "2.1.0";
+  var VERSION = "2.2.0";
   var FREE_LIMIT = 30;
 
   var DEFAULT_SETTINGS = {
@@ -25,6 +25,8 @@
       bbLower: true,
       bbUpper: true
     },
+    /* SharpTrade realtime server (Cloudflare Worker). Empty = built-in data. */
+    workerUrl: "",
     /* saved custom screener formulas */
     formulas: []
   };
@@ -72,6 +74,7 @@
       if (s.currency === "KRW" || s.currency === "USD") out.currency = s.currency;
       if (s.theme === "dark" || s.theme === "light") out.theme = s.theme;
       out.pro = !!s.pro;
+      if (typeof s.workerUrl === "string") out.workerUrl = s.workerUrl.trim().slice(0, 200);
       if (s.signals && typeof s.signals === "object") {
         Object.keys(out.signals).forEach(function (k) {
           if (s.signals[k] !== undefined) out.signals[k] = s.signals[k];

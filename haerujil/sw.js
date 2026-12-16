@@ -1,6 +1,12 @@
 /* 해루질 올인원 — 오프라인 앱 셸 캐시
-   새 버전을 배포하면 CACHE 이름을 올려 주세요. */
-const CACHE = "haerujil-v1.0.0";
+   ------------------------------------------------------------------
+   2026-12-16 (v1.1.0)
+   • 네트워크 우선으로 변경: HTML · JS · CSS · JSON은 네트워크를 먼저 확인하고
+     성공하면 캐시를 갱신합니다(이전에는 캐시 우선이라 배포 후에도 폰에서 예전
+     파일이 열렸습니다). 오프라인일 때만 캐시를 사용합니다.
+   • 새 버전을 배포하면 CACHE 이름을 올려 주세요.
+   ------------------------------------------------------------------ */
+const CACHE = "haerujil-v1.1.0";
 const CORE = [
   "./",
   "./index.html",
@@ -19,7 +25,13 @@ const CORE = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(CORE.map((url) =>
+        c.add(new Request(url, { cache: "reload" })).catch(() => null)
+      )))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -30,24 +42,52 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+self.addEventListener("message", (e) => {
+  if (e.data === "SKIP_WAITING") self.skipWaiting();
+});
+
+function isCode(req, url) {
+  const dest = req.destination;
+  if (dest === "script" || dest === "style" || dest === "worker" || dest === "manifest") return true;
+  return /\.(?:js|css|json|html?)$/i.test(url.pathname);
+}
+
+function networkFirst(req, isDoc) {
+  return fetch(req, { cache: "no-cache" })
+    .then((res) => {
+      if (res && res.ok && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy));
+      }
+      return res;
+    })
+    .catch(() => caches.match(req).then((hit) => hit || (isDoc ? caches.match("./index.html") : Response.error())));
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  /* 외부 API·타일은 네트워크 우선, 실패하면 캐시 */
+  /* 외부 API·지도 타일은 서비스 워커가 가로채지 않습니다. */
   if (url.origin !== location.origin) return;
+
+  const isDoc = req.mode === "navigate" || req.destination === "document";
+  if (isDoc || isCode(req, url)) {
+    e.respondWith(networkFirst(req, isDoc));
+    return;
+  }
 
   e.respondWith(
     caches.match(req).then((hit) => {
-      const net = fetch(req).then((res) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
         }
         return res;
-      }).catch(() => hit || caches.match("./index.html"));
-      return hit || net;
+      });
     })
   );
 });

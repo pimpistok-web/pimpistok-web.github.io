@@ -61,7 +61,7 @@
         </button>
         <div class="data-note" id="sideDataNote">
           <span class="dot"></span>
-          <span data-i18n="side.dataNote">가격 데이터: 내장 시뮬레이션 180일</span>
+          <span id="sideDataNote" data-i18n="side.dataNote">가격 데이터: 내장 시뮬레이션 180일</span>
         </div>
         <p class="foot-note" data-i18n="foot.local">데이터는 이 브라우저에만 저장됩니다.</p>
       </div>
@@ -338,6 +338,19 @@
                 </header>
                 <ul class="news-list" id="newsList"></ul>
                 <p class="hint small" id="newsNote" data-i18n="news.note">표시된 뉴스는 앱에 내장된 예시 데이터입니다. 실제 보도가 아니며, 실시간 시도 시 공개 RSS에서 가져옵니다.</p>
+              </article>
+
+              <article class="card disc-card">
+                <header class="card-head">
+                  <div>
+                    <h2>📋 <span data-i18n="disc.title">종목 공시 · 영향도 분석</span></h2>
+                    <p class="muted small" id="discLabel">예시 공시 — 실시간 서버 연결 전</p>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" id="discLiveBtn" type="button" data-i18n="disc.refresh">실시간 시도</button>
+                </header>
+                <div class="disc-summary" id="discSummary"></div>
+                <ul class="disc-list" id="discList"></ul>
+                <p class="hint small" id="discNote" data-i18n="disc.note">공시 제목을 규칙으로 분류한 참고 정보입니다. 실제 주가 영향은 계약 규모·조건에 따라 달라지며 투자 조언이 아닙니다.</p>
               </article>
             </aside>
           </div>
@@ -665,6 +678,21 @@
             </article>
 
             <article class="card">
+              <header class="card-head"><h2 data-i18n="worker.title">실시간 서버 (Cloudflare Worker)</h2></header>
+              <p class="muted small" data-i18n="worker.desc">Worker 주소를 넣으면 시세 · 180일 캔들 · 뉴스 · 공시가 실시간으로 바뀜니다. 비우면 내장 데이터로 동작합니다.</p>
+              <label class="field">
+                <span data-i18n="worker.url">Worker 주소</span>
+                <input id="workerUrlInput" type="url" inputmode="url" placeholder="https://sharptrade-worker.계정.workers.dev" autocomplete="off" spellcheck="false" />
+              </label>
+              <div class="btn-row wrap">
+                <button class="btn btn-primary btn-sm" id="workerSaveBtn" type="button" data-i18n="worker.save">저장 · 연결</button>
+                <button class="btn btn-ghost btn-sm" id="workerTestBtn" type="button" data-i18n="worker.test">연결 테스트</button>
+                <button class="btn btn-ghost btn-sm" id="workerClearBtn" type="button" data-i18n="worker.clear">해제</button>
+              </div>
+              <p class="hint small" id="workerStatus"></p>
+            </article>
+
+            <article class="card">
               <header class="card-head"><h2 data-i18n="set.prefTitle">환경 설정</h2></header>
               <div class="pref-row">
                 <span data-i18n="set.language">언어</span>
@@ -696,9 +724,9 @@
           </div>
 
           <article class="card about-card">
-            <h2>SharpTrade All-in-One <small class="muted" id="versionLabel">v2.1.0</small></h2>
+            <h2>SharpTrade All-in-One <small class="muted" id="versionLabel">v2.2.0</small></h2>
             <p class="muted" data-i18n="about.desc">차트 · AI 시그널 · 조건검색 · 매매일지가 한 앱에 들어 있습니다. 서버 없이 동작하며 Cloudflare Pages, GitHub Pages, Vercel, Netlify 등 어떤 정적 호스팅에도 그대로 올릴 수 있습니다.</p>
-            <p class="muted" data-i18n="about.data">가격 데이터는 기본적으로 앱에 내장된 180일 OHLCV 시뮬레이션입니다(오프라인·정적 호스팅에서도 동작). ‘실시간 시도’ 버튼을 누르면 공개 시세 API를 한 번 호출하고, 실패하면 자동으로 시뮬레이션으로 돌아갑니다.</p>
+            <p class="muted" data-i18n="about.data">가격 데이터는 기본적으로 앱에 내장된 180일 OHLCV 시뮬레이션입니다(오프라인·정적 호스팅에서도 동작). 설정에서 실시간 서버(Cloudflare Worker) 주소를 넣으면 시세 · 180일 캔들 · 뉴스 · 공시가 실시간으로 바뀝니다. 서버가 없으면 ‘실시간 시도’ 버튼이 공개 API를 한 번 호출하고, 실패하면 자동으로 내장 데이터로 돌아갑니다.</p>
             <p class="muted small" data-i18n="about.disclaimer">이 앱은 투자 조언을 제공하지 않습니다. 모든 매매 판단과 결과는 사용자 본인의 책임입니다.</p>
           </article>
         </section>
@@ -878,6 +906,7 @@
   <script src="assets/js/krx_index.js"></script>
   <script src="assets/js/market.js"></script>
   <script src="assets/js/news.js"></script>
+  <script src="assets/js/disclosures.js"></script>
   <script src="assets/js/candles.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
