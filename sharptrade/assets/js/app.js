@@ -871,6 +871,7 @@
   /* ---------------- stock selection ---------------- */
   var MAX_SUGGEST = 12;
   var suggestCursor = -1;
+  var stockIndexCache = null;
 
   function renderStockChips() {
     var list = ui.chart.market === "KR" ? KR_POPULAR : US_POPULAR;
@@ -912,6 +913,7 @@
   function normQuery(s) { return String(s || "").toLowerCase().replace(/\s+/g, ""); }
 
   function stockIndex() {
+    if (stockIndexCache) return stockIndexCache;
     var out = [];
     var seen = {};
     var krx = (typeof M.krxIndex === "function" ? M.krxIndex() : {}) || {};
@@ -928,6 +930,7 @@
       var row = list[i];
       push(row[0], row[1], "KR", (krx[row[0]] || {}).board || "KOSPI", "");
     }
+    stockIndexCache = out;
     return out;
   }
 
