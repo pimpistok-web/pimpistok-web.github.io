@@ -923,7 +923,7 @@
       var titleHtml = (it.link && /^https?:\/\//i.test(it.link))
         ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + "</a>"
         : esc(it.title);
-      var dateTxt = it.date ? it.date.slice(5).replace("-", "/") : "";
+      var dateTxt = shortDate(it.date);
       return '<li class="news-item">' +
         '<div class="news-top">' +
           '<span class="sent ' + cls + '">' + esc(sent) + "</span>" +
@@ -946,6 +946,14 @@
   function scoreText(v) {
     if (!v) return "0.0";
     return (v > 0 ? "+" : "") + v.toFixed(1);
+  }
+
+  /* 올해 것이면 12/09, 예전 것이면 24/11/12 처럼 연도를 붙입니다. */
+  function shortDate(iso) {
+    if (!iso) return "";
+    var y = String(new Date().getFullYear());
+    if (iso.slice(0, 4) === y) return iso.slice(5, 7) + "/" + iso.slice(8, 10);
+    return iso.slice(2, 4) + "/" + iso.slice(5, 7) + "/" + iso.slice(8, 10);
   }
 
   /* 같은 제목의 공시가 거래소 재공지로 여러 번 오는 경우가 있어 표시 전에 묶습니다. */
@@ -1009,10 +1017,11 @@
     box.innerHTML = items.map(function (it) {
       var im = it.impact;
       var cls = im.score > 0.2 ? "pos" : im.score < -0.2 ? "warn" : "neu";
-      var dateTxt = it.date ? it.date.slice(5).replace("-", "/") : "";
+      var dateTxt = shortDate(it.date);
       var titleHtml = (it.link && /^https?:\/\//i.test(it.link))
         ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + "</a>"
         : esc(it.title);
+
       var reason = state.settings.lang === "en" ? t("disc.enReason") : im.reason;
       var exampleTag = it.example ? '<span class="disc-example">' + esc(t("disc.exampleBadge")) + "</span>" : "";
       return '<li class="disc-item ' + cls + '">' +
