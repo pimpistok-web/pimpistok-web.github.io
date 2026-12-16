@@ -7,7 +7,7 @@
   "use strict";
 
   var KEY = "sharptrade.allinone.v1";
-  var VERSION = "2.0.0";
+  var VERSION = "2.1.0";
   var FREE_LIMIT = 30;
 
   var DEFAULT_SETTINGS = {
