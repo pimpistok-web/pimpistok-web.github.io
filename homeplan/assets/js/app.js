@@ -15,7 +15,7 @@
   var PRESET_ORDER = D.PRESET_ORDER;
   var CONFIG = window.HOMEPLAN_CONFIG || { affiliateLinks: {}, defaultAffiliateUrl: "#" };
 
-  var FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Segoe UI",Roboto,sans-serif';
+  var FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Segoe UI",Roboto,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
   var WALL_T = 8;          // 벽 두께(시각용, cm)
   var WALL_INK = "#1e293b"; // 건축 도면처럼 진한 벽
   var PAPER = "#f8fafc";
@@ -1150,7 +1150,7 @@
       c.stroke();
 
       // 🚪 현관 배지 (바깥쪽, 종이 밖으로 나가면 안쪽)
-      var B = state.bounds, bx = cx - n.x * 58, by = cy - n.y * 58;
+      var B = state.bounds, bx = cx - n.x * 44, by = cy - n.y * 44;
       if (bx < 14 || bx > B.w - 14 || by < 14 || by > B.h - 14) { bx = cx + n.x * 52; by = cy + n.y * 40; }
       drawLabelPill(c, bx, by, "🚪 현관", k, ENTRY_INK, "#ffffff");
     }
