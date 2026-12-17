@@ -222,6 +222,7 @@
     $("#heroScore").textContent = score;
     var ring = $("#ringFg");
     ring.style.strokeDashoffset = String(RING_C * (1 - score / 100));
+    ring.style.opacity = score > 0 ? "1" : "0";
 
     $("#heroGreet").textContent = t(greetKey());
     $("#todayLine").textContent = fmtDateLine();
@@ -711,6 +712,13 @@
     S.settings.theme = keep.theme;
     S.settings.lang = keep.lang;
     save();
+    $("#memoInput").value = S.memo || "";
+    ["#todoInput", "#habitInput", "#ddayInput", "#expenseInput", "#expenseAmount",
+      "#subName", "#subAmount", "#suppInput", "#mealName", "#mealKcal", "#mealProtein",
+      "#exType", "#exMin", "#sleepHours"].forEach(function (sel) {
+      var el = $(sel);
+      if (el) el.value = "";
+    });
     renderAll();
     setTab("today");
     toast(t(kind === "sample" ? "msg.resetSample" : "msg.resetEmpty"));
