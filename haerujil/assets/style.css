@@ -411,6 +411,15 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
 .check.done label { color: var(--muted); text-decoration: line-through; }
 .check .g-why { font-size: 11px; }
 
+/* 준비물 체크리스트 모드 토글 (🥾 워킹 · 🤿 스킨) */
+.gear-mode-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: -2px 0 9px;
+}
+.gear-mode-bar .seg { flex: 0 0 auto; }
+.gear-mode-bar .seg button { padding: 9px 20px; font-size: 13.5px; }
+.gear-mode-note { flex: 1 1 100%; font-size: 11.5px; letter-spacing: 0; line-height: 1.45; margin: 0; }
+
 /* ---------------- rules / content ---------------- */
 .rules { display: flex; flex-direction: column; gap: 11px; }
 .rule { display: flex; gap: 10px; }

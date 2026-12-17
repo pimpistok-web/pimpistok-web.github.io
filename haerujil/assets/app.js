@@ -512,21 +512,26 @@
       }).join("") +
       "</div></article>";
 
-    /* 장비 체크리스트 + 계절별 장비 최저가 + 장비 검색 */
-    var gearState = getJSON(LS.gear, {});
+    /* 준비물 체크리스트(🥾 워킹 · 🤿 스킨 2모드) + 계절별 장비 최저가 + 장비 검색 */
+    var gearState = getGearState();
+    var gearModeKey = gearState.mode;
+    var gearMode = D.GEAR_MODES[gearModeKey];
     var seasonKey = D.gearSeasonForDate(state.date);
     var season = D.GEAR_SEASONS[seasonKey] || D.GEAR_SEASONS.winter;
     var seasonMonth = Number(String(state.date).split("-")[1]) || (A.kstNow().getMonth() + 1);
     var gearHtml = '<article class="card" id="gearCard">' +
-      '<div class="sec-title"><span>🎒 준비물 체크리스트</span><span class="mono small">' +
-        Object.keys(gearState).filter(function (k) { return gearState[k]; }).length + "/" + D.GEAR.length + "</span></div>" +
-      '<div class="check-list">' + D.GEAR.map(function (g) {
-        var on = !!gearState[g.key];
-        return '<div class="check' + (on ? " done" : "") + '">' +
-          '<input type="checkbox" id="gear-' + g.key + '" data-gear="' + g.key + '"' + (on ? " checked" : "") + " />" +
-          '<label for="gear-' + g.key + '">' + g.icon + " " + esc(g.name) +
-            '<div class="g-why muted">' + esc(g.why) + "</div></label></div>";
-      }).join("") + "</div>" +
+      '<div class="sec-title"><span>🎒 준비물 체크리스트</span><span class="mono small" id="gearCount">' +
+        gearCountText() + "</span></div>" +
+      '<div class="gear-mode-bar">' +
+        '<div class="seg" id="gearModeToggle" role="tablist" aria-label="해루질 방식 선택">' +
+          '<button type="button" data-mode="walking" role="tab" aria-selected="' + (gearModeKey === "walking") + '"' +
+            (gearModeKey === "walking" ? ' class="is-active"' : "") + ">" + D.GEAR_MODES.walking.label + "</button>" +
+          '<button type="button" data-mode="skin" role="tab" aria-selected="' + (gearModeKey === "skin") + '"' +
+            (gearModeKey === "skin" ? ' class="is-active"' : "") + ">" + D.GEAR_MODES.skin.label + "</button>" +
+        "</div>" +
+        '<p class="gear-mode-note muted small" id="gearModeNote">' + esc(gearMode.note) + "</p>" +
+      "</div>" +
+      '<div class="check-list" id="gearList">' + gearChecksHtml(gearMode.items, gearState[gearModeKey]) + "</div>" +
       '<div class="gear-best" id="gearBest">' +
         '<div class="sec-title" style="margin-top:16px"><span>장비 최저가</span>' +
           '<span class="season-badge season-' + seasonKey + '" id="gearSeasonBadge" data-season="' + seasonKey + '">' + esc(season.label) + "</span></div>" +
@@ -608,6 +613,79 @@
       '<path d="M12 3 L16 18 L12 15 L8 18 Z" fill="var(--cyan)"/></svg></span>';
   }
 
+  /* ---------------- 준비물 체크리스트 (🥾 워킹 · 🤿 스킨) ----------------
+     선택한 모드와 모드별 체크 상태를 localStorage(hj.gear)에 저장합니다.
+     저장 형태: { mode: "walking"|"skin", walking: {키:true}, skin: {키:true} } */
+  function getGearState() {
+    var raw = getJSON(LS.gear, null);
+    var st = { mode: "walking", walking: {}, skin: {} };
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      if (raw.mode === "skin") st.mode = "skin";
+      if (raw.walking && typeof raw.walking === "object") st.walking = raw.walking;
+      if (raw.skin && typeof raw.skin === "object") st.skin = raw.skin;
+    }
+    return st;
+  }
+
+  function gearChecksHtml(items, checks) {
+    var done = checks || {};
+    return items.map(function (g) {
+      var on = !!done[g.key];
+      return '<div class="check' + (on ? " done" : "") + '">' +
+        '<input type="checkbox" id="gear-' + g.key + '" data-gear="' + g.key + '"' + (on ? " checked" : "") + " />" +
+        '<label for="gear-' + g.key + '">' + g.icon + " " + esc(g.name) +
+          '<div class="g-why muted">' + esc(g.why) + "</div></label></div>";
+    }).join("");
+  }
+
+  function gearCountText() {
+    var st = getGearState();
+    var items = D.GEAR_MODES[st.mode].items;
+    var n = items.filter(function (g) { return !!st[st.mode][g.key]; }).length;
+    return n + "/" + items.length;
+  }
+
+  function bindGearChecks() {
+    $$("#gearList [data-gear]").forEach(function (cb) {
+      cb.onchange = function () {
+        var st = getGearState();
+        st[st.mode][cb.dataset.gear] = cb.checked;
+        setJSON(LS.gear, st);
+        var row = cb.closest(".check");
+        if (row) row.classList.toggle("done", cb.checked);
+        var counter = $("#gearCount");
+        if (counter) counter.textContent = gearCountText();
+      };
+    });
+  }
+
+  function bindGearMode() {
+    $$("#gearModeToggle [data-mode]").forEach(function (b) {
+      b.onclick = function () {
+        var st = getGearState();
+        var next = b.dataset.mode === "skin" ? "skin" : "walking";
+        if (st.mode === next) return;
+        st.mode = next;
+        setJSON(LS.gear, st);
+        var mode = D.GEAR_MODES[next];
+        $$("#gearModeToggle [data-mode]").forEach(function (x) {
+          var on = x.dataset.mode === next;
+          x.classList.toggle("is-active", on);
+          x.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        var note = $("#gearModeNote");
+        if (note) note.textContent = mode.note;
+        var list = $("#gearList");
+        if (list) {
+          list.innerHTML = gearChecksHtml(mode.items, st[next]);
+          bindGearChecks();
+        }
+        var counter = $("#gearCount");
+        if (counter) counter.textContent = gearCountText();
+      };
+    });
+  }
+
   function bindSeaActions() {
     var favBtn = $("#favBtn");
     if (favBtn) {
@@ -623,16 +701,8 @@
       };
     }
 
-    var gearBox = $("#seaContent");
-    $$("[data-gear]", gearBox).forEach(function (cb) {
-      cb.onchange = function () {
-        var st = getJSON(LS.gear, {});
-        st[cb.dataset.gear] = cb.checked;
-        setJSON(LS.gear, st);
-        var row = cb.closest(".check");
-        if (row) row.classList.toggle("done", cb.checked);
-      };
-    });
+    bindGearChecks();
+    bindGearMode();
 
     var gearSearchForm = $("#gearSearchForm");
     if (gearSearchForm) {
@@ -656,7 +726,7 @@
       };
     }
 
-    $$("[data-day]", gearBox).forEach(function (b) {
+    $$("[data-day]", $("#seaContent")).forEach(function (b) {
       b.onclick = function () { setDate(b.dataset.day); };
     });
 

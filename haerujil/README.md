@@ -47,7 +47,7 @@ haerujil-web/
 - **골든타임**: 간조 전후 90분, 주간/야간 표시
 - **안전 점수**: 파고·풍속·돌풍·강수·기온·수온·시정 종합 0~100점 (좋음/무난/주의/위험)
 - **시간별 24시간**, **7일 전망**(파고·풍속·조차·강수·안전색)
-- **준비물 체크리스트**(localStorage 저장) + **장비 최저가 카드**(선택한 날짜의 월에 따라 겨울 / 봄·가을 / 여름 추천 8종 자동 전환·계절 배지) + **장비 검색창**(쿠팡 검색 연결)
+- **준비물 체크리스트**(🥾 워킹 · 🤿 스킨 2모드 토글, 모드별 8종 · 모드·체크 상태 localStorage 저장) + **장비 최저가 카드**(선택한 날짜의 월에 따라 겨울 / 봄·가을 / 여름 추천 8종 자동 전환·계절 배지) + **장비 검색창**(쿠팡 검색 연결)
 - **안전 수칙 8가지 · 물때 보는 법 · FAQ** (AdSense 콘텐츠용)
 
 ### 🛰 지도 (위성 · 일반)
@@ -108,7 +108,7 @@ haerujil-web/
 |---|---|
 | 스팟 추가/좌표 수정 | `assets/data.js`의 `SPOTS` |
 | 어종 목록 | `assets/data.js`의 `SPECIES` |
-| 장비·제휴 문구 | `assets/data.js`의 `GEAR`, `GEAR_SEASONS`, `AFFILIATE` |
+| 장비·제휴 문구 | `assets/data.js`의 `GEAR_MODES`, `GEAR_SEASONS`, `AFFILIATE` |
 | 안전 점수 기준 | `assets/api.js`의 `safetyOf()` |
 | 색상·폰트 | `assets/style.css` 상단 `:root` |
 | 광고 영역 | `assets/data.js`의 `ADSENSE` (app.js의 `adSlotHtml()`) |
