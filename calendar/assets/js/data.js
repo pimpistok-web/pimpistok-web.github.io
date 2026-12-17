@@ -1,225 +1,55 @@
-/* 2027 Seasonal & Country-Holiday Calendar — data, themes, i18n
-   Holiday sources (verified 2026-12-16):
-   - KR: 우주항공청 2027년 월력요항 + 관공서의 공휴일에 관한 규정 (2026-04-30 개정, 노동절·제헌절 공휴일)
-   - US: OPM 2027 Federal Holiday Schedule (observed dates)
-   - JP: 内閣府・国立天文台 令和9年(2027) 国民の祝日
-   - UK: GOV.UK Bank holidays 2027 (England & Wales)
-   - CA: Canada Labour Code general holidays 2027 (federal)
-   - AU: Fair Work Ombudsman / Tourism Australia 2027 national holidays
-*/
+/* Seasonal Calendar — timeless, worldwide data: months, languages, i18n, country list
+   Model v4 (2026-12): multi-year perpetual calendar + 200+ countries.
+   Holiday data itself lives in holidays.js (verified built-ins + Nager.Date). */
 (function (global) {
   "use strict";
-  var YEAR = 2027;
 
-  function H(date, ko, en, ja, type, note) {
-    return { date: date, ko: ko, en: en, ja: ja, type: type || "public", note: note || "" };
-  }
-
-  var COUNTRIES = {
-    KR: {
-      code: "KR", flag: "🇰🇷", defaultLang: "ko",
-      name: { ko: "대한민국", en: "South Korea", ja: "韓国" },
-      source: {
-        ko: "우주항공청 2027 월력요항 · 2026년 개정 공휴일 규정 반영 (임시공휴일 제외)",
-        en: "2027 Korean government calendar (incl. 2026 holiday rule amendments; temporary holidays excluded)",
-        ja: "韓国政府 2027年暦要項・2026年改正祝日法準拠（臨時休日を除く）"
-      },
-      holidays: [
-        H("2027-01-01", "신정", "New Year's Day", "元日"),
-        H("2027-02-06", "설날 연휴", "Seollal Holiday", "旧正月連休", "public", { ko: "음력 12/30", en: "Lunar 12/30", ja: "旧暦12/30" }),
-        H("2027-02-07", "설날", "Seollal (Lunar New Year)", "旧正月", "public", { ko: "음력 1/1", en: "Lunar 1/1", ja: "旧暦1/1" }),
-        H("2027-02-08", "설날 연휴", "Seollal Holiday", "旧正月連休", "public", { ko: "음력 1/2", en: "Lunar 1/2", ja: "旧暦1/2" }),
-        H("2027-02-09", "설날 대체공휴일", "Seollal Substitute Holiday", "旧正月 振替休日", "sub", { ko: "설날(2/7) 대체", en: "Substitute for Feb 7", ja: "2/7の振替" }),
-        H("2027-03-01", "삼일절", "Independence Movement Day", "三一節"),
-        H("2027-05-01", "노동절", "Labor Day", "メーデー"),
-        H("2027-05-03", "노동절 대체공휴일", "Labor Day Substitute Holiday", "メーデー 振替休日", "sub", { ko: "노동절(5/1) 대체", en: "Substitute for May 1", ja: "5/1の振替" }),
-        H("2027-05-05", "어린이날", "Children's Day", "こどもの日"),
-        H("2027-05-13", "부처님오신날", "Buddha's Birthday", "釈迦誕生日", "public", { ko: "음력 4/8", en: "Lunar 4/8", ja: "旧暦4/8" }),
-        H("2027-06-06", "현충일", "Memorial Day", "顕忠日"),
-        H("2027-07-17", "제헌절", "Constitution Day", "制憲節"),
-        H("2027-07-19", "제헌절 대체공휴일", "Constitution Day Substitute Holiday", "制憲節 振替休日", "sub", { ko: "제헌절(7/17) 대체", en: "Substitute for Jul 17", ja: "7/17の振替" }),
-        H("2027-08-15", "광복절", "Liberation Day", "光復節"),
-        H("2027-08-16", "광복절 대체공휴일", "Liberation Day Substitute Holiday", "光復節 振替休日", "sub", { ko: "광복절(8/15) 대체", en: "Substitute for Aug 15", ja: "8/15の振替" }),
-        H("2027-09-14", "추석 연휴", "Chuseok Holiday", "秋夕連休", "public", { ko: "음력 8/14", en: "Lunar 8/14", ja: "旧暦8/14" }),
-        H("2027-09-15", "추석", "Chuseok (Korean Thanksgiving)", "秋夕", "public", { ko: "음력 8/15", en: "Lunar 8/15", ja: "旧暦8/15" }),
-        H("2027-09-16", "추석 연휴", "Chuseok Holiday", "秋夕連休", "public", { ko: "음력 8/16", en: "Lunar 8/16", ja: "旧暦8/16" }),
-        H("2027-10-03", "개천절", "National Foundation Day", "開天節"),
-        H("2027-10-04", "개천절 대체공휴일", "National Foundation Day Substitute Holiday", "開天節 振替休日", "sub", { ko: "개천절(10/3) 대체", en: "Substitute for Oct 3", ja: "10/3の振替" }),
-        H("2027-10-09", "한글날", "Hangul Day", "ハングルの日"),
-        H("2027-10-11", "한글날 대체공휴일", "Hangul Day Substitute Holiday", "ハングルの日 振替休日", "sub", { ko: "한글날(10/9) 대체", en: "Substitute for Oct 9", ja: "10/9の振替" }),
-        H("2027-12-25", "성탄절", "Christmas Day", "クリスマス"),
-        H("2027-12-27", "성탄절 대체공휴일", "Christmas Substitute Holiday", "クリスマス 振替休日", "sub", { ko: "성탄절(12/25) 대체", en: "Substitute for Dec 25", ja: "12/25の振替" })
-      ],
-      notable: [
-        H("2027-02-14", "밸런타인데이", "Valentine's Day", "バレンタインデー", "notable"),
-        H("2027-03-14", "화이트데이", "White Day", "ホワイトデー", "notable"),
-        H("2027-04-05", "식목일", "Arbor Day", "植木日", "notable"),
-        H("2027-05-08", "어버이날", "Parents' Day", "父母の日", "notable"),
-        H("2027-05-15", "스승의날", "Teachers' Day", "教師の日", "notable"),
-        H("2027-06-25", "한국전쟁일", "Korean War Memorial Day", "朝鮮戦争記念日", "notable"),
-        H("2027-11-11", "농업인의 날 · 빼빼로데이", "Farmers' Day · Pepero Day", "農業人の日・ペペロデー", "notable"),
-        H("2027-12-22", "동지", "Winter Solstice", "冬至", "notable")
-      ]
-    },
-    US: {
-      code: "US", flag: "🇺🇸", defaultLang: "en",
-      name: { ko: "미국", en: "United States", ja: "アメリカ" },
-      source: {
-        ko: "OPM 2027 연방 공휴일 일정 (주말 공휴일은 대체일 기준)",
-        en: "OPM 2027 Federal Holiday Schedule (observed dates)",
-        ja: "米国人事管理局(OPM) 2027年連邦祝日（振替日基準）"
-      },
-      holidays: [
-        H("2027-01-01", "신정", "New Year's Day", "元日"),
-        H("2027-01-18", "마틴 루터 킹 주니어의 날", "Birthday of Martin Luther King, Jr.", "キング牧師記念日"),
-        H("2027-02-15", "워싱턴 탄생일 (대통령의 날)", "Washington's Birthday (Presidents' Day)", "大統領の日"),
-        H("2027-05-31", "현충일 (메모리얼 데이)", "Memorial Day", "戦没者追悼の日"),
-        H("2027-06-18", "준틴스 (대체일)", "Juneteenth National Independence Day (observed)", "ジューンティーンス（振替）", "sub", { ko: "실제 6/19(토)", en: "Actual date Jun 19", ja: "実際は6/19" }),
-        H("2027-07-05", "독립기념일 (대체일)", "Independence Day (observed)", "独立記念日（振替）", "sub", { ko: "실제 7/4(일)", en: "Actual date Jul 4", ja: "実際は7/4" }),
-        H("2027-09-06", "노동절 (레이버 데이)", "Labor Day", "レイバーデー"),
-        H("2027-10-11", "콜럼버스 데이", "Columbus Day", "コロンブスデー"),
-        H("2027-11-11", "재향군인의 날", "Veterans Day", "退役軍人の日"),
-        H("2027-11-25", "추수감사절", "Thanksgiving Day", "感謝祭"),
-        H("2027-12-24", "크리스마스 (대체일)", "Christmas Day (observed)", "クリスマス（振替）", "sub", { ko: "실제 12/25(토)", en: "Actual date Dec 25", ja: "実際は12/25" })
-      ],
-      notable: []
-    },
-    JP: {
-      code: "JP", flag: "🇯🇵", defaultLang: "ja",
-      name: { ko: "일본", en: "Japan", ja: "日本" },
-      source: {
-        ko: "내각부·국립천문대 2027년 국민의 공휴일 (振替休日 포함)",
-        en: "Cabinet Office / NAOJ 2027 national holidays (incl. substitute holiday)",
-        ja: "内閣府・国立天文台 令和9年(2027) 国民の祝日"
-      },
-      holidays: [
-        H("2027-01-01", "원단", "New Year's Day", "元日"),
-        H("2027-01-11", "성인의 날", "Coming of Age Day", "成人の日"),
-        H("2027-02-11", "건국기념일", "National Foundation Day", "建国記念の日"),
-        H("2027-02-23", "천황탄생일", "Emperor's Birthday", "天皇誕生日"),
-        H("2027-03-21", "춘분의 날", "Vernal Equinox Day", "春分の日"),
-        H("2027-03-22", "대체휴일 (춘분의 날)", "Substitute Holiday (Vernal Equinox)", "振替休日", "sub", { ko: "춘분의 날(3/21) 대체", en: "Substitute for Mar 21", ja: "3/21の振替" }),
-        H("2027-04-29", "쇼와의 날", "Showa Day", "昭和の日"),
-        H("2027-05-03", "헌법기념일", "Constitution Memorial Day", "憲法記念日"),
-        H("2027-05-04", "녹색의 날", "Greenery Day", "みどりの日"),
-        H("2027-05-05", "어린이날", "Children's Day", "こどもの日"),
-        H("2027-07-19", "바다의 날", "Marine Day", "海の日"),
-        H("2027-08-11", "산의 날", "Mountain Day", "山の日"),
-        H("2027-09-20", "경로의 날", "Respect for the Aged Day", "敬老の日"),
-        H("2027-09-23", "추분의 날", "Autumnal Equinox Day", "秋分の日"),
-        H("2027-10-11", "스포츠의 날", "Sports Day", "スポーツの日"),
-        H("2027-11-03", "문화의 날", "Culture Day", "文化の日"),
-        H("2027-11-23", "근로감사의 날", "Labor Thanksgiving Day", "勤労感謝の日")
-      ],
-      notable: []
-    },
-    UK: {
-      code: "UK", flag: "🇬🇧", defaultLang: "en",
-      name: { ko: "영국", en: "United Kingdom", ja: "イギリス" },
-      source: {
-        ko: "GOV.UK 2027 은행 휴일 (잉글랜드·웨일스)",
-        en: "GOV.UK bank holidays 2027 (England & Wales)",
-        ja: "GOV.UK 2027年バンクホリデー（イングランド・ウェールズ）"
-      },
-      holidays: [
-        H("2027-01-01", "신정", "New Year's Day", "元日"),
-        H("2027-03-26", "성금요일", "Good Friday", "聖金曜日"),
-        H("2027-03-29", "부활절 월요일", "Easter Monday", "イースター・マンデー"),
-        H("2027-05-03", "5월 초 은행 휴일", "Early May bank holiday", "5月初旬バンクホリデー"),
-        H("2027-05-31", "봄 은행 휴일", "Spring bank holiday", "春のバンクホリデー"),
-        H("2027-08-30", "여름 은행 휴일", "Summer bank holiday", "夏のバンクホリデー"),
-        H("2027-12-27", "크리스마스 (대체일)", "Christmas Day (substitute day)", "クリスマス（振替日）", "sub", { ko: "실제 12/25(토)", en: "Actual date Dec 25", ja: "実際は12/25" }),
-        H("2027-12-28", "박싱 데이 (대체일)", "Boxing Day (substitute day)", "ボクシングデー（振替日）", "sub", { ko: "실제 12/26(일)", en: "Actual date Dec 26", ja: "実際は12/26" })
-      ],
-      notable: []
-    },
-    CA: {
-      code: "CA", flag: "🇨🇦", defaultLang: "en",
-      name: { ko: "캐나다", en: "Canada", ja: "カナダ" },
-      source: {
-        ko: "Canada Labour Code 2027 연방 일반 공휴일 (주별 공휴일은 제외)",
-        en: "Canada Labour Code 2027 general holidays (federal; provincial holidays excluded)",
-        ja: "カナダ労働法 2027年連邦祝日（州独自の祝日を除く）"
-      },
-      holidays: [
-        H("2027-01-01", "신정", "New Year's Day", "元日"),
-        H("2027-03-26", "성금요일", "Good Friday", "聖金曜日"),
-        H("2027-05-24", "빅토리아 데이", "Victoria Day", "ビクトリアデー"),
-        H("2027-07-01", "캐나다의 날", "Canada Day", "カナダデー"),
-        H("2027-09-06", "노동절", "Labour Day", "レイバーデー"),
-        H("2027-09-30", "진실과 화해의 날", "National Day for Truth and Reconciliation", "真実と和解の日"),
-        H("2027-10-11", "추수감사절", "Thanksgiving", "感謝祭"),
-        H("2027-11-11", "현충일 (레메브런스 데이)", "Remembrance Day", "戦没者追悼の日"),
-        H("2027-12-25", "크리스마스", "Christmas Day", "クリスマス"),
-        H("2027-12-26", "박싱 데이", "Boxing Day", "ボクシングデー"),
-        H("2027-12-27", "크리스마스 (대체일)", "Christmas Day (observed)", "クリスマス（振替）", "sub", { ko: "12/25(토) 대체", en: "Substitute for Dec 25", ja: "12/25の振替" }),
-        H("2027-12-28", "박싱 데이 (대체일)", "Boxing Day (observed)", "ボクシングデー（振替）", "sub", { ko: "12/26(일) 대체", en: "Substitute for Dec 26", ja: "12/26の振替" })
-      ],
-      notable: []
-    },
-    AU: {
-      code: "AU", flag: "🇦🇺", defaultLang: "en",
-      name: { ko: "호주", en: "Australia", ja: "オーストラリア" },
-      source: {
-        ko: "Fair Work Ombudsman 2027 전국 공휴일 (주별 공휴일은 제외)",
-        en: "Fair Work Ombudsman 2027 national public holidays (state holidays excluded)",
-        ja: "Fair Work Ombudsman 2027年全国祝日（州独自の祝日を除く）"
-      },
-      holidays: [
-        H("2027-01-01", "신정", "New Year's Day", "元日"),
-        H("2027-01-26", "호주의 날", "Australia Day", "オーストラリアデー"),
-        H("2027-03-26", "성금요일", "Good Friday", "聖金曜日"),
-        H("2027-03-27", "부활절 토요일", "Easter Saturday", "イースター・サタデー"),
-        H("2027-03-28", "부활절 일요일", "Easter Sunday", "イースター・サンデー"),
-        H("2027-03-29", "부활절 월요일", "Easter Monday", "イースター・マンデー"),
-        H("2027-04-25", "안작 데이", "Anzac Day", "アンザックデー"),
-        H("2027-04-26", "안작 데이 (대체일)", "Anzac Day (observed)", "アンザックデー（振替）", "sub", { ko: "대부분 주 · 빅토리아주 제외", en: "Most states; excluding Victoria", ja: "大部分の州（ビクトリア州を除く）" }),
-        H("2027-06-14", "국왕 탄생일", "King's Birthday", "国王誕生日", "public", { ko: "대부분 주 (QLD·WA 별도)", en: "Most states (QLD & WA differ)", ja: "大部分の州（QLD・WAは別日）" }),
-        H("2027-12-25", "크리스마스", "Christmas Day", "クリスマス"),
-        H("2027-12-26", "박싱 데이", "Boxing Day", "ボクシングデー"),
-        H("2027-12-27", "크리스마스 (대체일)", "Christmas Day (observed)", "クリスマス（振替）", "sub", { ko: "12/25(토) 대체", en: "Substitute for Dec 25", ja: "12/25の振替" }),
-        H("2027-12-28", "박싱 데이 (대체일)", "Boxing Day (observed)", "ボクシングデー（振替）", "sub", { ko: "12/26(일) 대체", en: "Substitute for Dec 26", ja: "12/26の振替" })
-      ],
-      notable: []
-    }
-  };
-
+  /* ---------------- months (5 languages) ---------------- */
   var MONTHS = [
-    { m: 1, ko: "1월", en: "January", ja: "1月", theme: { ko: "겨울 설원과 소나무", en: "Winter Snow & Pines", ja: "冬の雪と松" }, accent: "#9cc4ee", photo: "assets/photos/month_01.jpg" },
-    { m: 2, ko: "2월", en: "February", ja: "2月", theme: { ko: "매화와 늦서리", en: "Plum Blossom & Late Frost", ja: "梅と遅霜" }, accent: "#f2a7c3", photo: "assets/photos/month_02.jpg" },
-    { m: 3, ko: "3월", en: "March", ja: "3月", theme: { ko: "봄 벚꽃", en: "Spring Cherry Blossoms", ja: "春の桜" }, accent: "#f7bfd3", photo: "assets/photos/month_03.jpg" },
-    { m: 4, ko: "4월", en: "April", ja: "4月", theme: { ko: "봄 들판과 튤립", en: "Spring Tulips", ja: "春のチューリップ" }, accent: "#ff8fa3", photo: "assets/photos/month_04.jpg" },
-    { m: 5, ko: "5월", en: "May", ja: "5月", theme: { ko: "초록 숲", en: "Fresh Green Forest", ja: "新緑の森" }, accent: "#8fd694", photo: "assets/photos/month_05.jpg" },
-    { m: 6, ko: "6월", en: "June", ja: "6月", theme: { ko: "초여름 수국", en: "Early Summer Hydrangea", ja: "初夏の紫陽花" }, accent: "#a5b8f5", photo: "assets/photos/month_06.jpg" },
-    { m: 7, ko: "7월", en: "July", ja: "7月", theme: { ko: "여름 바다와 햇살", en: "Summer Ocean & Sunlight", ja: "夏の海と陽光" }, accent: "#5fd8e6", photo: "assets/photos/month_07.jpg" },
-    { m: 8, ko: "8월", en: "August", ja: "8月", theme: { ko: "해안 노을", en: "Coastal Sunset", ja: "海辺の夕焼け" }, accent: "#ffb36b", photo: "assets/photos/month_08.jpg" },
-    { m: 9, ko: "9월", en: "September", ja: "9月", theme: { ko: "가을 코스모스", en: "Autumn Cosmos", ja: "秋のコスモス" }, accent: "#f59ac8", photo: "assets/photos/month_09.jpg" },
-    { m: 10, ko: "10월", en: "October", ja: "10月", theme: { ko: "가을 단풍", en: "Autumn Maple Foliage", ja: "秋の紅葉" }, accent: "#ff9c5b", photo: "assets/photos/month_10.jpg" },
-    { m: 11, ko: "11월", en: "November", ja: "11月", theme: { ko: "늦가을 안개", en: "Late Autumn Mist", ja: "晩秋の霧" }, accent: "#e9c98a", photo: "assets/photos/month_11.jpg" },
-    { m: 12, ko: "12월", en: "December", ja: "12月", theme: { ko: "겨울 오로라와 오두막 불빛", en: "Winter Aurora & Cabin Lights", ja: "冬のオーロラと小屋の灯り" }, accent: "#8fe3c8", photo: "assets/photos/month_12.jpg" }
+    { m: 1, ko: "1월", en: "January", ja: "1月", zh: "1月", es: "enero", theme: { ko: "겨울 설원과 소나무", en: "Winter Snow & Pines", ja: "冬の雪と松", zh: "冬日雪原与松林", es: "Nieve de invierno y pinos" }, accent: "#9cc4ee", photo: "assets/photos/month_01.jpg" },
+    { m: 2, ko: "2월", en: "February", ja: "2月", zh: "2月", es: "febrero", theme: { ko: "매화와 늦서리", en: "Plum Blossom & Late Frost", ja: "梅と遅霜", zh: "梅花与晚霜", es: "Flor de ciruelo y escarcha" }, accent: "#f2a7c3", photo: "assets/photos/month_02.jpg" },
+    { m: 3, ko: "3월", en: "March", ja: "3月", zh: "3月", es: "marzo", theme: { ko: "봄 벚꽃", en: "Spring Cherry Blossoms", ja: "春の桜", zh: "春日樱花", es: "Cerezos en flor" }, accent: "#f7bfd3", photo: "assets/photos/month_03.jpg" },
+    { m: 4, ko: "4월", en: "April", ja: "4月", zh: "4月", es: "abril", theme: { ko: "봄 들판과 튤립", en: "Spring Tulips", ja: "春のチューリップ", zh: "春日郁金香", es: "Tulipanes de primavera" }, accent: "#ff8fa3", photo: "assets/photos/month_04.jpg" },
+    { m: 5, ko: "5월", en: "May", ja: "5月", zh: "5月", es: "mayo", theme: { ko: "초록 숲", en: "Fresh Green Forest", ja: "新緑の森", zh: "新绿森林", es: "Bosque verde" }, accent: "#8fd694", photo: "assets/photos/month_05.jpg" },
+    { m: 6, ko: "6월", en: "June", ja: "6月", zh: "6月", es: "junio", theme: { ko: "초여름 수국", en: "Early Summer Hydrangea", ja: "初夏の紫陽花", zh: "初夏绣球花", es: "Hortensias de verano" }, accent: "#a5b8f5", photo: "assets/photos/month_06.jpg" },
+    { m: 7, ko: "7월", en: "July", ja: "7月", zh: "7月", es: "julio", theme: { ko: "여름 바다와 햇살", en: "Summer Ocean & Sunlight", ja: "夏の海と陽光", zh: "夏日海洋与阳光", es: "Mar y sol de verano" }, accent: "#5fd8e6", photo: "assets/photos/month_07.jpg" },
+    { m: 8, ko: "8월", en: "August", ja: "8月", zh: "8月", es: "agosto", theme: { ko: "해안 노을", en: "Coastal Sunset", ja: "海辺の夕焼け", zh: "海岸落日", es: "Atardecer costero" }, accent: "#ffb36b", photo: "assets/photos/month_08.jpg" },
+    { m: 9, ko: "9월", en: "September", ja: "9月", zh: "9月", es: "septiembre", theme: { ko: "가을 코스모스", en: "Autumn Cosmos", ja: "秋のコスモス", zh: "秋日波斯菊", es: "Cosmos de otoño" }, accent: "#f59ac8", photo: "assets/photos/month_09.jpg" },
+    { m: 10, ko: "10월", en: "October", ja: "10月", zh: "10月", es: "octubre", theme: { ko: "가을 단풍", en: "Autumn Maple Foliage", ja: "秋の紅葉", zh: "秋日红叶", es: "Hojas de arce otoñales" }, accent: "#ff9c5b", photo: "assets/photos/month_10.jpg" },
+    { m: 11, ko: "11월", en: "November", ja: "11月", zh: "11月", es: "noviembre", theme: { ko: "늦가을 안개", en: "Late Autumn Mist", ja: "晩秋の霧", zh: "晚秋薄雾", es: "Niebla de otoño tardío" }, accent: "#e9c98a", photo: "assets/photos/month_11.jpg" },
+    { m: 12, ko: "12월", en: "December", ja: "12月", zh: "12月", es: "diciembre", theme: { ko: "겨울 오로라와 오두막 불빛", en: "Winter Aurora & Cabin Lights", ja: "冬のオーロラと小屋の灯り", zh: "冬日极光与小屋灯火", es: "Aurora y luces de cabaña" }, accent: "#8fe3c8", photo: "assets/photos/month_12.jpg" }
   ];
 
+  /* weekday names, index 0 = Sunday (rotated by the chosen week start) */
   var WEEKDAYS = {
     ko: ["일", "월", "화", "수", "목", "금", "토"],
     en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-    ja: ["日", "月", "火", "水", "木", "金", "土"]
+    ja: ["日", "月", "火", "水", "木", "金", "土"],
+    zh: ["日", "一", "二", "三", "四", "五", "六"],
+    es: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
   };
 
   var LANGUAGES = [
-    { code: "ko", label: "한국어" },
-    { code: "en", label: "English" },
-    { code: "ja", label: "日本語" }
+    { code: "ko", label: "한국어", locale: "ko-KR" },
+    { code: "en", label: "English", locale: "en-US" },
+    { code: "ja", label: "日本語", locale: "ja-JP" },
+    { code: "zh", label: "中文", locale: "zh-CN" },
+    { code: "es", label: "Español", locale: "es-ES" }
   ];
 
   var I18N = {
     ko: {
-      appTitle: "2027 계절 달력",
-      appTagline: "계절 사진과 세계 공휴일, D-Day를 한눈에",
+      appTitle: "계절 달력",
+      appSubtitle: "세계 만년 달력",
+      appTagline: "세계 공휴일과 D-Day, 계절 사진까지 한눈에",
       ctrlCountry: "국가별 공휴일",
       ctrlLanguage: "언어",
       today: "오늘",
       prevMonth: "이전 달",
       nextMonth: "다음 달",
+      prevYear: "이전 해",
+      nextYear: "다음 해",
+      yearPicker: "연도 선택",
       viewCalendar: "달력 보기",
       viewPc: "PC 월페이퍼 모드",
       pcExit: "일반 보기로",
@@ -232,9 +62,14 @@
       pcPopoutOpened: "작은 달력 창을 열었습니다.",
       pcPopoutBlocked: "팝업이 차단되어 작은 창을 열지 못했습니다. 주소창의 팝업 허용을 확인해 주세요.",
       pcHint: "PC 모드 — ESC로 돌아가기",
-      weekdays: ["일", "월", "화", "수", "목", "금", "토"],
       holidaysTitle: "이 달의 공휴일",
       holidaysNone: "이 달에는 공휴일이 없습니다.",
+      holidaysNoData: "이 해의 공휴일 정보가 아직 없습니다.",
+      holidaysLoading: "공휴일을 불러오는 중…",
+      holidaySource: "출처",
+      holidaySourceBuiltin: "내장 검증 자료 (오프라인 사용 가능)",
+      holidaySourceOnline: "Nager.Date 공휴일 API",
+      holidaySourceOffline: "오프라인 — 내장 자료 없음",
       notableTitle: "기념일 · 절기",
       memoTitle: "이번 달 메모",
       memoPlaceholder: "이번 달 메모, 목표, 일정을 적어 두세요...",
@@ -265,7 +100,7 @@
       notifyEnabledMsg: "알림이 허용되었습니다.",
       notifyDeniedMsg: "알림이 차단되어 있습니다. 브라우저 주소창의 사이트 설정에서 알림을 '허용'으로 바꿔 주세요.",
       notifyUnsupported: "이 브라우저는 알림을 지원하지 않습니다.",
-      notifyTestTitle: "테스트 알림 — 2027 계절 달력",
+      notifyTestTitle: "테스트 알림 — 계절 달력",
       notifyTestBody: "D-Day 알림이 정상적으로 동작합니다.",
       notifyAlertTitle: "다가오는 일정",
       exportTitle: "내보내기 · 저장",
@@ -294,27 +129,49 @@
       photoResetAll: "모든 달 기본 사진으로",
       photoBadge: "내 사진",
       photoTheme: "내 사진 배경",
-      photoApplyAll: "이 사진을 12개월 모두에 적용",
-      photoApplyAllHint: "체크하지 않으면 지금 보고 있는 달에만 적용됩니다.",
+      photoApplyAll: "12개월 모두에 적용",
+      photoApplyAllYears: "모든 해에도 적용",
+      photoApplyAllHint: "체크하지 않으면 지금 보고 있는 달(해)에만 적용됩니다.",
       photoNote: "선택한 사진은 이 브라우저(IndexedDB)에만 저장되고 서버로 전송되지 않습니다. 큰 사진은 최대 2560px JPEG로 자동 축소됩니다.",
       photoLoading: "사진을 불러오는 중...",
       photoSaved: "이 달의 배경 사진을 바꿨습니다.",
       photoSavedAll: "12개월 모두에 내 사진을 적용했습니다.",
+      photoSavedAllYears: "모든 해의 해당 달에 내 사진을 적용했습니다.",
       photoRestored: "기본 계절 사진으로 복원했습니다.",
       photoRestoredAll: "모든 달을 기본 계절 사진으로 복원했습니다.",
       photoFailed: "사진을 불러오지 못했습니다. 다른 이미지 파일(JPG·PNG)을 선택해 주세요.",
       photoSessionOnly: "브라우저 저장 공간이 부족해 이번 화면에만 적용됩니다.",
       photoUnsupported: "이 브라우저에서는 사진 저장(IndexedDB)을 사용할 수 없습니다.",
-      photoResetAllConfirm: "모든 달에 넣은 내 사진을 지우고 기본 계절 사진으로 되돌릴까요?"
+      photoResetAllConfirm: "모든 달에 넣은 내 사진을 지우고 기본 계절 사진으로 되돌릴까요?",
+      countryPick: "국가 선택",
+      countryPickTitle: "국가 · 지역 선택",
+      countrySearchPlaceholder: "국가 이름 검색 (한국어 · English · 日本語 · 中文)",
+      countryPopular: "자주 보는 국가",
+      countryAll: "전체 국가",
+      countryNoResult: "검색 결과가 없습니다.",
+      countryHint: "국가를 고르면 그 나라 공휴일과 주 시작 요일이 함께 적용됩니다.",
+      countryClose: "닫기",
+      weekStart: "주 시작",
+      weekStartHint: "국가를 고르면 그 나라 관례(일요일/월요일 시작)로 자동 설정됩니다.",
+      wsSun: "일",
+      wsMon: "월",
+      wsSat: "토",
+      wsFri: "금",
+      detectedNote: "브라우저 설정에서 자동 선택됨",
+      yearSuffix: "년"
     },
     en: {
-      appTitle: "2027 Seasonal Calendar",
-      appTagline: "Seasonal photography, world holidays & D-Days at a glance",
+      appTitle: "Seasonal Calendar",
+      appSubtitle: "World Perpetual Calendar",
+      appTagline: "World holidays, D-Days and seasonal photography at a glance",
       ctrlCountry: "Country holidays",
       ctrlLanguage: "Language",
       today: "Today",
       prevMonth: "Previous month",
       nextMonth: "Next month",
+      prevYear: "Previous year",
+      nextYear: "Next year",
+      yearPicker: "Choose year",
       viewCalendar: "Calendar",
       viewPc: "PC Wallpaper Mode",
       pcExit: "Exit PC mode",
@@ -327,9 +184,14 @@
       pcPopoutOpened: "Mini calendar window opened.",
       pcPopoutBlocked: "The pop-up was blocked. Please allow pop-ups for this site.",
       pcHint: "PC mode — press ESC to exit",
-      weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
       holidaysTitle: "Holidays this month",
       holidaysNone: "No public holidays this month.",
+      holidaysNoData: "Holiday data for this year is not available yet.",
+      holidaysLoading: "Loading holidays…",
+      holidaySource: "Source",
+      holidaySourceBuiltin: "verified built-in data (works offline)",
+      holidaySourceOnline: "Nager.Date public holiday API",
+      holidaySourceOffline: "offline — no built-in data",
       notableTitle: "Notable days",
       memoTitle: "Monthly Memo",
       memoPlaceholder: "Notes, goals and plans for this month...",
@@ -360,7 +222,7 @@
       notifyEnabledMsg: "Notifications enabled.",
       notifyDeniedMsg: "Notifications are blocked. Change notifications to 'Allow' in your browser's site settings.",
       notifyUnsupported: "This browser does not support notifications.",
-      notifyTestTitle: "Test notification — 2027 Seasonal Calendar",
+      notifyTestTitle: "Test notification — Seasonal Calendar",
       notifyTestBody: "D-Day notifications are working.",
       notifyAlertTitle: "Upcoming events",
       exportTitle: "Export & save",
@@ -371,7 +233,7 @@
       installTitle: "Use it like a PC app (Windows / Chrome)",
       installSteps: [
         "Open this page in Chrome, then click the install icon at the right of the address bar (or ⋮ → 'Save and share' → 'Install page as app').",
-        "Turn on Chrome Settings → System → 'Continue running background apps when Google Chrome is closed' / 'Open Google Chrome on startup', or put a Chrome shortcut in your Startup folder (Win+R → shell:startup).",
+        "Turn on Chrome Settings → System → 'Open Google Chrome on startup', or put a Chrome shortcut in your Startup folder (Win+R → shell:startup).",
         "Allow notifications to get D-Day, D-1 and D-7 alerts. Web notifications arrive only while the browser or installed app is open."
       ],
       photoCredit: "Photos: Wikimedia Commons (CC0 · Public Domain · CC BY) — full credits in README",
@@ -389,27 +251,49 @@
       photoResetAll: "Reset all months",
       photoBadge: "Custom Photo",
       photoTheme: "Custom Photo Background",
-      photoApplyAll: "Apply this photo to all 12 months",
-      photoApplyAllHint: "Leave unchecked to apply only to the month you are viewing.",
+      photoApplyAll: "Apply to all 12 months",
+      photoApplyAllYears: "Also apply to every year",
+      photoApplyAllHint: "Leave unchecked to apply only to the month (and year) you are viewing.",
       photoNote: "Your photos are stored only in this browser (IndexedDB) and never uploaded. Large images are downscaled to a 2560px-wide JPEG.",
       photoLoading: "Loading photo...",
       photoSaved: "Background photo updated for this month.",
       photoSavedAll: "Your photo was applied to all 12 months.",
+      photoSavedAllYears: "Your photo was applied to that month in every year.",
       photoRestored: "Restored the default seasonal photo.",
       photoRestoredAll: "All months restored to the default seasonal photos.",
       photoFailed: "Could not load that photo. Please choose another image file (JPG or PNG).",
       photoSessionOnly: "Browser storage is full, so this photo applies to this screen only.",
       photoUnsupported: "Photo storage (IndexedDB) is not available in this browser.",
-      photoResetAllConfirm: "Remove all custom photos and restore the default seasonal photos?"
+      photoResetAllConfirm: "Remove all custom photos and restore the default seasonal photos?",
+      countryPick: "Choose country",
+      countryPickTitle: "Choose a country or region",
+      countrySearchPlaceholder: "Search countries (한국어 · English · 日本語 · 中文)",
+      countryPopular: "Popular",
+      countryAll: "All countries",
+      countryNoResult: "No country found.",
+      countryHint: "Picking a country applies its public holidays and its first day of the week.",
+      countryClose: "Close",
+      weekStart: "Week starts",
+      weekStartHint: "Set automatically to the country's convention (Sunday/Monday start).",
+      wsSun: "Sun",
+      wsMon: "Mon",
+      wsSat: "Sat",
+      wsFri: "Fri",
+      detectedNote: "Auto-detected from your browser",
+      yearSuffix: ""
     },
     ja: {
-      appTitle: "2027 季節カレンダー",
-      appTagline: "季節の写真と世界の祝日・Dデーをひと目で",
+      appTitle: "季節カレンダー",
+      appSubtitle: "世界の万年カレンダー",
+      appTagline: "世界の祝日とDデー、季節の写真をひと目で",
       ctrlCountry: "国の祝日",
       ctrlLanguage: "言語",
       today: "今日",
       prevMonth: "前の月",
       nextMonth: "次の月",
+      prevYear: "前の年",
+      nextYear: "次の年",
+      yearPicker: "年を選択",
       viewCalendar: "カレンダー",
       viewPc: "PC壁紙モード",
       pcExit: "通常表示へ",
@@ -422,9 +306,14 @@
       pcPopoutOpened: "小さなカレンダーウィンドウを開きました。",
       pcPopoutBlocked: "ポップアップがブロックされました。ブラウザの設定で許可してください。",
       pcHint: "PCモード — ESCで戻る",
-      weekdays: ["日", "月", "火", "水", "木", "金", "土"],
       holidaysTitle: "今月の祝日",
       holidaysNone: "今月の祝日はありません。",
+      holidaysNoData: "この年の祝日データはまだありません。",
+      holidaysLoading: "祝日を読み込み中…",
+      holidaySource: "出典",
+      holidaySourceBuiltin: "内蔵の検証済みデータ（オフライン可）",
+      holidaySourceOnline: "Nager.Date 祝日API",
+      holidaySourceOffline: "オフライン — 内蔵データなし",
       notableTitle: "記念日・暦日",
       memoTitle: "今月のメモ",
       memoPlaceholder: "今月のメモ・目標・予定を…",
@@ -455,7 +344,7 @@
       notifyEnabledMsg: "通知が許可されました。",
       notifyDeniedMsg: "通知がブロックされています。ブラウザのサイト設定で通知を「許可」に変更してください。",
       notifyUnsupported: "このブラウザは通知に対応していません。",
-      notifyTestTitle: "テスト通知 — 2027 季節カレンダー",
+      notifyTestTitle: "テスト通知 — 季節カレンダー",
       notifyTestBody: "Dデー通知は正常に動作しています。",
       notifyAlertTitle: "近日の予定",
       exportTitle: "エクスポート・保存",
@@ -484,28 +373,486 @@
       photoResetAll: "すべての月をデフォルトに",
       photoBadge: "マイ写真",
       photoTheme: "マイ写真の背景",
-      photoApplyAll: "この写真を12か月すべてに適用",
-      photoApplyAllHint: "チェックしない場合は表示中の月のみに適用されます。",
+      photoApplyAll: "12か月すべてに適用",
+      photoApplyAllYears: "すべての年にも適用",
+      photoApplyAllHint: "チェックしない場合は表示中の月（年）のみに適用されます。",
       photoNote: "選んだ写真はこのブラウザ（IndexedDB）だけに保存され、サーバーには送信されません。大きな写真は最大2560pxのJPEGに縮小されます。",
       photoLoading: "写真を読み込み中...",
       photoSaved: "この月の背景写真を変更しました。",
       photoSavedAll: "12か月すべてに写真を適用しました。",
+      photoSavedAllYears: "すべての年のその月に写真を適用しました。",
       photoRestored: "デフォルトの季節写真に戻しました。",
       photoRestoredAll: "すべての月をデフォルトの季節写真に戻しました。",
       photoFailed: "写真を読み込めませんでした。別の画像ファイル（JPG・PNG）を選んでください。",
       photoSessionOnly: "ブラウザの保存容量が不足しているため、この画面のみに適用されます。",
       photoUnsupported: "このブラウザでは写真保存（IndexedDB）を利用できません。",
-      photoResetAllConfirm: "すべての月のマイ写真を削除してデフォルトの季節写真に戻しますか？"
+      photoResetAllConfirm: "すべての月のマイ写真を削除してデフォルトの季節写真に戻しますか？",
+      countryPick: "国を選択",
+      countryPickTitle: "国・地域を選択",
+      countrySearchPlaceholder: "国名で検索（한국어 · English · 日本語 · 中文）",
+      countryPopular: "よく見る国",
+      countryAll: "すべての国",
+      countryNoResult: "該当する国がありません。",
+      countryHint: "国を選ぶと、その国の祝日と週の始まりが適用されます。",
+      countryClose: "閉じる",
+      weekStart: "週の始まり",
+      weekStartHint: "国を選ぶとその国の慣例（日曜/月曜始まり）に自動設定されます。",
+      wsSun: "日",
+      wsMon: "月",
+      wsSat: "土",
+      wsFri: "金",
+      detectedNote: "ブラウザ設定から自動選択",
+      yearSuffix: "年"
+    },
+    zh: {
+      appTitle: "季节日历",
+      appSubtitle: "世界万年日历",
+      appTagline: "世界节日、D-Day 与四季照片一目了然",
+      ctrlCountry: "各国节日",
+      ctrlLanguage: "语言",
+      today: "今天",
+      prevMonth: "上个月",
+      nextMonth: "下个月",
+      prevYear: "上一年",
+      nextYear: "下一年",
+      yearPicker: "选择年份",
+      viewCalendar: "日历视图",
+      viewPc: "电脑壁纸模式",
+      pcExit: "返回普通视图",
+      pcFullscreen: "浏览器全屏",
+      pcFullscreenExit: "退出全屏",
+      pcCompactOn: "小窗（小组件）",
+      pcCompactOff: "全屏视图",
+      pcPopout: "弹出小窗口",
+      pcSizeLabel: "电脑显示尺寸",
+      pcPopoutOpened: "已打开小日历窗口。",
+      pcPopoutBlocked: "弹窗被拦截，请在浏览器中允许弹窗。",
+      pcHint: "电脑模式 — 按 ESC 返回",
+      holidaysTitle: "本月节日",
+      holidaysNone: "本月没有公共假日。",
+      holidaysNoData: "该年份的节日数据尚未提供。",
+      holidaysLoading: "正在加载节日…",
+      holidaySource: "来源",
+      holidaySourceBuiltin: "内置已核验数据（可离线使用）",
+      holidaySourceOnline: "Nager.Date 节日 API",
+      holidaySourceOffline: "离线 — 无内置数据",
+      notableTitle: "纪念日 · 节气",
+      memoTitle: "本月备忘",
+      memoPlaceholder: "记录本月备忘、目标和计划…",
+      memoSaved: "已保存",
+      memoClear: "清除",
+      memoEmptyNote: "备忘也会显示在电脑壁纸 PNG 和打印稿中。",
+      ddayTitle: "即将到来的 D-Day",
+      ddayEmpty: "还没有 D-Day，请在下方添加。",
+      ddayAdd: "添加 D-Day",
+      ddayNamePlaceholder: "标题（例如：生日、旅行、考试）",
+      ddayDateLabel: "日期",
+      ddayRepeat: "每年重复",
+      ddayNotify: "提醒我",
+      ddaySave: "添加",
+      ddayDelete: "删除",
+      ddayToday: "今天",
+      ddayLeft: "天后",
+      ddayPassed: "天前",
+      ddayAnniversary: "周年",
+      ddayBadgeToday: "D-DAY",
+      notifyTitle: "浏览器通知",
+      notifyOn: "已允许",
+      notifyOff: "已关闭",
+      notifyDenied: "已阻止",
+      notifyEnable: "允许通知",
+      notifyTest: "测试通知",
+      notifyNote: "网页通知仅在浏览器（或已安装的应用、固定标签页）打开时显示。将在 D-7、D-1 和当天提醒。",
+      notifyEnabledMsg: "通知已允许。",
+      notifyDeniedMsg: "通知已被阻止。请在浏览器站点设置中将通知改为「允许」。",
+      notifyUnsupported: "此浏览器不支持通知。",
+      notifyTestTitle: "测试通知 — 季节日历",
+      notifyTestBody: "D-Day 通知工作正常。",
+      notifyAlertTitle: "即将到来",
+      exportTitle: "导出 · 保存",
+      exportPng: "下载电脑壁纸 PNG（1920×1080）",
+      exportPrint: "打印 / 保存为 A4 PDF",
+      exportNote: "PNG 包含当月照片、所选国家的节日、我的 D-Day 与备忘。",
+      exportDone: "已保存 PNG 文件。",
+      installTitle: "像电脑应用一样使用（Windows / Chrome）",
+      installSteps: [
+        "在 Chrome 中打开本页，点击地址栏右侧的安装图标（或 ⋮ →「安装页面为应用」）。",
+        "开启 Chrome 设置 → 系统 →「启动时打开 Google Chrome」，开机即自动打开日历。",
+        "允许通知即可在 D-Day、D-1、D-7 收到提醒。通知仅在浏览器或已安装应用开启时生效。"
+      ],
+      photoCredit: "照片来源：Wikimedia Commons (CC0 · Public Domain · CC BY) — 详见 README",
+      printTitle: "A4 打印预览",
+      printHint: "在打印对话框中选择「横向」和「无边距」效果最佳。",
+      bannerPrefix: "D-Day 提醒：",
+      holidayLabel: "公共假日",
+      substituteLabel: "补假 / 调休",
+      personalLabel: "我的日程",
+      memoLabelPc: "本月备忘",
+      credits: "节日数据来源",
+      photoAdd: "📷 添加我的照片",
+      photoChange: "📷 更换背景照片",
+      photoReset: "恢复默认照片",
+      photoResetAll: "全部恢复默认",
+      photoBadge: "我的照片",
+      photoTheme: "我的照片背景",
+      photoApplyAll: "应用到 12 个月",
+      photoApplyAllYears: "同时应用到每一年",
+      photoApplyAllHint: "不勾选时仅应用到当前查看的月份（和年份）。",
+      photoNote: "照片只保存在本浏览器（IndexedDB），不会上传。大图会自动缩小为最宽 2560px 的 JPEG。",
+      photoLoading: "正在加载照片...",
+      photoSaved: "已更换本月的背景照片。",
+      photoSavedAll: "已将照片应用到 12 个月。",
+      photoSavedAllYears: "已将该月的照片应用到每一年。",
+      photoRestored: "已恢复默认季节照片。",
+      photoRestoredAll: "所有月份已恢复默认季节照片。",
+      photoFailed: "无法载入该照片，请选择其他图片文件（JPG·PNG）。",
+      photoSessionOnly: "浏览器存储空间不足，仅应用于本次显示。",
+      photoUnsupported: "此浏览器无法使用照片存储（IndexedDB）。",
+      photoResetAllConfirm: "删除所有自定义照片并恢复默认季节照片？",
+      countryPick: "选择国家",
+      countryPickTitle: "选择国家 / 地区",
+      countrySearchPlaceholder: "搜索国家（한국어 · English · 日本語 · 中文）",
+      countryPopular: "常用国家",
+      countryAll: "全部国家",
+      countryNoResult: "没有找到匹配的国家。",
+      countryHint: "选择国家后会同时应用该国节日和每周起始日。",
+      countryClose: "关闭",
+      weekStart: "每周起始",
+      weekStartHint: "选择国家后自动按该国习惯（周日起/周一起）设置。",
+      wsSun: "日",
+      wsMon: "一",
+      wsSat: "六",
+      wsFri: "五",
+      detectedNote: "已根据浏览器设置自动选择",
+      yearSuffix: "年"
+    },
+    es: {
+      appTitle: "Calendario de Estaciones",
+      appSubtitle: "Calendario mundial perpetuo",
+      appTagline: "Festivos del mundo, cuentas atrás y fotografía de estación de un vistazo",
+      ctrlCountry: "Festivos por país",
+      ctrlLanguage: "Idioma",
+      today: "Hoy",
+      prevMonth: "Mes anterior",
+      nextMonth: "Mes siguiente",
+      prevYear: "Año anterior",
+      nextYear: "Año siguiente",
+      yearPicker: "Elegir año",
+      viewCalendar: "Calendario",
+      viewPc: "Modo fondo de pantalla",
+      pcExit: "Salir del modo PC",
+      pcFullscreen: "Pantalla completa",
+      pcFullscreenExit: "Salir de pantalla completa",
+      pcCompactOn: "Compacto (widget)",
+      pcCompactOff: "Vista completa",
+      pcPopout: "Abrir ventana pequeña",
+      pcSizeLabel: "Tamaño en pantalla",
+      pcPopoutOpened: "Ventana pequeña del calendario abierta.",
+      pcPopoutBlocked: "La ventana emergente fue bloqueada. Permite las ventanas emergentes de este sitio.",
+      pcHint: "Modo PC — pulsa ESC para salir",
+      holidaysTitle: "Festivos de este mes",
+      holidaysNone: "No hay días festivos este mes.",
+      holidaysNoData: "Todavía no hay datos de festivos para este año.",
+      holidaysLoading: "Cargando festivos…",
+      holidaySource: "Fuente",
+      holidaySourceBuiltin: "datos verificados integrados (funciona sin conexión)",
+      holidaySourceOnline: "API de festivos Nager.Date",
+      holidaySourceOffline: "sin conexión — sin datos integrados",
+      notableTitle: "Fechas señaladas",
+      memoTitle: "Nota del mes",
+      memoPlaceholder: "Notas, metas y planes de este mes...",
+      memoSaved: "Guardado",
+      memoClear: "Borrar",
+      memoEmptyNote: "La nota también aparece en el PNG de fondo de pantalla y en la impresión.",
+      ddayTitle: "Próximas cuentas atrás",
+      ddayEmpty: "Aún no hay cuentas atrás. Añade una abajo.",
+      ddayAdd: "Añadir cuenta atrás",
+      ddayNamePlaceholder: "Título (p. ej. cumpleaños, viaje, examen)",
+      ddayDateLabel: "Fecha",
+      ddayRepeat: "Repetir cada año",
+      ddayNotify: "Avisarme",
+      ddaySave: "Añadir",
+      ddayDelete: "Eliminar",
+      ddayToday: "Hoy",
+      ddayLeft: "días",
+      ddayPassed: "días atrás",
+      ddayAnniversary: "Aniversario",
+      ddayBadgeToday: "D-DAY",
+      notifyTitle: "Notificaciones del navegador",
+      notifyOn: "Permitidas",
+      notifyOff: "Desactivadas",
+      notifyDenied: "Bloqueadas",
+      notifyEnable: "Permitir notificaciones",
+      notifyTest: "Probar notificación",
+      notifyNote: "Las notificaciones solo aparecen mientras el navegador (o la app instalada) esté abierto. Avisos en D-7, D-1 y el día D.",
+      notifyEnabledMsg: "Notificaciones permitidas.",
+      notifyDeniedMsg: "Las notificaciones están bloqueadas. Cámbialas a 'Permitir' en los ajustes del sitio.",
+      notifyUnsupported: "Este navegador no admite notificaciones.",
+      notifyTestTitle: "Notificación de prueba — Calendario de Estaciones",
+      notifyTestBody: "Las notificaciones de cuenta atrás funcionan.",
+      notifyAlertTitle: "Próximos eventos",
+      exportTitle: "Exportar y guardar",
+      exportPng: "Descargar PNG de fondo (1920×1080)",
+      exportPrint: "Imprimir / Guardar como PDF A4",
+      exportNote: "El PNG incluye la foto del mes, los festivos del país elegido, tus cuentas atrás y tu nota.",
+      exportDone: "Archivo PNG guardado.",
+      installTitle: "Úsalo como app de PC (Windows / Chrome)",
+      installSteps: [
+        "Abre esta página en Chrome y pulsa el icono de instalar a la derecha de la barra de direcciones.",
+        "Activa Chrome → Configuración → Sistema → «Abrir Google Chrome al iniciar el equipo».",
+        "Permite las notificaciones para recibir avisos en D-7, D-1 y el día D. Solo funcionan con el navegador o la app abiertos."
+      ],
+      photoCredit: "Fotos: Wikimedia Commons (CC0 · Dominio público · CC BY) — créditos en el README",
+      printTitle: "Vista previa de impresión A4",
+      printHint: "En el diálogo de impresión elige orientación «Horizontal» y márgenes «Ninguno».",
+      bannerPrefix: "Aviso de cuenta atrás:",
+      holidayLabel: "Festivo",
+      substituteLabel: "Sustitutivo / trasladado",
+      personalLabel: "Mi evento",
+      memoLabelPc: "Nota del mes",
+      credits: "Fuentes de datos de festivos",
+      photoAdd: "📷 Añadir mi foto",
+      photoChange: "📷 Cambiar foto de fondo",
+      photoReset: "Restaurar foto original",
+      photoResetAll: "Restaurar todos los meses",
+      photoBadge: "Mi foto",
+      photoTheme: "Fondo con mi foto",
+      photoApplyAll: "Aplicar a los 12 meses",
+      photoApplyAllYears: "Aplicar también a todos los años",
+      photoApplyAllHint: "Sin marcar, se aplica solo al mes (y año) que estás viendo.",
+      photoNote: "Las fotos se guardan solo en este navegador (IndexedDB) y nunca se suben. Las imágenes grandes se reducen a JPEG de 2560 px.",
+      photoLoading: "Cargando foto...",
+      photoSaved: "Foto de fondo actualizada para este mes.",
+      photoSavedAll: "Tu foto se aplicó a los 12 meses.",
+      photoSavedAllYears: "Tu foto se aplicó a ese mes en todos los años.",
+      photoRestored: "Se restauró la foto de estación original.",
+      photoRestoredAll: "Todos los meses volvieron a las fotos originales.",
+      photoFailed: "No se pudo cargar la foto. Elige otro archivo de imagen (JPG o PNG).",
+      photoSessionOnly: "El almacenamiento del navegador está lleno; la foto solo se aplica a esta pantalla.",
+      photoUnsupported: "Este navegador no permite guardar fotos (IndexedDB).",
+      photoResetAllConfirm: "¿Eliminar todas las fotos propias y restaurar las fotos de estación?",
+      countryPick: "Elegir país",
+      countryPickTitle: "Elige un país o región",
+      countrySearchPlaceholder: "Buscar país (한국어 · English · 日本語 · 中文)",
+      countryPopular: "Frecuentes",
+      countryAll: "Todos los países",
+      countryNoResult: "Ningún país coincide.",
+      countryHint: "Al elegir un país se aplican sus festivos y el primer día de la semana.",
+      countryClose: "Cerrar",
+      weekStart: "La semana empieza",
+      weekStartHint: "Se ajusta automáticamente a la costumbre del país (domingo/lunes).",
+      wsSun: "Dom",
+      wsMon: "Lun",
+      wsSat: "Sáb",
+      wsFri: "Vie",
+      detectedNote: "Detectado automáticamente en tu navegador",
+      yearSuffix: ""
     }
   };
 
+  /* ---------------- countries (204) ---------------- */
+  /* code|English name|first day of week (0 Sun,1 Mon,5 Fri,6 Sat)|default UI language */
+  var COUNTRY_RAW =
+    "AD|Andorra|1|es;AE|United Arab Emirates|6|en;AF|Afghanistan|6|en;AG|Antigua and Barbuda|0|en;AI|Anguilla|1|en;AL|Albania|1|en;AM|Armenia|1|en;AO|Angola|1|en;AR|Argentina|1|es;AT|Austria|1|en;AU|Australia|1|en;AW|Aruba|0|en;AX|Åland Islands|1|en;BA|Bosnia and Herzegovina|1|en;BB|Barbados|1|en;BD|Bangladesh|0|en;BE|Belgium|1|en;BF|Burkina Faso|1|en;BG|Bulgaria|1|en;BH|Bahrain|6|en;BI|Burundi|1|en;BJ|Benin|1|en;BL|Saint Barthélemy|1|en;BM|Bermuda|1|en;BO|Bolivia|1|es;BQ|Caribbean Netherlands|1|en;BR|Brazil|0|en;BS|Bahamas|0|en;BT|Bhutan|0|en;BW|Botswana|0|en;BY|Belarus|1|en;BZ|Belize|0|en;CA|Canada|0|en;CC|Cocos (Keeling) Islands|1|en;CD|DR Congo|1|en;CF|Central African Republic|1|en;CG|Congo|1|en;CH|Switzerland|1|en;CI|Côte d'Ivoire|1|en;CK|Cook Islands|1|en;CL|Chile|1|es;CM|Cameroon|1|en;CN|China|0|zh;CO|Colombia|0|es;CR|Costa Rica|1|es;CU|Cuba|1|es;CV|Cabo Verde|1|en;CW|Curaçao|1|en;CX|Christmas Island|1|en;CY|Cyprus|1|en;CZ|Czechia|1|en;DE|Germany|1|en;DJ|Djibouti|6|en;DK|Denmark|1|en;DM|Dominica|0|en;DO|Dominican Republic|0|es;DZ|Algeria|6|en;EC|Ecuador|1|es;EE|Estonia|1|en;EG|Egypt|6|en;ER|Eritrea|1|en;ES|Spain|1|es;ET|Ethiopia|0|en;FI|Finland|1|en;FK|Falkland Islands|1|en;FM|Micronesia|0|en;FO|Faroe Islands|1|en;FR|France|1|en;GA|Gabon|1|en;GB|United Kingdom|1|en;GD|Grenada|1|en;GE|Georgia|1|en;GF|French Guiana|1|en;GG|Guernsey|1|en;GH|Ghana|1|en;GI|Gibraltar|1|en;GL|Greenland|1|en;GM|Gambia|1|en;GN|Guinea|1|en;GP|Guadeloupe|1|en;GQ|Equatorial Guinea|1|es;GR|Greece|1|en;GT|Guatemala|0|es;GW|Guinea-Bissau|1|en;GY|Guyana|1|en;HK|Hong Kong|0|zh;HN|Honduras|0|es;HR|Croatia|1|en;HT|Haiti|1|en;HU|Hungary|1|en;ID|Indonesia|0|en;IE|Ireland|1|en;IM|Isle of Man|1|en;IN|India|0|en;IQ|Iraq|6|en;IS|Iceland|1|en;IT|Italy|1|en;JE|Jersey|1|en;JM|Jamaica|0|en;JP|Japan|0|ja;KE|Kenya|0|en;KH|Cambodia|0|en;KI|Kiribati|1|en;KM|Comoros|1|en;KN|Saint Kitts and Nevis|1|en;KR|South Korea|0|ko;KW|Kuwait|6|en;KY|Cayman Islands|1|en;KZ|Kazakhstan|1|en;LA|Laos|0|en;LB|Lebanon|1|en;LC|Saint Lucia|1|en;LI|Liechtenstein|1|en;LK|Sri Lanka|1|en;LR|Liberia|1|en;LS|Lesotho|1|en;LT|Lithuania|1|en;LU|Luxembourg|1|en;LV|Latvia|1|en;LY|Libya|6|en;MA|Morocco|1|en;MC|Monaco|1|en;MD|Moldova|1|en;ME|Montenegro|1|en;MF|Saint Martin|1|en;MG|Madagascar|1|en;MH|Marshall Islands|0|en;MK|North Macedonia|1|en;ML|Mali|1|en;MM|Myanmar|0|en;MN|Mongolia|1|en;MP|Northern Mariana Islands|0|en;MQ|Martinique|1|en;MR|Mauritania|1|en;MS|Montserrat|1|en;MT|Malta|0|en;MU|Mauritius|1|en;MV|Maldives|5|en;MW|Malawi|1|en;MX|Mexico|0|es;MY|Malaysia|1|en;MZ|Mozambique|0|en;NA|Namibia|1|en;NC|New Caledonia|1|en;NE|Niger|1|en;NF|Norfolk Island|1|en;NG|Nigeria|1|en;NI|Nicaragua|0|es;NL|Netherlands|1|en;NO|Norway|1|en;NP|Nepal|0|en;NR|Nauru|1|en;NU|Niue|1|en;NZ|New Zealand|1|en;OM|Oman|6|en;PA|Panama|0|es;PE|Peru|0|es;PF|French Polynesia|1|en;PG|Papua New Guinea|1|en;PH|Philippines|0|en;PK|Pakistan|0|en;PL|Poland|1|en;PM|Saint Pierre and Miquelon|1|en;PN|Pitcairn Islands|1|en;PR|Puerto Rico|0|es;PT|Portugal|0|en;PW|Palau|1|en;PY|Paraguay|0|es;RO|Romania|1|en;RS|Serbia|1|en;RU|Russia|1|en;RW|Rwanda|1|en;SA|Saudi Arabia|0|en;SB|Solomon Islands|1|en;SC|Seychelles|1|en;SD|Sudan|6|en;SE|Sweden|1|en;SG|Singapore|1|en;SH|Saint Helena|1|en;SI|Slovenia|1|en;SJ|Svalbard and Jan Mayen|1|en;SK|Slovakia|1|en;SL|Sierra Leone|1|en;SM|San Marino|1|en;SN|Senegal|1|en;SO|Somalia|1|en;SR|Suriname|1|en;SS|South Sudan|1|en;ST|São Tomé and Príncipe|1|en;SV|El Salvador|0|es;SX|Sint Maarten|1|en;SY|Syria|6|en;SZ|Eswatini|1|en;TC|Turks and Caicos Islands|1|en;TD|Chad|1|en;TG|Togo|1|en;TH|Thailand|0|en;TK|Tokelau|1|en;TN|Tunisia|1|en;TO|Tonga|1|en;TR|Türkiye|1|en;TT|Trinidad and Tobago|0|en;TV|Tuvalu|1|en;TZ|Tanzania|1|en;UA|Ukraine|1|en;UG|Uganda|1|en;US|United States|0|en;UY|Uruguay|1|es;VA|Vatican City|1|en;VC|Saint Vincent and the Grenadines|1|en;VE|Venezuela|0|es;VG|British Virgin Islands|1|en;VI|U.S. Virgin Islands|0|en;VN|Vietnam|1|en;VU|Vanuatu|1|en;WF|Wallis and Futuna|1|en;WS|Samoa|0|en;YE|Yemen|0|en;ZA|South Africa|0|en;ZM|Zambia|1|en;ZW|Zimbabwe|0|en";
+
+  var COUNTRIES = {};
+  var COUNTRY_ORDER = [];
+  COUNTRY_RAW.split(";").forEach(function (row) {
+    var p = row.split("|");
+    if (p.length < 4) return;
+    var code = p[0];
+    var wsRaw = parseInt(p[2], 10);
+    COUNTRIES[code] = {
+      code: code,
+      name: { en: p[1] },
+      weekStart: (wsRaw === 0 || wsRaw === 1 || wsRaw === 5 || wsRaw === 6) ? wsRaw : 1,
+      defaultLang: p[3] || "en",
+      flag: flagOf(code)
+    };
+    COUNTRY_ORDER.push(code);
+  });
+
+  function flagOf(code) {
+    try {
+      return String.fromCodePoint.apply(null, code.toUpperCase().split("").map(function (ch) {
+        return 0x1f1e6 + ch.charCodeAt(0) - 65;
+      }));
+    } catch (e) { return "🌍"; }
+  }
+
+  /* countries shown as quick chips under the calendar */
+  var POPULAR = ["KR", "US", "JP", "CN", "GB", "DE", "FR", "ES", "AU", "CA", "BR", "IN"];
+
+  /* ---------------- holiday name translations (English name → language) ---------------- */
+  var HOLIDAY_NAMES = {
+    "New Year's Day": { ko: "신정", ja: "元日", zh: "元旦", es: "Año Nuevo" },
+    "New Year's Day (observed)": { ko: "신정 (대체일)", ja: "元日（振替）", zh: "元旦（补假）", es: "Año Nuevo (trasladado)" },
+    "Epiphany": { ko: "주현절", ja: "公現祭", zh: "主显节", es: "Epifanía" },
+    "Good Friday": { ko: "성금요일", ja: "聖金曜日", zh: "耶稣受难日", es: "Viernes Santo" },
+    "Easter Sunday": { ko: "부활절", ja: "復活祭", zh: "复活节", es: "Domingo de Pascua" },
+    "Easter Monday": { ko: "부활절 월요일", ja: "復活祭の月曜日", zh: "复活节星期一", es: "Lunes de Pascua" },
+    "Easter Saturday": { ko: "부활절 토요일", ja: "復活祭の土曜日", zh: "复活节星期六", es: "Sábado Santo" },
+    "Labour Day": { ko: "노동절", ja: "労働者の日", zh: "劳动节", es: "Día del Trabajo" },
+    "Labor Day": { ko: "노동절 (레이버 데이)", ja: "レイバーデー", zh: "劳工节", es: "Día del Trabajo" },
+    "May Day": { ko: "메이데이", ja: "メーデー", zh: "五一劳动节", es: "Día del Trabajador" },
+    "Independence Day": { ko: "독립기념일", ja: "独立記念日", zh: "独立日", es: "Día de la Independencia" },
+    "National Day": { ko: "국경일", ja: "建国記念日", zh: "国庆节", es: "Fiesta Nacional" },
+    "Christmas Day": { ko: "성탄절", ja: "クリスマス", zh: "圣诞节", es: "Navidad" },
+    "Christmas Day (observed)": { ko: "성탄절 (대체일)", ja: "クリスマス（振替）", zh: "圣诞节（补假）", es: "Navidad (trasladada)" },
+    "Boxing Day": { ko: "박싱 데이", ja: "ボクシングデー", zh: "节礼日", es: "San Esteban" },
+    "St. Stephen's Day": { ko: "성 스테파노 축일", ja: "聖ステファノの日", zh: "圣斯德望日", es: "San Esteban" },
+    "All Saints' Day": { ko: "모든 성인의 날", ja: "諸聖人の日", zh: "万圣节", es: "Todos los Santos" },
+    "Assumption Day": { ko: "성모 승천 대축일", ja: "聖母被昇天祭", zh: "圣母升天节", es: "Asunción" },
+    "Immaculate Conception": { ko: "원죄 없으신 잉태", ja: "無原罪の聖母", zh: "圣母无染原罪", es: "Inmaculada Concepción" },
+    "Corpus Christi": { ko: "그리스도 성체 축일", ja: "聖体の祝日", zh: "基督圣体节", es: "Corpus Christi" },
+    "Ash Wednesday": { ko: "재의 수요일", ja: "灰の水曜日", zh: "圣灰星期三", es: "Miércoles de Ceniza" },
+    "Carnival": { ko: "카니발", ja: "カーニバル", zh: "狂欢节", es: "Carnaval" },
+    "Ascension Day": { ko: "예수 승천일", ja: "キリスト昇天祭", zh: "耶稣升天节", es: "Ascensión" },
+    "Whit Monday": { ko: "성령 강림 월요일", ja: "聖霊降臨祭の月曜日", zh: "圣灵降临节星期一", es: "Lunes de Pentecostés" },
+    "Pentecost": { ko: "성령 강림절", ja: "聖霊降臨祭", zh: "圣灵降临节", es: "Pentecostés" },
+    "Reformation Day": { ko: "종교개혁 기념일", ja: "宗教改革記念日", zh: "宗教改革日", es: "Día de la Reforma" },
+    "Statehood Day": { ko: "국가 수립 기념일", ja: "国家成立記念日", zh: "建国日", es: "Día del Estado" },
+    "Victory Day": { ko: "전승 기념일", ja: "戦勝記念日", zh: "胜利日", es: "Día de la Victoria" },
+    "Remembrance Day": { ko: "현충일 (레메브런스 데이)", ja: "戦没者追悼の日", zh: "阵亡将士纪念日", es: "Día del Recuerdo" },
+    "Veterans Day": { ko: "재향군인의 날", ja: "退役軍人の日", zh: "退伍军人节", es: "Día del Veterano" },
+    "Thanksgiving Day": { ko: "추수감사절", ja: "感謝祭", zh: "感恩节", es: "Día de Acción de Gracias" },
+    "Columbus Day": { ko: "콜럼버스 데이", ja: "コロンブスデー", zh: "哥伦布日", es: "Día de la Hispanidad" },
+    "Martin Luther King Jr. Day": { ko: "마틴 루터 킹 주니어의 날", ja: "キング牧師記念日", zh: "马丁·路德·金纪念日", es: "Día de Martin Luther King" },
+    "Washington's Birthday": { ko: "워싱턴 탄생일", ja: "大統領の日", zh: "总统日", es: "Día de los Presidentes" },
+    "Memorial Day": { ko: "현충일 (메모리얼 데이)", ja: "戦没者追悼の日", zh: "阵亡将士纪念日", es: "Día de los Caídos" },
+    "Juneteenth National Independence Day": { ko: "준틴스", ja: "ジューンティーンス", zh: "六月节", es: "Juneteenth" },
+    "Victoria Day": { ko: "빅토리아 데이", ja: "ビクトリアデー", zh: "维多利亚日", es: "Día de Victoria" },
+    "Canada Day": { ko: "캐나다의 날", ja: "カナダデー", zh: "加拿大日", es: "Día de Canadá" },
+    "Australia Day": { ko: "호주의 날", ja: "オーストラリアデー", zh: "澳大利亚日", es: "Día de Australia" },
+    "Anzac Day": { ko: "안작 데이", ja: "アンザックデー", zh: "澳新军团日", es: "Día de Anzac" },
+    "King's Birthday": { ko: "국왕 탄생일", ja: "国王誕生日", zh: "国王诞辰", es: "Cumpleaños del Rey" },
+    "Queen's Birthday": { ko: "여왕 탄생일", ja: "女王誕生日", zh: "女王诞辰", es: "Cumpleaños de la Reina" },
+    "Showa Day": { ko: "쇼와의 날", ja: "昭和の日", zh: "昭和之日", es: "Día de Showa" },
+    "Coming of Age Day": { ko: "성인의 날", ja: "成人の日", zh: "成人节", es: "Día de la Mayoría de Edad" },
+    "National Foundation Day": { ko: "건국기념일", ja: "建国記念の日", zh: "建国纪念日", es: "Día de la Fundación Nacional" },
+    "Emperor's Birthday": { ko: "천황탄생일", ja: "天皇誕生日", zh: "天皇诞辰", es: "Cumpleaños del Emperador" },
+    "Vernal Equinox Day": { ko: "춘분의 날", ja: "春分の日", zh: "春分节", es: "Día del Equinoccio de Primavera" },
+    "Autumnal Equinox Day": { ko: "추분의 날", ja: "秋分の日", zh: "秋分节", es: "Día del Equinoccio de Otoño" },
+    "Marine Day": { ko: "바다의 날", ja: "海の日", zh: "海之日", es: "Día del Mar" },
+    "Mountain Day": { ko: "산의 날", ja: "山の日", zh: "山之日", es: "Día de la Montaña" },
+    "Respect for the Aged Day": { ko: "경로의 날", ja: "敬老の日", zh: "敬老节", es: "Día del Respeto a los Mayores" },
+    "Sports Day": { ko: "스포츠의 날", ja: "スポーツの日", zh: "体育节", es: "Día del Deporte" },
+    "Culture Day": { ko: "문화의 날", ja: "文化の日", zh: "文化节", es: "Día de la Cultura" },
+    "Labor Thanksgiving Day": { ko: "근로감사의 날", ja: "勤労感謝の日", zh: "勤劳感谢日", es: "Día de Acción de Gracias por el Trabajo" },
+    "Children's Day": { ko: "어린이날", ja: "こどもの日", zh: "儿童节", es: "Día del Niño" },
+    "Greenery Day": { ko: "녹색의 날", ja: "みどりの日", zh: "绿之日", es: "Día del Verde" },
+    "Constitution Memorial Day": { ko: "헌법기념일", ja: "憲法記念日", zh: "宪法纪念日", es: "Día de la Constitución" },
+    "Constitution Day": { ko: "제헌절", ja: "制憲節", zh: "制宪节", es: "Día de la Constitución" },
+    "Buddha's Birthday": { ko: "부처님오신날", ja: "釈迦誕生日", zh: "佛诞日", es: "Nacimiento de Buda" },
+    "Liberation Day": { ko: "광복절", ja: "光復節", zh: "光复节", es: "Día de la Liberación" },
+    "International Women's Day": { ko: "세계 여성의 날", ja: "国際女性デー", zh: "国际妇女节", es: "Día de la Mujer" },
+    "Republic Day": { ko: "공화국 기념일", ja: "共和国記念日", zh: "共和国日", es: "Día de la República" },
+    "Revolution Day": { ko: "혁명 기념일", ja: "革命記念日", zh: "革命纪念日", es: "Día de la Revolución" },
+    "Eid al-Fitr": { ko: "이드 알피트르", ja: "イード・アル＝フィトル", zh: "开斋节", es: "Eid al-Fitr" },
+    "Eid al-Adha": { ko: "이드 알아드하", ja: "イード・アル＝アドハー", zh: "古尔邦节", es: "Eid al-Adha" },
+    "Spring Festival": { ko: "춘절", ja: "春節", zh: "春节", es: "Año Nuevo chino" },
+    "Mid-Autumn Festival": { ko: "중추절", ja: "中秋節", zh: "中秋节", es: "Festival del Medio Otoño" },
+    "Dragon Boat Festival": { ko: "단오절", ja: "端午節", zh: "端午节", es: "Festival del Barco Dragón" },
+    "Qingming Festival": { ko: "청명절", ja: "清明節", zh: "清明节", es: "Festival Qingming" }
+  };
+
+  /* ---------------- auto detection ---------------- */
+  var LANG_TO_COUNTRY = { ko: "KR", ja: "JP", zh: "CN", es: "ES", en: "US" };
+
+  function detectCountry() {
+    var nav = (typeof navigator !== "undefined" && navigator) || {};
+    var langs = [];
+    try {
+      if (nav.languages && nav.languages.length) langs = Array.prototype.slice.call(nav.languages);
+      if (nav.language) langs.push(nav.language);
+    } catch (e) { /* ignore */ }
+    for (var i = 0; i < langs.length; i++) {
+      var m = /^([A-Za-z]{2,3})(?:[-_]([A-Za-z]{2}))?/.exec(String(langs[i] || ""));
+      if (!m) continue;
+      var lang = m[1].toLowerCase();
+      var region = m[2] ? m[2].toUpperCase() : "";
+      if (region && COUNTRIES[region]) {
+        /* the holiday API uses GB for the UK */
+        return region;
+      }
+      if (LANG_TO_COUNTRY[lang]) return LANG_TO_COUNTRY[lang];
+      if (lang === "zh") return "CN";
+    }
+    /* time zone fallback (Asia/Seoul → KR, Europe/Berlin → DE, …) */
+    try {
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      var TZ = {
+        "Asia/Seoul": "KR", "Asia/Tokyo": "JP", "Asia/Shanghai": "CN", "Asia/Taipei": "TW",
+        "Asia/Hong_Kong": "HK", "Asia/Singapore": "SG", "Asia/Kolkata": "IN", "Asia/Calcutta": "IN",
+        "Asia/Bangkok": "TH", "Asia/Ho_Chi_Minh": "VN", "Asia/Jakarta": "ID", "Asia/Manila": "PH",
+        "Asia/Dubai": "AE", "Europe/London": "GB", "Europe/Berlin": "DE", "Europe/Paris": "FR",
+        "Europe/Madrid": "ES", "Europe/Rome": "IT", "Europe/Amsterdam": "NL", "Europe/Warsaw": "PL",
+        "Europe/Moscow": "RU", "Europe/Lisbon": "PT", "Europe/Stockholm": "SE", "Europe/Oslo": "NO",
+        "Europe/Helsinki": "FI", "Europe/Zurich": "CH", "Europe/Vienna": "AT", "Europe/Brussels": "BE",
+        "America/New_York": "US", "America/Chicago": "US", "America/Denver": "US", "America/Los_Angeles": "US",
+        "America/Toronto": "CA", "America/Vancouver": "CA", "America/Sao_Paulo": "BR", "America/Mexico_City": "MX",
+        "America/Argentina/Buenos_Aires": "AR", "America/Bogota": "CO", "America/Lima": "PE", "America/Santiago": "CL",
+        "Australia/Sydney": "AU", "Australia/Melbourne": "AU", "Australia/Brisbane": "AU", "Australia/Perth": "AU",
+        "Pacific/Auckland": "NZ", "Africa/Johannesburg": "ZA", "Africa/Cairo": "EG", "Africa/Lagos": "NG",
+        "Africa/Nairobi": "KE", "Africa/Casablanca": "MA", "Asia/Karachi": "PK", "Asia/Dhaka": "BD",
+        "Asia/Riyadh": "SA", "Asia/Jerusalem": "IL", "Asia/Istanbul": "TR", "America/Phoenix": "US"
+      };
+      if (TZ[tz]) return TZ[tz];
+      if (/^Europe\//.test(tz)) return "DE";
+      if (/^America\//.test(tz)) return "US";
+      if (/^Australia\//.test(tz)) return "AU";
+      if (/^Africa\//.test(tz)) return "ZA";
+    } catch (e) { /* ignore */ }
+    return "KR";
+  }
+
+  function detectLang() {
+    var nav = (typeof navigator !== "undefined" && navigator) || {};
+    var l = String(nav.language || "");
+    var code = l.slice(0, 2).toLowerCase();
+    if (I18N[code]) return code;
+    if (code === "zh") return "zh";
+    return "en";
+  }
+
+  /* localized country name: Intl.DisplayNames when available, else English */
+  var displayCache = {};
+  function countryName(code, lang) {
+    var c = COUNTRIES[code];
+    if (!c) return code;
+    if (lang !== "en") {
+      var k = lang + ":" + code;
+      if (displayCache[k] !== undefined) return displayCache[k];
+      var out = "";
+      try {
+        if (typeof Intl !== "undefined" && Intl.DisplayNames) {
+          var dn = new Intl.DisplayNames([LANGUAGES.filter(function (x) { return x.code === lang; })[0] ? LANGUAGES.filter(function (x) { return x.code === lang; })[0].locale : lang], { type: "region" });
+          out = dn.of(code) || "";
+        }
+      } catch (e) { out = ""; }
+      if (!out || out === code) out = c.name.en;
+      displayCache[k] = out;
+      return out;
+    }
+    return c.name.en;
+  }
+
   global.CALENDAR_DATA = {
-    YEAR: YEAR,
+    VERSION: "4.0.0",
+    DEFAULT_YEAR: new Date().getFullYear(),
+    YEAR_MIN: 1900,
+    YEAR_MAX: 2100,
     COUNTRIES: COUNTRIES,
-    COUNTRY_ORDER: ["KR", "US", "JP", "UK", "CA", "AU"],
+    COUNTRY_ORDER: COUNTRY_ORDER,
+    POPULAR: POPULAR,
     MONTHS: MONTHS,
     WEEKDAYS: WEEKDAYS,
     LANGUAGES: LANGUAGES,
-    I18N: I18N
+    I18N: I18N,
+    HOLIDAY_NAMES: HOLIDAY_NAMES,
+    flagOf: flagOf,
+    countryName: countryName,
+    detectCountry: detectCountry,
+    detectLang: detectLang
   };
 })(typeof window !== "undefined" ? window : this);

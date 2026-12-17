@@ -1,4 +1,4 @@
-/* 2027 Seasonal Calendar — 1920×1080 PC wallpaper renderer (Canvas 2D)
+/* Seasonal Calendar — 1920×1080 PC wallpaper renderer (Canvas 2D, any year)
    Shared by the in-app "PC 배경화면 PNG" export and the sellable wallpaper pack builder. */
 (function (global) {
   "use strict";
@@ -20,9 +20,10 @@
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function keyOf(y, m, d) { return y + "-" + pad2(m) + "-" + pad2(d); }
 
-  function buildCells(year, month) {
+  function buildCells(year, month, weekStart) {
+    var ws = (typeof weekStart === "number" && weekStart >= 0 && weekStart <= 6) ? weekStart : 0;
     var first = new Date(year, month - 1, 1);
-    var startDow = first.getDay(); // 0 = Sunday
+    var startDow = (first.getDay() - ws + 7) % 7; // leading blanks before day 1
     var daysInMonth = new Date(year, month, 0).getDate();
     var prevMonth = month === 1 ? 12 : month - 1;
     var prevYear = month === 1 ? year - 1 : year;
@@ -35,7 +36,7 @@
       if (i < startDow) { y = prevYear; m = prevMonth; d = prevDays - startDow + 1 + i; inMonth = false; }
       else if (i >= startDow + daysInMonth) { y = nextYear; m = nextMonth; d = i - (startDow + daysInMonth) + 1; inMonth = false; }
       else { y = year; m = month; d = i - startDow + 1; }
-      cells.push({ y: y, m: m, d: d, dow: i % 7, inMonth: inMonth, key: keyOf(y, m, d) });
+      cells.push({ y: y, m: m, d: d, dow: (ws + i) % 7, inMonth: inMonth, key: keyOf(y, m, d) });
     }
     // trim a fully empty 6th row for display purposes when month fits in 5 rows
     if (cells[35].m !== month && cells[35].inMonth === false && cells[35].d > 7 && cells[35].m === nextMonth && !cells[35].inMonth) {
@@ -56,17 +57,21 @@
   }
 
   function monthHolidays(countryCode, month, year) {
-    var D = global.CALENDAR_DATA;
-    var c = D.COUNTRIES[countryCode] || D.COUNTRIES.KR;
+    var H = global.SeasonHolidays;
     var out = [];
-    (c.holidays || []).forEach(function (h) {
-      if (h.date.indexOf(year + "-" + pad2(month) + "-") === 0) out.push({ date: h.date, entry: h, type: h.type });
-    });
-    (c.notable || []).forEach(function (h) {
-      if (h.date.indexOf(year + "-" + pad2(month) + "-") === 0) out.push({ date: h.date, entry: h, type: "notable" });
-    });
+    if (H) {
+      H.monthHolidays(year, countryCode, month).forEach(function (h) { out.push({ date: h.d, entry: h, type: h.t }); });
+      H.monthNotable(year, countryCode, month).forEach(function (h) { out.push({ date: h.d, entry: h, type: "notable" }); });
+    }
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
     return out;
+  }
+
+  /* holiday entry → display name in the requested language */
+  function hname(entry, lang, countryCode) {
+    var H = global.SeasonHolidays;
+    if (H && entry) return H.nameOf(entry, lang, countryCode);
+    return getLangText(entry, lang);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -144,9 +149,10 @@
   function render(canvas, opts) {
     opts = opts || {};
     var D = global.CALENDAR_DATA;
-    var year = opts.year || D.YEAR;
+    var year = opts.year || D.DEFAULT_YEAR;
     var month = opts.month || 1;
     var country = opts.country || "KR";
+    var weekStart = (typeof opts.weekStart === "number") ? opts.weekStart : 0;
     var lang = opts.lang || D.COUNTRIES[country].defaultLang || "ko";
     var I = D.I18N[lang] || D.I18N.ko;
     var mi = monthInfo(year, month);
@@ -204,14 +210,14 @@
         ctx.fillStyle = "rgba(235,243,252,0.86)";
         if (opts.dateLabel) ctx.fillText(opts.dateLabel, W - mx, topY + 118);
         // country pill
-        drawPill(ctx, W - mx, topY + 140, countryLabel(cdata, lang), lang, true);
+        drawPill(ctx, W - mx, topY + 140, countryLabel(cdata, lang, year), lang, true);
       } else {
         ctx.font = "700 26px " + FONT;
         ctx.fillStyle = "rgba(235,243,252,0.9)";
         if ("letterSpacing" in ctx) ctx.letterSpacing = "6px";
-        ctx.fillText(isProduct ? "SEASONAL CALENDAR" : "2027 CALENDAR", W - mx, topY + 30);
+        ctx.fillText(isProduct ? String(year) : String(year), W - mx, topY + 30);
         if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-        drawPill(ctx, W - mx, topY + 56, countryLabel(cdata, lang), lang, true);
+        drawPill(ctx, W - mx, topY + 56, countryLabel(cdata, lang, year), lang, true);
       }
       ctx.textAlign = "left";
 
@@ -231,28 +237,25 @@
       ctx.font = "700 19px " + FONT;
       ctx.textAlign = "center";
       for (var c = 0; c < 7; c++) {
-        ctx.fillStyle = c === 0 ? "#ffb1b1" : c === 6 ? "#a9d2ff" : "rgba(235,243,252,0.88)";
-        ctx.fillText(wk[c], calX + padX + colW * c + colW / 2, areaTop + 32);
+        var hdow = (weekStart + c) % 7;
+        ctx.fillStyle = hdow === 0 ? "#ffb1b1" : hdow === 6 ? "#a9d2ff" : "rgba(235,243,252,0.88)";
+        ctx.fillText(wk[hdow], calX + padX + colW * c + colW / 2, areaTop + 32);
       }
       ctx.strokeStyle = "rgba(255,255,255,0.20)"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(calX + padX, areaTop + headH); ctx.lineTo(calX + calW - padX, areaTop + headH); ctx.stroke();
       ctx.textAlign = "left";
 
-      var cells = buildCells(year, month);
+      var cells = buildCells(year, month, weekStart);
       var rows = 6;
       var rowH = (calH - headH - 16) / rows;
       var gridTop = areaTop + headH + 2;
 
       // holiday lookup for month
       var holMap = {};
-      (cdata.holidays || []).forEach(function (h) {
-        (holMap[h.date] = holMap[h.date] || []).push({ e: h, type: h.type });
+      monthHolidays(country, month, year).forEach(function (h) {
+        if (isProduct && h.type === "notable") return;
+        (holMap[h.date] = holMap[h.date] || []).push({ e: h.entry, type: h.type });
       });
-      if (!isProduct) {
-        (cdata.notable || []).forEach(function (h) {
-          (holMap[h.date] = holMap[h.date] || []).push({ e: h, type: "notable" });
-        });
-      }
       // D-day lookup
       var evMap = {};
       ddays.forEach(function (dd) {
@@ -288,7 +291,7 @@
           var isToday = today && cell.y === today.y && cell.m === today.m && cell.d === today.d;
           // day number
           var numColor = !cell.inMonth ? "rgba(230,240,250,0.32)"
-            : cc === 0 ? "#ffb1b1" : cc === 6 ? "#a9d2ff" : "#ffffff";
+            : cell.dow === 0 ? "#ffb1b1" : cell.dow === 6 ? "#a9d2ff" : "#ffffff";
           ctx.fillStyle = numColor;
           ctx.font = "800 23px " + FONT;
           ctx.fillText(String(cell.d), x + 10, y + 30);
@@ -304,7 +307,7 @@
           var shown = 0;
           for (var hi = 0; hi < hols.length && shown < 2; hi++) {
             var hh = hols[hi];
-            var nm = getLangText(hh.e, lang);
+            var nm = hname(hh.e, lang, country);
             ctx.font = (hh.type === "notable" ? "600 14px " : "700 14.5px ") + FONT;
             ctx.fillStyle = hh.type === "public" ? "#ffd7d7" : hh.type === "sub" ? "#ffe3b8" : "#bfe0ff";
             var lines = wrapLines(ctx, nm, cw - 16, hh.type === "notable" ? 1 : 2);
@@ -350,8 +353,8 @@
       var offsets = [];
       ctx.font = "600 19px " + FONT;
       pubList.forEach(function (item) {
-        var nm = getLangText(item.entry, lang);
-        var note = item.entry.note ? getLangText(item.entry.note, lang) : "";
+        var nm = hname(item.entry, lang, country);
+        var note = noteOf(item.entry, lang);
         var nLines = wrapLines(ctx, nm, nameMaxW, 2).length;
         offsets.push({ nLines: nLines, note: note });
         measureH += (nLines - 1) * 22 + (note ? 24 : 0) + 22 + 14;
@@ -384,7 +387,7 @@
           ctx.fillText(ddTxt, sideX + 24, ly);
           ctx.font = "600 19px " + FONT;
           ctx.fillStyle = "#ffffff";
-          var nlines = wrapLines(ctx, getLangText(item.entry, lang), nameMaxW, 2);
+          var nlines = wrapLines(ctx, hname(item.entry, lang, country), nameMaxW, 2);
           for (var nl = 0; nl < nlines.length; nl++) {
             ctx.fillText(nlines[nl], sideX + 84, ly + nl * 22);
           }
@@ -445,21 +448,21 @@
             ctx.fillText((nd.getMonth() + 1) + "/" + nd.getDate(), sideX + 24, ny);
             ctx.font = "600 17px " + FONT;
             ctx.fillStyle = "#ffffff";
-            ctx.fillText(clipText(ctx, getLangText(it.entry, lang), sideW - 112), sideX + 88, ny);
+            ctx.fillText(clipText(ctx, hname(it.entry, lang, country), sideW - 112), sideX + 88, ny);
             ny += 34;
           }
         } else if (isProduct) {
           // branding block
           ctx.fillStyle = "rgba(235,243,252,0.82)";
           ctx.font = "700 20px " + FONT;
-          ctx.fillText("2027 Seasonal Calendar", sideX + 24, box2Y + 44);
+          ctx.fillText(String(year) + " " + (I.appTitle || "Seasonal Calendar"), sideX + 24, box2Y + 44);
           ctx.font = "500 17px " + FONT;
           ctx.fillStyle = "rgba(225,235,248,0.74)";
           var bl = wrapLines(ctx, I.appTagline, sideW - 48, 3);
           for (var bi = 0; bi < bl.length; bi++) ctx.fillText(bl[bi], sideX + 24, box2Y + 80 + bi * 26);
           ctx.font = "600 15px " + FONT;
           ctx.fillStyle = "rgba(225,235,248,0.55)";
-          ctx.fillText(cdata.source[lang] ? clipText(ctx, cdata.source[lang], sideW - 48) : "", sideX + 24, box2Y + box2H - 24);
+          ctx.fillText(cdata.name ? clipText(ctx, getLangText(cdata.name, lang), sideW - 48) : "", sideX + 24, box2Y + box2H - 24);
         }
       }
 
@@ -481,7 +484,7 @@
         ctx.textAlign = "right";
         ctx.font = "500 17px " + FONT;
         ctx.fillStyle = "rgba(235,243,252,0.62)";
-        ctx.fillText("2027 " + themeText + "  ·  1920×1080", W - 68, H - 26);
+        ctx.fillText(year + " " + themeText + "  ·  1920×1080", W - 68, H - 26);
         ctx.textAlign = "left";
       }
 
@@ -495,9 +498,15 @@
     return mi[lang] || mi.en || mi.ko;
   }
 
-  function countryLabel(cdata, lang) {
-    var n = getLangText(cdata.name, lang);
-    return n + " · 2027";
+  function countryLabel(cdata, lang, year) {
+    var n = (global.CALENDAR_DATA.countryName && cdata && cdata.code) ? global.CALENDAR_DATA.countryName(cdata.code, lang) : getLangText(cdata && cdata.name, lang);
+    return n + " · " + (year == null ? "" : year);
+  }
+
+  function noteOf(entry, lang) {
+    var H = global.SeasonHolidays;
+    if (H && entry) return H.noteOf(entry, lang);
+    return "";
   }
 
   function drawPill(ctx, rightX, y, text, lang, alignRight) {

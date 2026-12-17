@@ -151,6 +151,80 @@ button { cursor: pointer; }
 .country-btn:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
 .country-btn.is-active { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 
+/* ---------- year stepper ---------- */
+.year-row { display: inline-flex; align-items: center; gap: 4px; }
+.year-step {
+  width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; padding: 0 0 2px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-soft); font-size: 14px; line-height: 1;
+}
+.year-step:hover { background: rgba(255, 255, 255, 0.16); color: #fff; border-color: var(--line-strong); }
+.year-select {
+  appearance: none; -webkit-appearance: none;
+  border: 0; background: transparent; color: var(--muted);
+  font-family: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: 0.22em;
+  padding: 2px 2px 2px 6px; border-radius: 8px; cursor: pointer;
+  text-align: center; text-align-last: center;
+}
+.year-select:hover, .year-select:focus { background: rgba(255, 255, 255, 0.10); color: #fff; outline: none; }
+.year-select option { background: #101a28; color: #eaf1fa; letter-spacing: 0; }
+
+/* ---------- tool row (country picker + week start) ---------- */
+.tool-row {
+  display: flex; align-items: center; justify-content: center; gap: 10px 14px;
+  flex-wrap: wrap; margin: 2px 0 12px;
+}
+.country-more-btn { border-radius: 999px; }
+.ws-wrap { display: inline-flex; align-items: center; gap: 7px; }
+.ws-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); }
+.ws-seg { padding: 3px; }
+.ws-seg button { padding: 4px 9px; font-size: 11.5px; min-width: 26px; }
+
+/* ---------- country picker modal ---------- */
+body.modal-open { overflow: hidden; }
+.modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.modal[hidden] { display: none; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(4, 8, 14, 0.72); backdrop-filter: blur(4px); }
+.modal-card {
+  position: relative; width: min(560px, 100%); max-height: min(78vh, 720px);
+  display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  border-radius: 20px;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.modal-head h2 { margin: 0; font-size: 16.5px; }
+.modal-close {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.07); color: var(--ink-soft); font-size: 13px; line-height: 1;
+}
+.modal-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.country-search {
+  width: 100%; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(8, 14, 24, 0.55);
+  color: #fff; font-family: inherit; font-size: 13.5px;
+}
+.country-search:focus { outline: none; border-color: var(--accent); }
+.country-list { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 6px; padding-right: 4px; }
+.country-item {
+  display: flex; align-items: center; gap: 8px; text-align: left;
+  padding: 7px 9px; border-radius: 11px; border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.05); color: var(--ink-soft);
+  font-size: 12.5px; font-weight: 600; min-width: 0;
+}
+.country-item:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
+.country-item.is-active { background: var(--accent); color: var(--accent-ink); }
+.country-item .flag { font-size: 16px; line-height: 1; flex: 0 0 auto; }
+.country-nm { display: flex; flex-direction: column; min-width: 0; line-height: 1.22; }
+.country-nm .country-en { font-size: 10.5px; font-weight: 500; opacity: 0.66; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.country-check { margin-left: auto; font-weight: 800; }
+.country-empty { grid-column: 1 / -1; padding: 18px 4px; text-align: center; color: var(--muted); font-size: 13px; }
+.modal-hint { margin: 0; }
+@media (max-width: 620px) {
+  .modal { padding: 10px; }
+  .modal-card { max-height: 84vh; padding: 13px; }
+  .country-list { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  .country-item { font-size: 11.5px; padding: 6px 8px; }
+}
+
 .calendar-card { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: rgba(8, 14, 24, 0.30); }
 .cal-head {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -205,6 +279,12 @@ button { cursor: pointer; }
 .dday-badge.is-today { background: #ffcf6b; color: #3a2500; }
 .dday-badge.is-done { background: rgba(255, 255, 255, 0.18); color: var(--ink-soft); }
 @media (max-width: 620px) {
+  .photo-hint { display: none; }
+  .photo-bar { gap: 6px 8px; padding: 8px 9px; }
+  .photo-check { font-size: 11.5px; }
+  .country-btn { font-size: 11.5px; padding: 5px 9px; }
+  .country-btn:nth-child(n+9) { display: none; }
+  .tool-row { margin-top: 0; }
   .cal-cell { min-height: 68px; padding: 4px 3px; }
   .day-num { font-size: 12.5px; }
   .cell-holiday { font-size: 9.5px; -webkit-line-clamp: 2; }

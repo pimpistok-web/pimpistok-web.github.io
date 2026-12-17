@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>2027 계절 달력 — Seasonal Calendar · 세계 공휴일 · D-Day · PC 배경화면</title>
-  <meta name="description" content="2027년 12개월 계절 사진 달력. 내 사진(가족사진)을 달 배경으로 넣기, 한국·미국·일본·영국·캐나다·호주 공휴일 전환, D-Day와 월별 메모, 1920×1080 PC 배경화면 PNG 저장, A4 인쇄·PDF, 오프라인 PWA." />
+  <title>계절 달력 — Seasonal Calendar · 세계 만년 달력 · 전 세계 공휴일 · D-Day · PC 배경화면</title>
+  <meta name="description" content="매년 계속 쓰는 세계 만년 계절 달력. 200개국 이상 국가를 골라 그 나라 공휴일과 주 시작 요일로 사용하고, 5개 언어 UI, 12개월 계절 사진, 내 사진 배경, D-Day·월별 메모, 1920×1080 PC 배경화면 PNG, A4 인쇄·PDF, 오프라인 PWA." />
   <meta name="theme-color" content="#0c1420" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta property="og:title" content="2027 계절 달력 — Seasonal Calendar" />
-  <meta property="og:description" content="12개월 실제 계절 사진과 6개국 2027 공휴일, D-Day, 월별 메모, PC 배경화면·A4 PDF 내보내기." />
+  <meta property="og:title" content="계절 달력 — World Seasonal Calendar" />
+  <meta property="og:description" content="200개국 이상 공휴일, 매년 이어지는 만년 달력, 5개 언어, D-Day·월별 메모, PC 배경화면·A4 PDF 내보내기." />
   <meta property="og:type" content="website" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
@@ -28,8 +28,8 @@
           <svg viewBox="0 0 32 32" width="26" height="26"><rect x="4" y="6" width="24" height="22" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 13h24M10 3.5v5M22 3.5v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="20.5" r="2.6" fill="currentColor"/></svg>
         </span>
         <div class="brand-text">
-          <strong id="brandTitle">2027 계절 달력</strong>
-          <small id="brandTagline">계절 사진과 세계 공휴일, D-Day를 한눈에</small>
+          <strong id="brandTitle">계절 달력</strong>
+          <small id="brandTagline">세계 만년 달력</small>
         </div>
       </div>
       <div class="topbar-controls">
@@ -50,9 +50,13 @@
           <div class="hero-top">
             <button type="button" class="nav-arrow" id="prevMonthBtn" aria-label="이전 달">‹</button>
             <div class="hero-title">
-              <div class="hero-year" id="heroYear">2027</div>
+              <div class="year-row">
+                <button type="button" class="year-step" id="prevYearBtn" aria-label="이전 해">‹</button>
+                <select id="yearSelect" class="year-select" aria-label="연도 선택"></select>
+                <button type="button" class="year-step" id="nextYearBtn" aria-label="다음 해">›</button>
+              </div>
               <h1 class="hero-month" id="heroMonth">1월</h1>
-              <p class="hero-theme" id="heroTheme">겨울 설원과 소나무</p>
+              <p class="hero-theme" id="heroTheme"></p>
             </div>
             <button type="button" class="nav-arrow" id="nextMonthBtn" aria-label="다음 달">›</button>
             <button type="button" class="btn small" id="todayBtn">오늘</button>
@@ -63,7 +67,8 @@
             <span class="photo-badge" id="photoBadge" hidden>내 사진</span>
             <span class="photo-name" id="photoName"></span>
             <button type="button" class="btn small photo-btn" id="pickPhotoBtn">📷 내 사진 넣기</button>
-            <label class="photo-check" for="photoApplyAll"><input type="checkbox" id="photoApplyAll" /> <span id="photoApplyAllLbl">이 사진을 12개월 모두에 적용</span></label>
+            <label class="photo-check" for="photoApplyAll"><input type="checkbox" id="photoApplyAll" /> <span id="photoApplyAllLbl">12개월 모두에 적용</span></label>
+            <label class="photo-check" for="photoApplyYears"><input type="checkbox" id="photoApplyYears" /> <span id="photoApplyYearsLbl">모든 해에도 적용</span></label>
             <button type="button" class="btn small" id="resetPhotoBtn" hidden>기본 사진으로 복원</button>
             <button type="button" class="btn small" id="resetAllPhotosBtn" hidden>모든 달 기본 사진으로</button>
             <input type="file" id="photoInput" accept="image/*" hidden />
@@ -71,6 +76,14 @@
           </div>
 
           <div class="country-row" id="countryRow" role="group"></div>
+
+          <div class="tool-row">
+            <button type="button" class="btn small country-more-btn" id="countryPickBtn">🌍 국가 선택</button>
+            <div class="ws-wrap">
+              <span class="ws-label" id="weekStartLbl">주 시작</span>
+              <div class="seg ws-seg" id="wsSwitch" role="group"></div>
+            </div>
+          </div>
 
           <div class="calendar-card">
             <div class="cal-head" id="calHead"></div>
@@ -105,7 +118,7 @@
             <input id="ddayName" type="text" maxlength="40" />
             <div class="form-row">
               <label class="sr-only" for="ddayDate" id="ddayDateLabel">날짜</label>
-              <input id="ddayDate" type="date" min="2020-01-01" max="2099-12-31" />
+              <input id="ddayDate" type="date" min="1900-01-01" max="2100-12-31" />
             </div>
             <div class="form-row checks">
               <label><input type="checkbox" id="ddayRepeat" checked /> <span id="ddayRepeatLbl">매년 반복</span></label>
@@ -156,6 +169,20 @@
         <p class="credit-line" id="photoCredit"></p>
       </section>
     </main>
+  </div>
+
+  <!-- ===================== COUNTRY PICKER ===================== -->
+  <div id="countryModal" class="modal" hidden>
+    <div class="modal-backdrop" id="countryModalBackdrop"></div>
+    <div class="modal-card glass" role="dialog" aria-modal="true" aria-labelledby="countryModalTitle">
+      <header class="modal-head">
+        <h2 id="countryModalTitle">국가 · 지역 선택</h2>
+        <button type="button" class="modal-close" id="countryCloseBtn" aria-label="닫기">✕</button>
+      </header>
+      <input id="countrySearch" class="country-search" type="search" autocomplete="off" />
+      <div id="countryList" class="country-list"></div>
+      <p class="hint modal-hint" id="countryModalHint"></p>
+    </div>
   </div>
 
   <!-- ===================== PC WALLPAPER / WIDGET MODE ===================== -->
@@ -231,6 +258,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="assets/js/data.js"></script>
+  <script src="assets/js/holidays.js"></script>
   <script src="assets/js/photo-store.js"></script>
   <script src="assets/js/wallpaper.js"></script>
   <script src="assets/js/app.js"></script>

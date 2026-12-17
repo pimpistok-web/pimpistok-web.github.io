@@ -1,18 +1,19 @@
-/* 2027 Seasonal & Country-Holiday Calendar — main app logic */
+/* Seasonal Calendar — main app logic (multi-year · worldwide · 5 languages) */
 (function () {
   "use strict";
   var D = window.CALENDAR_DATA;
   var W = window.SeasonWallpaper;
+  var H = window.SeasonHolidays;
   var DAY = 86400000;
 
   var LS = {
     ddays: "seasonCalendar.v1.ddays",
     memos: "seasonCalendar.v1.memos",
-    notified: "seasonCalendar.v1.notified"
+    notified: "seasonCalendar.v1.notified",
+    prefs: "seasonCalendar.v4.prefs"
   };
 
   function $(sel) { return document.querySelector(sel); }
-  function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -40,22 +41,24 @@
     return { y: +p[0], m: +p[1], d: +p[2] };
   }
   function dowOf(y, m, d) { return new Date(y, m - 1, d).getDay(); }
+  function clampYear(y) { return Math.min(D.YEAR_MAX, Math.max(D.YEAR_MIN, y)); }
 
   var state = {
-    year: D.YEAR,
-    month: 1,
+    year: new Date().getFullYear(),
+    month: new Date().getMonth() + 1,
     country: "KR",
     lang: "ko",
+    weekStart: 0,
     view: "calendar",
     compact: false,
+    detected: false,
     ddays: [],
     memos: {}
   };
 
-  var memoSaveTimer = null;
   var memoIndicatorTimer = null;
   var clockTimer = null;
-  var PRODUCT = false; // ?product=1 → print template for the sellable PDF pack (blank memo lines, no D-Day box)
+  var PRODUCT = false; // ?product=1 → print template for the sellable PDF pack
 
   /* ---------------- i18n ---------------- */
   function t(key) {
@@ -68,34 +71,56 @@
     var I = D.I18N[state.lang] || D.I18N.ko;
     return I[key] || D.I18N.ko[key];
   }
-  function locale() {
-    return state.lang === "ko" ? "ko-KR" : state.lang === "ja" ? "ja-JP" : "en-US";
+  function langMeta(code) {
+    for (var i = 0; i < D.LANGUAGES.length; i++) if (D.LANGUAGES[i].code === code) return D.LANGUAGES[i];
+    return D.LANGUAGES[0];
   }
+  function locale() { return langMeta(state.lang).locale; }
   function monthInfo(m) { return D.MONTHS[(m || state.month) - 1]; }
   function monthName(m, lang) {
     var mi = D.MONTHS[(m || state.month) - 1];
     return mi[lang || state.lang] || mi.en;
   }
+  function yearLabel(y) { return String(y == null ? state.year : y) + (t("yearSuffix") || ""); }
+  function cName(code) { return D.countryName(code || state.country, state.lang); }
+
+  /* ---------------- holiday access (SeasonHolidays) ---------------- */
+  function countryData(code) { return D.COUNTRIES[code || state.country] || D.COUNTRIES.KR; }
+  function hName(entry) { return H ? H.nameOf(entry, state.lang, state.country) : (entry.en || ""); }
+  function hNote(entry) { return H ? H.noteOf(entry, state.lang) : ""; }
+  function monthHolidays(month) {
+    if (!H) return [];
+    return H.monthHolidays(state.year, state.country, month).map(function (h) {
+      return { date: h.d, entry: h, type: h.t };
+    });
+  }
+  function monthNotable(month) {
+    if (!H) return [];
+    return H.monthNotable(state.year, state.country, month).map(function (h) {
+      return { date: h.d, entry: h, type: "notable" };
+    });
+  }
+  function holidayState() {
+    if (!H) return { source: "none", loading: false };
+    return H.get(state.year, state.country);
+  }
 
   /* ---------------- custom photo (IndexedDB) ---------------- */
   var P = window.SeasonPhotos || null;
-  function photoKey(m) { return state.year + "-" + pad2(m || state.month); }
-  function customPhotoUrl(m) {
+  function photoKey(m, year) { return (year == null ? state.year : year) + "-" + pad2(m || state.month); }
+  function anyYearKey(m) { return "any-" + pad2(m || state.month); }
+  function photoRecord(m) {
     if (!P) return null;
-    var rec = P.get(photoKey(m));
+    return P.get(photoKey(m)) || P.get(anyYearKey(m)) || null;
+  }
+  function customPhotoUrl(m) {
+    var rec = photoRecord(m);
     return rec && rec.url ? rec.url : null;
   }
   function currentPhotoUrl() { return customPhotoUrl(state.month); }
   function themeText(mi) {
     if (currentPhotoUrl()) return t("photoTheme");
     return mi.theme[state.lang] || mi.theme.en || mi.theme.ko;
-  }
-  function countryData(code) { return D.COUNTRIES[code || state.country] || D.COUNTRIES.KR; }
-  function hName(h, lang) { return h[lang || state.lang] || h.en || h.ko || h.ja || ""; }
-  function hNote(h, lang) {
-    if (!h.note) return "";
-    if (typeof h.note === "string") return h.note;
-    return h.note[lang || state.lang] || h.note.en || h.note.ko || "";
   }
 
   function formatFullDate(y, m, d, withYear) {
@@ -104,34 +129,6 @@
       if (withYear !== false) opts.year = "numeric";
       return new Intl.DateTimeFormat(locale(), opts).format(new Date(y, m - 1, d));
     } catch (e) { return y + "-" + pad2(m) + "-" + pad2(d); }
-  }
-  function formatShortDate(key) {
-    var p = parseKey(key);
-    try {
-      return new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric", weekday: "short" }).format(new Date(p.y, p.m - 1, p.d));
-    } catch (e) { return key; }
-  }
-
-  /* ---------------- data lookups ---------------- */
-  function monthHolidays(month) {
-    var c = countryData();
-    var prefix = state.year + "-" + pad2(month) + "-";
-    var out = [];
-    (c.holidays || []).forEach(function (h) {
-      if (h.date.indexOf(prefix) === 0) out.push({ date: h.date, entry: h, type: h.type });
-    });
-    out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    return out;
-  }
-  function monthNotable(month) {
-    var c = countryData();
-    var prefix = state.year + "-" + pad2(month) + "-";
-    var out = [];
-    (c.notable || []).forEach(function (h) {
-      if (h.date.indexOf(prefix) === 0) out.push({ date: h.date, entry: h, type: "notable" });
-    });
-    out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    return out;
   }
 
   /* ---------------- D-Day handling ---------------- */
@@ -146,14 +143,13 @@
   function saveDdays() { lsSet(LS.ddays, state.ddays); }
   function saveMemos() { lsSet(LS.memos, state.memos); }
 
-  // Occurrence of a D-Day in a given calendar year (for showing on the 2027 grid)
   function occurrenceInYear(dd, year) {
     var p = parseKey(dd.date);
     if (!dd.repeatYearly) {
       if (p.y !== year) return null;
       return { y: p.y, m: p.m, d: p.d, key: dd.date };
     }
-    var dt = new Date(year, p.m - 1, p.d); // handles Feb 29 → Mar 1
+    var dt = new Date(year, p.m - 1, p.d); // Feb 29 → Mar 1 in common years
     return { y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate(), key: dateKey(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()) };
   }
   function ddayInfoForOccurrence(dd, occ) {
@@ -173,7 +169,6 @@
       dateLabel: formatFullDate(occ.y, occ.m, occ.d, true)
     };
   }
-  // Next occurrence relative to today (for the Upcoming list)
   function nextInfo(dd) {
     var p = parseKey(dd.date);
     if (!dd.repeatYearly) {
@@ -193,7 +188,6 @@
       return a.daysLeft - b.daysLeft || (a.title < b.title ? -1 : 1);
     });
   }
-  // Events that fall in the displayed month (for the calendar grid)
   function monthEventMap(month) {
     var map = {};
     state.ddays.forEach(function (dd) {
@@ -204,7 +198,6 @@
     });
     return map;
   }
-  // D-Days for the wallpaper: occurrences in the displayed month, plus upcoming (sorted)
   function wallpaperDdays() {
     var mm = monthEventMap(state.month);
     var out = [];
@@ -232,7 +225,7 @@
     if (text && text.length) state.memos[k] = text; else delete state.memos[k];
     saveMemos();
   }
-  function showMemoSaved(which) {
+  function showMemoSaved() {
     ["#memoSaved", "#pcMemoSaved"].forEach(function (sel) {
       var el = $(sel); if (!el) return;
       el.textContent = t("memoSaved");
@@ -243,13 +236,6 @@
       ["#memoSaved", "#pcMemoSaved"].forEach(function (sel) { var el = $(sel); if (el) el.style.opacity = "0.55"; });
     }, 1600);
   }
-  function syncMemoInputs(source) {
-    var val = getMemo();
-    var a = $("#memoInput"), b = $("#pcMemoInput");
-    if (a && source !== "normal" && a.value !== val) a.value = val;
-    if (b && source !== "pc" && b.value !== val) b.value = val;
-    buildPrintSheet();
-  }
   function onMemoInput(value, source) {
     setMemo(value);
     if (source === "normal") { var b = $("#pcMemoInput"); if (b && b.value !== value) b.value = value; }
@@ -258,11 +244,10 @@
     buildPrintSheet();
   }
 
-  /* ---------------- rendering: background & static labels ---------------- */
+  /* ---------------- rendering: background ---------------- */
   function renderBackground() {
     var mi = monthInfo();
-    var custom = currentPhotoUrl();
-    var url = custom || mi.photo;
+    var url = currentPhotoUrl() || mi.photo;
     var css = 'url("' + url + '")';
     var bg = $("#bgLayer"); if (bg) bg.style.backgroundImage = css;
     var pbg = $("#pcBg"); if (pbg) pbg.style.backgroundImage = css;
@@ -272,7 +257,7 @@
   function renderPhotoUI() {
     var has = !!currentPhotoUrl();
     var any = !!(P && P.count && P.count() > 0);
-    var rec = P ? P.get(photoKey()) : null;
+    var rec = photoRecord(state.month);
     var pick = $("#pickPhotoBtn");
     if (pick) pick.textContent = t(has ? "photoChange" : "photoAdd");
     var pcPick = $("#pcPickPhotoBtn");
@@ -291,6 +276,8 @@
     if (nameEl) nameEl.textContent = has && rec && rec.name ? rec.name : "";
     var applyLbl = $("#photoApplyAllLbl");
     if (applyLbl) applyLbl.textContent = t("photoApplyAll");
+    var applyYearsLbl = $("#photoApplyYearsLbl");
+    if (applyYearsLbl) applyYearsLbl.textContent = t("photoApplyAllYears");
     var applyBox = $("#photoApplyAll");
     if (applyBox) applyBox.title = t("photoApplyAllHint");
     var hint = $("#photoHint");
@@ -309,16 +296,22 @@
     if (!file) return;
     if (!P || !P.supported()) { toast(t("photoUnsupported")); return; }
     var applyBox = $("#photoApplyAll");
+    var yearsBox = $("#photoApplyYears");
     var applyAll = !!(applyBox && applyBox.checked);
+    var allYears = !!(yearsBox && yearsBox.checked);
     var keys = [];
-    if (applyAll) { for (var m = 1; m <= 12; m++) keys.push(photoKey(m)); }
-    else keys.push(photoKey());
+    if (applyAll) {
+      for (var m = 1; m <= 12; m++) keys.push(allYears ? anyYearKey(m) : photoKey(m));
+    } else {
+      keys.push(allYears ? anyYearKey() : photoKey());
+    }
     toast(t("photoLoading"));
-    var job = applyAll ? P.putMany(keys, file) : P.put(photoKey(), file).then(function (r) { return [r]; });
-    job.then(function () {
+    P.putMany(keys, file).then(function () {
       if (applyBox) applyBox.checked = false;
+      if (yearsBox) yearsBox.checked = false;
       renderAll();
       if (P && !P.lastPersisted()) toast(t("photoSessionOnly"));
+      else if (allYears) toast(applyAll ? t("photoSavedAllYears") : t("photoSavedAllYears"));
       else toast(t(applyAll ? "photoSavedAll" : "photoSaved"));
     }).catch(function (err) {
       try { console.warn("custom photo failed", err); } catch (e) { /* ignore */ }
@@ -328,7 +321,8 @@
 
   function resetPhoto() {
     if (!P || !currentPhotoUrl()) return;
-    P.remove(photoKey()).then(function () {
+    var keys = [photoKey(), anyYearKey()];
+    Promise.all(keys.map(function (k) { return P.remove(k); })).then(function () {
       renderAll();
       toast(t("photoRestored"));
     });
@@ -345,16 +339,20 @@
     });
   }
 
+  /* ---------------- rendering: header & controls ---------------- */
   function renderStaticLabels() {
     document.documentElement.lang = state.lang;
-    document.title = t("appTitle") + " — 2027";
+    document.title = t("appTitle") + " · " + yearLabel() + " " + monthName();
     $("#brandTitle").textContent = t("appTitle");
-    $("#brandTagline").textContent = t("appTagline");
+    $("#brandTagline").textContent = t("appSubtitle");
     $("#viewCalendarBtn").textContent = t("viewCalendar");
     $("#viewPcBtn").textContent = t("viewPc");
     $("#todayBtn").textContent = t("today");
     $("#prevMonthBtn").setAttribute("aria-label", t("prevMonth"));
     $("#nextMonthBtn").setAttribute("aria-label", t("nextMonth"));
+    $("#prevYearBtn").setAttribute("aria-label", t("prevYear"));
+    $("#nextYearBtn").setAttribute("aria-label", t("nextYear"));
+    $("#yearSelect").setAttribute("aria-label", t("yearPicker"));
     $("#memoTitle").textContent = t("memoTitle");
     $("#memoClear").textContent = t("memoClear");
     $("#memoInput").placeholder = t("memoPlaceholder");
@@ -366,7 +364,6 @@
     $("#ddayNotifyLbl").textContent = t("ddayNotify");
     $("#ddaySaveBtn").textContent = t("ddaySave");
     $("#notifyTitle").textContent = t("notifyTitle");
-    $("#notifyEnable") && 0;
     $("#notifyBtn").textContent = t("notifyEnable");
     $("#notifyTestBtn").textContent = t("notifyTest");
     $("#notifyNote").textContent = t("notifyNote");
@@ -379,6 +376,14 @@
     $("#installTitle").textContent = t("installTitle");
     $("#installSteps").innerHTML = tObj("installSteps").map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
     $("#photoCredit").textContent = t("photoCredit");
+    $("#weekStartLbl").textContent = t("weekStart");
+    $("#weekStartLbl").title = t("weekStartHint");
+    $("#countryPickBtn").textContent = "🌍 " + t("countryPick");
+    $("#countryModalTitle").textContent = t("countryPickTitle");
+    $("#countrySearch").placeholder = t("countrySearchPlaceholder");
+    $("#countryCloseBtn").setAttribute("aria-label", t("countryClose"));
+    $("#countryModalHint").textContent = t("countryHint");
+
     // PC view
     $("#pcExitBtn").textContent = "← " + t("pcExit");
     $("#pcFullscreenBtn").textContent = document.fullscreenElement ? t("pcFullscreenExit") : t("pcFullscreen");
@@ -397,16 +402,23 @@
     $("#pcMemoInput").placeholder = t("memoPlaceholder");
     $("#pcMemoSaved").textContent = "";
 
-    // language switch buttons
+    // language switch
     var ls = $("#langSwitch");
     ls.innerHTML = D.LANGUAGES.map(function (l) {
-      return '<button type="button" data-lang="' + l.code + '" class="' + (l.code === state.lang ? "is-active" : "") + '">' + esc(l.label) + "</button>";
+      return '<button type="button" data-lang="' + l.code + '" class="' + (l.code === state.lang ? "is-active" : "") + '" aria-pressed="' + (l.code === state.lang) + '">' + esc(l.label) + "</button>";
     }).join("");
     Array.prototype.forEach.call(ls.querySelectorAll("button"), function (btn) {
-      btn.addEventListener("click", function () {
-        state.lang = btn.getAttribute("data-lang");
-        syncUrl(); renderAll();
-      });
+      btn.addEventListener("click", function () { setLang(btn.getAttribute("data-lang")); });
+    });
+
+    // week-start switch
+    var ws = $("#wsSwitch");
+    var opts = [[0, "wsSun"], [1, "wsMon"], [6, "wsSat"], [5, "wsFri"]];
+    ws.innerHTML = opts.map(function (o) {
+      return '<button type="button" data-ws="' + o[0] + '" class="' + (state.weekStart === o[0] ? "is-active" : "") + '" aria-pressed="' + (state.weekStart === o[0]) + '">' + esc(t(o[1])) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(ws.querySelectorAll("button"), function (btn) {
+      btn.addEventListener("click", function () { setWeekStart(parseInt(btn.getAttribute("data-ws"), 10)); });
     });
 
     // view switch active states
@@ -414,25 +426,103 @@
     $("#viewPcBtn").classList.toggle("is-active", state.view === "pc");
   }
 
+  function renderYearSelect() {
+    var sel = $("#yearSelect");
+    var base = new Date().getFullYear();
+    var from = Math.min(state.year, base - 8), to = Math.max(state.year, base + 12);
+    var suffix = t("yearSuffix") || "";
+    var html = "";
+    for (var y = from; y <= to; y++) {
+      html += '<option value="' + y + '"' + (y === state.year ? " selected" : "") + ">" + y + suffix + "</option>";
+    }
+    sel.innerHTML = html;
+    sel.value = String(state.year);
+  }
+
   function renderCountries() {
     var row = $("#countryRow");
-    row.innerHTML = D.COUNTRY_ORDER.map(function (code) {
+    row.innerHTML = D.POPULAR.map(function (code) {
       var c = D.COUNTRIES[code];
+      if (!c) return "";
       return '<button type="button" class="country-btn' + (code === state.country ? " is-active" : "") + '" data-country="' + code + '" aria-pressed="' + (code === state.country) + '">' +
-        '<span class="flag" aria-hidden="true">' + c.flag + "</span>" + esc(hName(c.name)) + "</button>";
+        '<span class="flag" aria-hidden="true">' + c.flag + "</span>" + esc(cName(code)) + "</button>";
     }).join("");
-    Array.prototype.forEach.call(row.querySelectorAll(".country-btn"), function (btn) {
-      btn.addEventListener("click", function () {
-        state.country = btn.getAttribute("data-country");
-        var c = countryData();
-        state.lang = c.defaultLang || "ko";
-        syncUrl(); renderAll();
-      });
+    Array.prototype.forEach.call(row.querySelectorAll("[data-country]"), function (btn) {
+      btn.addEventListener("click", function () { setCountry(btn.getAttribute("data-country")); });
     });
   }
 
+  /* ---------------- country modal ---------------- */
+  var countryListCache = null;
+  var searchIndex = null;
+  /* every country name in every UI language, so search works whichever language is on */
+  function buildSearchIndex() {
+    if (searchIndex) return searchIndex;
+    searchIndex = {};
+    D.COUNTRY_ORDER.forEach(function (code) {
+      var names = [D.COUNTRIES[code].name.en];
+      D.LANGUAGES.forEach(function (l) {
+        var n = D.countryName(code, l.code);
+        if (n) names.push(n);
+      });
+      searchIndex[code] = names.join(" ").toLowerCase();
+    });
+    return searchIndex;
+  }
+  function buildCountryList() {
+    if (countryListCache && countryListCache.lang === state.lang) return countryListCache.list;
+    var list = D.COUNTRY_ORDER.map(function (code) {
+      var c = D.COUNTRIES[code];
+      return { code: code, en: c.name.en, local: D.countryName(code, state.lang), flag: c.flag, ws: c.weekStart };
+    });
+    countryListCache = { lang: state.lang, list: list };
+    return list;
+  }
+  function renderCountryList(filter) {
+    var q = String(filter || "").trim().toLowerCase();
+    var idx = buildSearchIndex();
+    var list = buildCountryList().filter(function (c) {
+      if (!q) return true;
+      return idx[c.code].indexOf(q) !== -1 || c.code.toLowerCase() === q;
+    });
+    var box = $("#countryList");
+    if (!list.length) { box.innerHTML = '<p class="country-empty">' + esc(t("countryNoResult")) + "</p>"; return; }
+    box.innerHTML = list.map(function (c) {
+      var sub = c.local !== c.en ? '<span class="country-en">' + esc(c.en) + "</span>" : "";
+      return '<button type="button" class="country-item' + (c.code === state.country ? " is-active" : "") + '" data-code="' + c.code + '">' +
+        '<span class="flag" aria-hidden="true">' + c.flag + '</span><span class="country-nm">' + esc(c.local) + sub + "</span>" +
+        (c.code === state.country ? '<span class="country-check" aria-hidden="true">✓</span>' : "") + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-code]"), function (btn) {
+      btn.addEventListener("click", function () {
+        setCountry(btn.getAttribute("data-code"));
+        closeCountryModal();
+      });
+    });
+  }
+  function openCountryModal() {
+    countryListCache = null;
+    var modal = $("#countryModal");
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    renderCountryList("");
+    var s = $("#countrySearch");
+    s.value = "";
+    setTimeout(function () { try { s.focus(); } catch (e) { /* ignore */ } }, 30);
+  }
+  function closeCountryModal() {
+    $("#countryModal").hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+
   /* ---------------- rendering: calendar ---------------- */
-  function cellClassList(cell, hols, notable, events) {
+  function weekdayOrder() {
+    var base = D.WEEKDAYS[state.lang] || D.WEEKDAYS.ko;
+    var out = [];
+    for (var i = 0; i < 7; i++) out.push({ name: base[(state.weekStart + i) % 7], dow: (state.weekStart + i) % 7 });
+    return out;
+  }
+  function cellClasses(cell, hols) {
     var cls = ["cal-cell"];
     if (!cell.inMonth) cls.push("is-other");
     if (cell.dow === 0) cls.push("is-sun");
@@ -446,32 +536,26 @@
 
   function renderCalendar() {
     var mi = monthInfo();
-    $("#heroYear").textContent = String(state.year);
     $("#heroMonth").textContent = monthName();
     $("#heroTheme").textContent = themeText(mi);
-    $("#heroYear").textContent = state.year + (state.lang === "ko" ? "년" : state.lang === "ja" ? "年" : "");
+    renderYearSelect();
 
-    var wk = D.WEEKDAYS[state.lang] || D.WEEKDAYS.ko;
-    $("#calHead").innerHTML = wk.map(function (w, i) {
-      return '<span class="' + (i === 0 ? "is-sun" : i === 6 ? "is-sat" : "") + '">' + esc(w) + "</span>";
+    $("#calHead").innerHTML = weekdayOrder().map(function (w) {
+      return '<span class="' + (w.dow === 0 ? "is-sun" : w.dow === 6 ? "is-sat" : "") + '">' + esc(w.name) + "</span>";
     }).join("");
 
-    var cells = W.buildCells(state.year, state.month);
-    var holList = monthHolidays(state.month);
-    var notList = monthNotable(state.month);
-    var evMap = monthEventMap(state.month);
+    var cells = W.buildCells(state.year, state.month, state.weekStart);
     var holByDate = {}, notByDate = {};
-    holList.forEach(function (h) { (holByDate[h.date] = holByDate[h.date] || []).push(h); });
-    notList.forEach(function (h) { (notByDate[h.date] = notByDate[h.date] || []).push(h); });
-
+    monthHolidays(state.month).forEach(function (h) { (holByDate[h.date] = holByDate[h.date] || []).push(h); });
+    monthNotable(state.month).forEach(function (h) { (notByDate[h.date] = notByDate[h.date] || []).push(h); });
+    var evMap = monthEventMap(state.month);
     var td = todayObj();
-    var html = cells.map(function (cell) {
-      var isToday = cell.inMonth && cell.y === td.y && cell.m === td.m && cell.d === td.d;
+
+    $("#calGrid").innerHTML = cells.map(function (cell) {
       var hols = cell.inMonth ? (holByDate[cell.key] || []) : [];
       var nots = cell.inMonth ? (notByDate[cell.key] || []) : [];
       var evs = cell.inMonth ? (evMap[cell.key] || []) : [];
-      var cls = cellClassList(cell, hols, nots, evs);
-      cls = cls.replace("is-other", "is-other");
+      var cls = cellClasses(cell, hols);
       var dots = "";
       if (hols.some(function (h) { return h.type === "public"; })) dots += '<span class="dot-pub" title="' + esc(t("holidayLabel")) + '"></span>';
       if (hols.some(function (h) { return h.type === "sub"; })) dots += '<span class="dot-sub" title="' + esc(t("substituteLabel")) + '"></span>';
@@ -498,15 +582,18 @@
       if (evs.length > 1) inner += '<div class="cell-event">+' + (evs.length - 1) + "</div>";
       return '<div class="' + cls + '" data-date="' + cell.key + '" title="' + esc(titleParts.join(" · ")) + '">' + inner + "</div>";
     }).join("");
-    $("#calGrid").innerHTML = html;
   }
 
   function renderHolidayPanel() {
+    var hs = holidayState();
     var hol = monthHolidays(state.month);
     var not = monthNotable(state.month);
     var list = $("#holidayList");
-    if (!hol.length) {
-      list.innerHTML = '<li class="holiday-none">' + esc(t("holidaysNone")) + "</li>";
+    if (hs.loading && !hol.length) {
+      list.innerHTML = '<li class="holiday-none">' + esc(t("holidaysLoading")) + "</li>";
+    } else if (!hol.length) {
+      var msg = hs.source === "none" ? t("holidaysNoData") : t("holidaysNone");
+      list.innerHTML = '<li class="holiday-none">' + esc(msg) + "</li>";
     } else {
       list.innerHTML = hol.map(function (h) {
         var p = parseKey(h.date);
@@ -529,8 +616,11 @@
     } else {
       nw.hidden = true;
     }
-    var c = countryData();
-    $("#countrySource").textContent = t("credits") + ": " + (c.source[state.lang] || c.source.en || c.source.ko);
+    var srcLabel = hs.source === "builtin" ? t("holidaySourceBuiltin")
+      : hs.source === "online" ? t("holidaySourceOnline")
+      : hs.source === "pending" ? t("holidaysLoading")
+      : t("holidaySourceOffline");
+    $("#countrySource").textContent = cName() + " · " + t("holidaySource") + ": " + srcLabel;
   }
 
   /* ---------------- rendering: D-Days ---------------- */
@@ -559,7 +649,6 @@
         });
       });
     }
-    // PC list
     var pcl = $("#pcDdayList");
     if (!infos.length) {
       pcl.innerHTML = '<p class="pc-empty">' + esc(t("ddayEmpty")) + "</p>";
@@ -594,18 +683,16 @@
   /* ---------------- rendering: PC view ---------------- */
   function renderPcView() {
     var mi = monthInfo();
-    $("#pcYear").textContent = state.year + (state.lang === "ko" ? "년" : state.lang === "ja" ? "年" : "");
+    $("#pcYear").textContent = yearLabel();
     $("#pcMonth").textContent = monthName();
     $("#pcTheme").textContent = themeText(mi);
-    var c = countryData();
-    $("#pcCountry").textContent = c.flag + " " + hName(c.name) + " · " + state.year;
+    $("#pcCountry").textContent = countryData().flag + " " + cName() + " · " + state.year;
 
-    var wk = D.WEEKDAYS[state.lang] || D.WEEKDAYS.ko;
-    $("#pcCalHead").innerHTML = wk.map(function (w, i) {
-      return '<span class="' + (i === 0 ? "is-sun" : i === 6 ? "is-sat" : "") + '">' + esc(w) + "</span>";
+    $("#pcCalHead").innerHTML = weekdayOrder().map(function (w) {
+      return '<span class="' + (w.dow === 0 ? "is-sun" : w.dow === 6 ? "is-sat" : "") + '">' + esc(w.name) + "</span>";
     }).join("");
 
-    var cells = W.buildCells(state.year, state.month);
+    var cells = W.buildCells(state.year, state.month, state.weekStart);
     var holByDate = {};
     monthHolidays(state.month).forEach(function (h) { (holByDate[h.date] = holByDate[h.date] || []).push(h); });
     var evMap = monthEventMap(state.month);
@@ -655,7 +742,7 @@
     var perm = supported ? Notification.permission : "unsupported";
     var statusEl = $("#notifyStatus"), dot = $("#notifyDot"), btn = $("#notifyBtn");
     dot.className = "dot" + (perm === "granted" ? " on" : perm === "denied" ? " denied" : "");
-    statusEl.textContent = !supported ? t("notifyUnsupported").replace("이 브라우저는 알림을 지원하지 않습니다.", "N/A")
+    statusEl.textContent = !supported ? t("notifyUnsupported")
       : perm === "granted" ? t("notifyOn")
       : perm === "denied" ? t("notifyDenied")
       : t("notifyOff");
@@ -667,8 +754,8 @@
     var sheet = $("#printSheet");
     if (!sheet) return;
     var mi = monthInfo();
-    var wk = D.WEEKDAYS[state.lang] || D.WEEKDAYS.ko;
-    var cells = W.buildCells(state.year, state.month);
+    var order = weekdayOrder();
+    var cells = W.buildCells(state.year, state.month, state.weekStart);
     var hol = monthHolidays(state.month);
     var not = monthNotable(state.month);
     var holByDate = {};
@@ -676,14 +763,13 @@
     var evMap = monthEventMap(state.month);
     var td = todayObj();
     var memo = getMemo();
-    var c = countryData();
     var printPhoto = currentPhotoUrl() || mi.photo;
 
-    var head = '<div class="print-head"><div><div class="p-year">' + state.year + '</div><h1>' + esc(monthName()) + "</h1><p class=\"p-theme\">" + esc(themeText(mi)) + "</p></div>" +
-      '<div class="p-country">' + esc(hName(c.name)) + " · " + state.year + "</div></div>";
+    var head = '<div class="print-head"><div><div class="p-year">' + state.year + '</div><h1>' + esc(monthName()) + '</h1><p class="p-theme">' + esc(themeText(mi)) + "</p></div>" +
+      '<div class="p-country">' + esc(cName()) + " · " + state.year + "</div></div>";
 
-    var cal = '<div class="print-cal"><div class="print-cal-head">' + wk.map(function (w, i) {
-      return '<span class="' + (i === 0 ? "is-sun" : i === 6 ? "is-sat" : "") + '">' + esc(w) + "</span>";
+    var cal = '<div class="print-cal"><div class="print-cal-head">' + order.map(function (w) {
+      return '<span class="' + (w.dow === 0 ? "is-sun" : w.dow === 6 ? "is-sat" : "") + '">' + esc(w.name) + "</span>";
     }).join("") + '</div><div class="print-cal-grid">' + cells.map(function (cell) {
       var hols = cell.inMonth ? (holByDate[cell.key] || []) : [];
       var evs = cell.inMonth ? (evMap[cell.key] || []) : [];
@@ -735,15 +821,13 @@
   function showNotification(title, body, tag) {
     try {
       if ("serviceWorker" in navigator && navigator.serviceWorker && navigator.serviceWorker.ready) {
-        var p = navigator.serviceWorker.ready.then(function (reg) {
+        return navigator.serviceWorker.ready.then(function (reg) {
           if (reg && reg.showNotification) return reg.showNotification(title, { body: body, tag: tag, icon: "assets/icons/icon-192.png", badge: "assets/icons/icon-192.png" });
           throw new Error("no sw reg");
         }).catch(function () { return new Notification(title, { body: body, tag: tag, icon: "assets/icons/icon-192.png" }); });
-        return p;
       }
       return Promise.resolve(new Notification(title, { body: body, tag: tag, icon: "assets/icons/icon-192.png" }));
     } catch (e) {
-      // Some platforms disallow the constructor; fall back to SW registration.
       try { return navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, { body: body, tag: tag }); }); }
       catch (e2) { return Promise.resolve(); }
     }
@@ -752,8 +836,7 @@
   function checkNotifications() {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     var notified = lsGet(LS.notified, {}) || {};
-    var infos = allUpcomingInfos();
-    infos.forEach(function (info) {
+    allUpcomingInfos().forEach(function (info) {
       if (!info.notify || info.passed) return;
       if ([0, 1, 7].indexOf(info.daysLeft) === -1) return;
       var k = info.id + ":" + info.key + ":" + info.daysLeft;
@@ -784,8 +867,7 @@
   /* ---------------- clock ---------------- */
   function tickClock() {
     var n = new Date();
-    var hh = pad2(n.getHours()), mm = pad2(n.getMinutes()), ss = pad2(n.getSeconds());
-    var time = hh + ":" + mm + ":" + ss;
+    var time = pad2(n.getHours()) + ":" + pad2(n.getMinutes()) + ":" + pad2(n.getSeconds());
     var ct = $("#clockTime"); if (ct) ct.textContent = time;
     var pct = $("#pcClock"); if (pct) pct.textContent = time;
     var dateStr;
@@ -811,22 +893,22 @@
     var td = todayObj();
     var now = new Date();
     var clock = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
-    var dateLabel = formatFullDate(td.y, td.m, td.d, true);
     var opts = {
       year: state.year,
       month: state.month,
       country: state.country,
       lang: state.lang,
+      weekStart: state.weekStart,
       ddays: wallpaperDdays(),
       memo: getMemo(),
       today: { y: td.y, m: td.m, d: td.d },
       clock: clock,
-      dateLabel: dateLabel,
+      dateLabel: formatFullDate(td.y, td.m, td.d, true),
       photo: currentPhotoUrl() || null
     };
     var status = $("#exportStatus");
     status.textContent = "";
-    window.SeasonWallpaper.toBlob(opts).then(function (blob) {
+    W.toBlob(opts).then(function (blob) {
       var fname = state.year + "-" + pad2(state.month) + "_season-calendar_" + state.country + "_" + state.lang + "_1920x1080.png";
       var a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -872,7 +954,7 @@
         var r = document.documentElement.requestFullscreen();
         if (r && r.catch) r.catch(function () {});
       }
-    } catch (e) { /* ignore — layout still expands without browser fullscreen */ }
+    } catch (e) { /* ignore */ }
   }
   function expandPcView() {
     setCompact(false);
@@ -883,7 +965,9 @@
       var p = new URLSearchParams();
       p.set("country", state.country);
       p.set("lang", state.lang);
+      p.set("year", String(state.year));
       p.set("month", String(state.month));
+      p.set("start", String(state.weekStart));
       p.set("view", "pc");
       p.set("compact", "1");
       var url = location.pathname + "?" + p.toString();
@@ -901,7 +985,7 @@
     } catch (e) { toast(t("pcPopoutBlocked")); }
   }
 
-  /* ---------------- view & navigation ---------------- */
+  /* ---------------- view, year & navigation ---------------- */
   function setView(view) {
     state.view = view === "pc" ? "pc" : "calendar";
     if (state.view !== "pc") state.compact = false;
@@ -919,36 +1003,121 @@
     $("#viewPcBtn").classList.toggle("is-active", isPc);
     updatePcModeUI();
     syncUrl();
+    savePrefs();
   }
   function setMonth(m) {
-    state.month = ((m - 1 + 12) % 12) + 1;
+    var y = state.year, mm = m;
+    while (mm < 1) { mm += 12; y--; }
+    while (mm > 12) { mm -= 12; y++; }
+    state.year = clampYear(y);
+    state.month = ((mm - 1 + 12) % 12) + 1;
     syncUrl();
+    savePrefs();
     renderAll();
   }
-  function setCountryCountry(code) { state.country = code; }
+  function setYear(y) {
+    state.year = clampYear(parseInt(y, 10) || state.year);
+    syncUrl();
+    savePrefs();
+    renderAll();
+    if (H) H.prefetch(state.year, state.country);
+  }
+  function setMonthYear(month, year) {
+    state.month = Math.min(12, Math.max(1, parseInt(month, 10) || 1));
+    state.year = clampYear(parseInt(year, 10) || state.year);
+    syncUrl();
+    savePrefs();
+    renderAll();
+  }
+  function setLang(code) {
+    if (!D.I18N[code]) return;
+    state.lang = code;
+    countryListCache = null;
+    syncUrl();
+    savePrefs();
+    renderAll();
+  }
+  function setCountry(code) {
+    if (!D.COUNTRIES[code]) return;
+    state.country = code;
+    var c = D.COUNTRIES[code];
+    state.weekStart = typeof c.weekStart === "number" ? c.weekStart : 1;
+    countryListCache = null;
+    if (H) H.prefetch(state.year, code);
+    syncUrl();
+    savePrefs();
+    renderAll();
+  }
+  function setWeekStart(n) {
+    state.weekStart = (n === 0 || n === 1 || n === 5 || n === 6) ? n : 0;
+    syncUrl();
+    savePrefs();
+    renderAll();
+  }
 
   function syncUrl() {
     try {
       var p = new URLSearchParams(location.search);
       p.set("country", state.country);
       p.set("lang", state.lang);
+      p.set("year", String(state.year));
       p.set("month", String(state.month));
+      p.set("start", String(state.weekStart));
       if (state.view === "pc") p.set("view", "pc"); else p.delete("view");
       if (state.view === "pc" && state.compact) p.set("compact", "1"); else p.delete("compact");
       history.replaceState(null, "", location.pathname + "?" + p.toString() + location.hash);
     } catch (e) { /* ignore */ }
   }
 
+  function savePrefs() {
+    lsSet(LS.prefs, {
+      year: state.year, month: state.month, country: state.country, lang: state.lang,
+      weekStart: state.weekStart, seen: true
+    });
+  }
+
   function readUrl() {
-    var p;
+    var p = null;
     try { p = new URLSearchParams(location.search); } catch (e) { p = null; }
+    var prefs = lsGet(LS.prefs, null);
+    var td = todayObj();
+
+    if (prefs && prefs.seen) {
+      state.year = clampYear(prefs.year || td.y);
+      state.month = Math.min(12, Math.max(1, prefs.month || td.m));
+      state.country = D.COUNTRIES[prefs.country] ? prefs.country : "KR";
+      state.lang = D.I18N[prefs.lang] ? prefs.lang : D.I18N[state.country] ? D.COUNTRIES[state.country].defaultLang : "ko";
+      state.weekStart = [0, 1, 5, 6].indexOf(prefs.weekStart) !== -1 ? prefs.weekStart : D.COUNTRIES[state.country].weekStart;
+    } else {
+      /* first visit: detect country + language from the browser */
+      var code = D.detectCountry();
+      state.country = D.COUNTRIES[code] ? code : "KR";
+      state.lang = D.detectLang();
+      state.weekStart = D.COUNTRIES[state.country].weekStart;
+      state.year = td.y;
+      state.month = td.m;
+      state.detected = true;
+    }
+
     if (!p) return;
     var c = p.get("country");
-    if (c && D.COUNTRIES[c.toUpperCase()]) state.country = c.toUpperCase();
+    if (c) {
+      var up = c.toUpperCase();
+      if (up === "UK") up = "GB";
+      if (D.COUNTRIES[up]) {
+        state.country = up;
+        if (!p.get("lang") && !(prefs && prefs.seen)) state.lang = D.COUNTRIES[up].defaultLang;
+        if (!p.get("start")) state.weekStart = D.COUNTRIES[up].weekStart;
+      }
+    }
     var l = p.get("lang");
-    if (l && D.I18N[l]) state.lang = l; else state.lang = countryData().defaultLang || "ko";
+    if (l && D.I18N[l]) state.lang = l;
+    var y = parseInt(p.get("year"), 10);
+    if (y >= D.YEAR_MIN && y <= D.YEAR_MAX) state.year = y;
     var m = parseInt(p.get("month"), 10);
     if (m >= 1 && m <= 12) state.month = m;
+    var st = parseInt(p.get("start"), 10);
+    if ([0, 1, 5, 6].indexOf(st) !== -1) state.weekStart = st;
     if (p.get("view") === "pc") state.view = "pc";
     if (p.get("compact") === "1") { state.compact = true; state.view = "pc"; }
     if (p.get("product") === "1") PRODUCT = true;
@@ -985,14 +1154,14 @@
   function bindEvents() {
     $("#prevMonthBtn").addEventListener("click", function () { setMonth(state.month - 1); });
     $("#nextMonthBtn").addEventListener("click", function () { setMonth(state.month + 1); });
+    $("#prevYearBtn").addEventListener("click", function () { setYear(state.year - 1); });
+    $("#nextYearBtn").addEventListener("click", function () { setYear(state.year + 1); });
+    $("#yearSelect").addEventListener("change", function (e) { setYear(e.target.value); });
     $("#pcPrevBtn").addEventListener("click", function () { setMonth(state.month - 1); });
     $("#pcNextBtn").addEventListener("click", function () { setMonth(state.month + 1); });
     $("#todayBtn").addEventListener("click", function () {
       var td = todayObj();
-      var m;
-      if (td.y === state.year) m = td.m;
-      else m = td.y < state.year ? 1 : 12;
-      state.month = m; syncUrl(); renderAll();
+      setMonthYear(td.m, td.y);
     });
     $("#viewCalendarBtn").addEventListener("click", function () { setView("calendar"); });
     $("#viewPcBtn").addEventListener("click", function () { setView("pc"); });
@@ -1012,13 +1181,18 @@
     $("#pcWidgetExpandBtn").addEventListener("click", expandPcView);
     $("#pcPopoutBtn").addEventListener("click", openPopoutWidget);
 
-    // memo (normal view)
+    // country modal
+    $("#countryPickBtn").addEventListener("click", openCountryModal);
+    $("#countryCloseBtn").addEventListener("click", closeCountryModal);
+    $("#countryModalBackdrop").addEventListener("click", closeCountryModal);
+    $("#countrySearch").addEventListener("input", function (e) { renderCountryList(e.target.value); });
+
+    // memo
     $("#memoInput").addEventListener("input", function (e) { onMemoInput(e.target.value, "normal"); });
     $("#memoClear").addEventListener("click", function () {
       $("#memoInput").value = ""; $("#pcMemoInput").value = "";
       setMemo(""); showMemoSaved(); buildPrintSheet(); toast(t("memoSaved"));
     });
-    // memo (PC view)
     $("#pcMemoInput").addEventListener("input", function (e) { onMemoInput(e.target.value, "pc"); });
 
     // D-Day form
@@ -1040,7 +1214,7 @@
     $("#notifyBtn").addEventListener("click", requestNotifyPermission);
     $("#notifyTestBtn").addEventListener("click", sendTestNotification);
 
-    // custom photos (IndexedDB)
+    // photos
     $("#pickPhotoBtn").addEventListener("click", pickPhoto);
     $("#pcPickPhotoBtn").addEventListener("click", pickPhoto);
     $("#resetPhotoBtn").addEventListener("click", resetPhoto);
@@ -1057,12 +1231,17 @@
 
     // keyboard
     document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        if (!$("#countryModal").hidden) { closeCountryModal(); return; }
+        if (state.view === "pc") { setView("calendar"); return; }
+      }
       var tag = (e.target && e.target.tagName) || "";
       var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
-      if (e.key === "Escape" && state.view === "pc") { setView("calendar"); return; }
       if (typing) return;
       if (e.key === "ArrowLeft") setMonth(state.month - 1);
       else if (e.key === "ArrowRight") setMonth(state.month + 1);
+      else if (e.key === "PageUp") setYear(state.year - 1);
+      else if (e.key === "PageDown") setYear(state.year + 1);
     });
 
     window.addEventListener("beforeprint", buildPrintSheet);
@@ -1075,22 +1254,28 @@
     loadDdays();
     readUrl();
     bindEvents();
+    if (H) {
+      H.subscribe(function () {
+        /* holiday data arrived from the network → repaint the lists */
+        renderCalendar();
+        renderHolidayPanel();
+        renderPcView();
+        buildPrintSheet();
+      });
+      H.prefetch(state.year, state.country);
+    }
     renderAll();
     tickClock();
     clockTimer = setInterval(tickClock, 1000);
-    // PC mode view flag
     if (state.view === "pc") document.body.classList.add("pc-mode");
     if (window.opener) document.body.classList.add("pc-popout");
-    // notifications check at open + every 60s
     checkNotifications();
     setInterval(function () { checkNotifications(); }, 60000);
-    // PWA service worker
     if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener("load", function () {
         navigator.serviceWorker.register("sw.js").catch(function () {});
       });
     }
-    // Expose for tests / product builder
     var photosReady = Promise.resolve([]);
     if (P) {
       photosReady = P.init().then(function (keys) {
@@ -1101,19 +1286,24 @@
     window.__seasonCalendar = {
       state: state,
       setMonth: setMonth,
+      setYear: setYear,
+      setMonthYear: setMonthYear,
+      setLang: setLang,
       setView: setView,
       setCompact: setCompact,
       expandPcView: expandPcView,
-      setCountry: function (code) {
-        if (D.COUNTRIES[code]) { state.country = code; state.lang = D.COUNTRIES[code].defaultLang; renderAll(); }
-      },
+      setCountry: setCountry,
+      setWeekStart: setWeekStart,
       getMemo: getMemo,
       buildPrintSheet: buildPrintSheet,
       monthHolidays: monthHolidays,
+      monthNotable: monthNotable,
       photoKey: photoKey,
       currentPhotoUrl: currentPhotoUrl,
+      holidayState: holidayState,
       photosReady: photosReady,
-      photos: P
+      photos: P,
+      holidays: H
     };
   }
 

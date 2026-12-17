@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "2027 계절 달력 — Seasonal Calendar",
-  "short_name": "2027 달력",
-  "description": "12개월 계절 사진과 6개국 2027 공휴일, D-Day, 월별 메모, PC 배경화면 PNG·A4 PDF 내보내기.",
+  "name": "계절 달력 — World Seasonal Calendar",
+  "short_name": "계절 달력",
+  "description": "매년 계속 쓰는 세계 만년 계절 달력. 200개국 이상 공휴일, 5개 언어, D-Day, 월별 메모, PC 배경화면 PNG·A4 PDF 내보내기.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
