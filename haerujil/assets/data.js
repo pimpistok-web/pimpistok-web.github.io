@@ -89,8 +89,8 @@ window.HJ_DATA = (function () {
       key: "skin", label: "🤿 스킨",
       note: "맨몸 스노클링·프리다이빙으로 입수하는 스킨 해루질 준비물",
       items: [
-        { key: "skin-lantern", name: "수중랜턴 · 예비랜턴", why: "방수 등급 확인, 2개 지참", icon: "🔆" },
-        { key: "skin-suit", name: "웻슈트 · 후드 · 다이빙 장갑", why: "저체온증·암반 찰과상 방지", icon: "🧥" },
+        { key: "skin-lantern", name: "수중랜턴 · 예비랜턴 · 인식등", why: "방수 등급 확인, 2개 지참 · 야간 위치 식별", icon: "🔆" },
+        { key: "skin-suit", name: "웻슈트 · 후드 · 다이빙 장갑 · 삭스 또는 부츠", why: "저체온증·암반 찰과상 방지", icon: "🧥" },
         { key: "skin-mask", name: "마스크 · 스노클 · 핀", why: "시야 확보·수중 이동 필수", icon: "🥽" },
         { key: "skin-net", name: "조과망 · 고무벨트(조과망 걸이)", why: "조과망 허리 고정용, 비어업인 기준 준수", icon: "🧶" },
         { key: "skin-smb", name: "수중부표(SMB) · 망사백", why: "위치 표시·조과 보관", icon: "🎈" },
