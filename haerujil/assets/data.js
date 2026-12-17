@@ -93,7 +93,7 @@ window.HJ_DATA = (function () {
         { key: "skin-suit", name: "웻슈트 · 후드 · 다이빙 장갑 · 삭스 또는 부츠", why: "저체온증·암반 찰과상 방지", icon: "🧥" },
         { key: "skin-mask", name: "마스크 · 스노클 · 핀", why: "시야 확보·수중 이동 필수", icon: "🥽" },
         { key: "skin-net", name: "조과망 · 고무벨트(조과망 걸이)", why: "조과망 허리 고정용, 비어업인 기준 준수", icon: "🧶" },
-        { key: "skin-smb", name: "수중부표(SMB) · 망사백", why: "위치 표시·조과 보관", icon: "🎈" },
+        { key: "skin-smb", name: "수중부표(SMB · 선택) · 망사백", why: "필요 시 지참(선박 왕래 시 위치 표시) · 조과 보관", icon: "🎈" },
         { key: "skin-tool", name: "뜰채 · 집게", why: "문어·낙지·게 채집용", icon: "🥢" },
         { key: "skin-knife", name: "다이브 나이프 · 호루라기", why: "폐어망·줄 걸림 비상 대비", icon: "🔪" },
         { key: "skin-poncho", name: "보온판초 · 방수백", why: "입출수 전후 체온 유지", icon: "🧣" }
