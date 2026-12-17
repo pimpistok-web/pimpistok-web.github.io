@@ -1,4 +1,4 @@
-/* HomePlan 10cm — 데이터 (방 종류 · 가구 카탈로그 · 시작 프리셋 · 제휴 링크 슬롯)
+/* HomePlan — 데이터 (방 종류 · 가구 카탈로그 · 시작 프리셋 · 제휴 링크 슬롯)
    1칸 = 10cm × 10cm, 모든 치수 단위는 cm. */
 (function () {
   "use strict";
@@ -18,7 +18,7 @@
     },
     affiliateStores: ["네이버쇼핑", "쿠팡", "오늘의집", "AliExpress"],
     defaultAffiliateUrl: "#",
-    storeName: "HomePlan 10cm",
+    storeName: "HomePlan",
 
     /* ───────────── 🛒 구매 링크 설정 (한 곳에서 관리) ─────────────
        제휴(어필리에이트) 승인이 나면 아래 affiliateIds 에 ID만 채워 넣으면

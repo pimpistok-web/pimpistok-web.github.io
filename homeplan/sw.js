@@ -1,6 +1,6 @@
-/* HomePlan 10cm — 내 집 꾸미기 실측 평면도 (Service Worker, v1, network-first)
+/* HomePlan — 내 집 꾸미기 실측 평면도 (Service Worker, v3, network-first)
    항상 네트워크를 먼저 시도해 최신 버전을 보여주고, 오프라인이면 캐시로 엽니다. */
-var CACHE = "homeplan-10cm-v2";
+var CACHE = "homeplan-v3";
 var ASSETS = [
   "./",
   "./index.html",

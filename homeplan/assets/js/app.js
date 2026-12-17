@@ -1,4 +1,4 @@
-/* HomePlan 10cm — 내 집 꾸미기 10cm 실측 평면도 & 가구 배치 (app.js)
+/* HomePlan — 내 집 꾸미기 10cm 실측 평면도 & 가구 배치 (app.js)
    무의존성 바닐라 JS + Canvas 2D. 1칸 = 10cm × 10cm, 모든 치수 단위 cm.
    도면(대지) 크기는 4m ~ 200m까지 자유롭게 (평수 제한 없음). */
 (function () {
@@ -2215,7 +2215,7 @@
     if (sum) sum.hidden = roomMode;
     if (roomEl) roomEl.hidden = !roomMode;
     if (stage) stage.classList.toggle("is-overview", !roomMode);
-    var sub = $("#hdrSub"); if (sub) sub.textContent = roomMode ? "방 안에서 가구 배치 · 문 · 사진 핀" : "10cm 실측 평면도 · 가구 배치";
+    var sub = $("#hdrSub"); if (sub) sub.textContent = roomMode ? "방 안에서 가구 배치 · 문 · 사진 핀" : "실측 평면도 · 가구 배치";
     renderRoomBar();
     updateStageStats();
     requestPaint();
@@ -2447,7 +2447,7 @@
 
     // 헤더
     c.textAlign = "left"; c.textBaseline = "alphabetic";
-    c.fillStyle = "#0f172a"; c.font = fTitle; c.fillText("HomePlan 10cm — 내 집 평면도", M, 82);
+    c.fillStyle = "#0f172a"; c.font = fTitle; c.fillText("HomePlan — 내 집 평면도", M, 82);
     c.fillStyle = "#64748b"; c.font = fSub;
     c.fillText("1칸 = 10cm 실측 도면 · " + dateStr + " · 도면 " + fmtM(state.bounds.w) + " × " + fmtM(state.bounds.h) + " m (" + fmt1(s.bounds.m2) + "㎡ · " + fmt1(s.bounds.pyeong) + "평)", M, 122);
     c.textAlign = "right";
@@ -2486,7 +2486,7 @@
 
     // 푸터
     c.textAlign = "center"; c.fillStyle = "#94a3b8"; c.font = fFoot;
-    c.fillText("HomePlan 10cm · 내 집 꾸미기 10cm 실측 평면도 · 1칸 = 10cm · ㎡/평 자동 계산", W / 2, H - 34);
+    c.fillText("HomePlan · 내 집 꾸미기 실측 평면도 · 1칸 = 10cm · ㎡/평 자동 계산", W / 2, H - 34);
     return e;
   }
 

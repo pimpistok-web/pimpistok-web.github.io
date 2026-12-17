@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "HomePlan 10cm — 내 집 꾸미기 실측 평면도 & 가구 배치",
-  "short_name": "HomePlan 10cm",
+  "name": "HomePlan — 내 집 꾸미기 실측 평면도 & 가구 배치",
+  "short_name": "HomePlan",
   "description": "10cm 격자 실측 평면도에 방을 그리고 실제 크기(cm)로 가구·소품을 배치. 도면 크기는 4m~200m까지 자유롭게, ㎡·평 자동 계산, 통로 폭 점검, 맞춤 가구 추천, PNG·JSON 저장.",
   "start_url": "./",
   "scope": "./",
