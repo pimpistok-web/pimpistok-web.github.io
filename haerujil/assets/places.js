@@ -216,7 +216,7 @@ window.HJ_PLACES_SEARCH = (function () {
         if (s2 > s) s = s2;
       });
       /* 주소(시·군·구·읍·면)로도 찾을 수 있게 */
-      if (s < 30 && norm(p.a).indexOf(q) !== -1) s = 30;
+      if (s < 30 && q.length >= 2 && norm(p.a).indexOf(q) !== -1) s = 30;
       if (s > 0) hits.push({ p: p, s: s });
     });
     hits.sort(function (a, b) { return b.s - a.s; });
