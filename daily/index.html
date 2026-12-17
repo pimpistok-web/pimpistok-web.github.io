@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>하루온 — 올인원 데일리 매니저</title>
+<meta name="description" content="하루온(HaruOn) — 할 일·습관·D-Day, 가계부·구독료, 물·영양제·식단·운동·수면을 폰 한 화면에 모은 올인원 데일리 매니저." />
+<meta name="theme-color" content="#eef2f9" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="하루온" />
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>
+  /* 첫 페인트 전에 저장된 테마를 적용해 깜빡임을 막습니다. */
+  (function () {
+    try {
+      var raw = localStorage.getItem("haruon.v1");
+      var th = raw ? (JSON.parse(raw).settings || {}).theme : "light";
+      document.documentElement.dataset.theme = th === "dark" ? "dark" : "light";
+    } catch (e) { }
+  })();
+</script>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="34" height="34">
+          <defs>
+            <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5b8cff" /><stop offset="1" stop-color="#1fc8a9" />
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="32" height="32" rx="10" fill="url(#lg)" />
+          <circle cx="16" cy="14" r="5.2" fill="#fff" opacity=".95" />
+          <path d="M6.5 25.5c3.2-3.4 6.6-5 9.5-5s6.3 1.6 9.5 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".85" />
+        </svg>
+      </span>
+      <div class="brand-txt">
+        <h1><span data-i18n="app.name">하루온</span> <em>HaruOn</em></h1>
+        <p id="todayLine">—</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="themeBtn" class="icon-btn" type="button" data-i18n-aria="top.theme" aria-label="테마 바꾸기">
+        <svg class="ic-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
+        <svg class="ic-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 14.4A8.4 8.4 0 1 1 9.6 4a6.8 6.8 0 0 0 10.4 10.4z"/></svg>
+      </button>
+      <button id="langBtn" class="icon-btn lang" type="button" data-i18n-aria="top.lang" aria-label="언어 바꾸기">EN</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ══════════════ 오늘 ══════════════ -->
+    <section id="panel-today" class="panel active" aria-labelledby="h-today">
+      <h2 class="sr-only" id="h-today">오늘</h2>
+      <div class="grid">
+
+        <div class="card hero" id="heroCard">
+          <div class="hero-top">
+            <div class="hero-greet">
+              <p class="hero-hello" id="heroGreet">좋은 아침이에요</p>
+              <p class="hero-budget-line"><span data-i18n="hero.budget">남은 예산</span> <b id="heroBudgetB">—</b> <span class="hero-rate" id="heroRateB">—</span></p>
+            </div>
+            <div class="hero-ring">
+              <svg viewBox="0 0 100 100" width="86" height="86" aria-hidden="true">
+                <circle class="ring-bg" cx="50" cy="50" r="42" />
+                <circle class="ring-fg" id="ringFg" cx="50" cy="50" r="42" />
+              </svg>
+              <div class="ring-txt"><b id="heroScore">0</b><span>%</span></div>
+            </div>
+          </div>
+          <div class="hero-chips">
+            <div class="chip"><span class="chip-l" data-i18n="hero.todo">할 일</span><b id="heroTodo">0/0</b></div>
+            <div class="chip"><span class="chip-l" data-i18n="hero.habit">습관</span><b id="heroHabit">0/0</b></div>
+            <div class="chip"><span class="chip-l" data-i18n="hero.water">물</span><b id="heroWater">0/8</b></div>
+            <div class="chip"><span class="chip-l" data-i18n="hero.savings">저축률</span><b id="heroSaving">0%</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">✅</span> <span data-i18n="todos.title">할 일</span></h3>
+            <span class="badge" id="todoCount">0/0</span>
+          </div>
+          <form id="todoForm" class="row" autocomplete="off">
+            <input id="todoInput" class="inp grow" type="text" maxlength="80" data-i18n-ph="todos.ph" placeholder="할 일을 입력하세요" />
+            <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+          </form>
+          <div class="seg" id="todoFilter" role="tablist">
+            <button type="button" data-filter="all" class="on"><span data-i18n="filter.all">전체</span></button>
+            <button type="button" data-filter="active"><span data-i18n="filter.active">진행</span></button>
+            <button type="button" data-filter="done"><span data-i18n="filter.done">완료</span></button>
+          </div>
+          <ul id="todoList" class="list"></ul>
+          <p class="empty" id="todoEmpty" data-i18n="todos.empty">오늘 할 일을 적어 보세요</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">📝</span> <span data-i18n="memo.title">빠른 메모</span></h3>
+            <span class="badge ok" id="memoState" data-i18n="memo.saved">자동 저장됨</span>
+          </div>
+          <textarea id="memoInput" class="inp memo" rows="3" maxlength="1200" data-i18n-ph="memo.ph" placeholder="생각나는 걸 바로 적어 두세요 (자동 저장)"></textarea>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">🌱</span> <span data-i18n="habits.title">습관</span></h3>
+            <span class="badge" id="habitCount">0/0</span>
+          </div>
+          <form id="habitForm" class="row" autocomplete="off">
+            <input id="habitInput" class="inp grow" type="text" maxlength="40" data-i18n-ph="habits.ph" placeholder="새 습관 (예: 팔굽혀펴기 20개)" />
+            <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+          </form>
+          <ul id="habitList" class="list"></ul>
+          <p class="empty" id="habitEmpty" data-i18n="habits.empty">습관을 추가하고 매일 체크해 보세요</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">🎯</span> <span data-i18n="dday.title">D-Day</span></h3>
+            <span class="badge" id="ddayCount">0</span>
+          </div>
+          <form id="ddayForm" class="row wrap" autocomplete="off">
+            <input id="ddayInput" class="inp grow" type="text" maxlength="40" data-i18n-ph="dday.ph" placeholder="기념일 이름" />
+            <input id="ddayDate" class="inp date" type="date" />
+            <button class="add-btn" type="submit" data-i18n-aria="dday.add" aria-label="추가">+</button>
+          </form>
+          <ul id="ddayList" class="list dday-list"></ul>
+          <p class="empty" id="ddayEmpty" data-i18n="dday.empty">중요한 날짜를 넣으면 D-N이 자동 계산돼요</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ══════════════ 가계 · 구독 ══════════════ -->
+    <section id="panel-money" class="panel" aria-labelledby="h-money">
+      <h2 class="sr-only" id="h-money">가계·구독</h2>
+      <div class="grid">
+
+        <div class="card money-sum">
+          <div class="sum-head">
+            <div>
+              <p class="sum-label" data-i18n="money.left">남는 돈</p>
+              <p class="sum-value" id="moneyLeft">0원</p>
+            </div>
+            <span class="badge" id="moneyRateBadge">0%</span>
+          </div>
+          <div class="bar"><i id="savingsBar"></i></div>
+          <p class="sum-note"><span id="moneyRateText">0%</span> · <span data-i18n="money.ofIncome">수입 대비</span></p>
+          <div class="sum-grid">
+            <div class="mini"><span data-i18n="money.spent">변동 지출</span><b id="moneySpent">0원</b></div>
+            <div class="mini"><span data-i18n="money.fixed">고정 구독</span><b id="moneyFixed">0원</b></div>
+          </div>
+          <div class="row income-row">
+            <label class="grow" for="incomeInput" data-i18n="money.income">세후 월 수입</label>
+            <input id="incomeInput" class="inp num w120" type="text" inputmode="numeric" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">💸</span> <span data-i18n="money.expenses">변동 지출</span></h3>
+            <span class="badge" id="expCount">0</span>
+          </div>
+          <form id="expenseForm" class="stack" autocomplete="off">
+            <div class="row">
+              <input id="expenseInput" class="inp grow" type="text" maxlength="40" data-i18n-ph="money.expensePh" placeholder="지출 내용" />
+              <input id="expenseAmount" class="inp num w110" type="number" inputmode="numeric" min="0" step="100" data-i18n-ph="money.amountPh" placeholder="금액" />
+            </div>
+            <div class="row">
+              <select id="expenseCat" class="inp grow select"></select>
+              <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+            </div>
+          </form>
+          <ul id="expenseList" class="list"></ul>
+          <p class="empty" id="expenseEmpty" data-i18n="money.expensesEmpty">이번 달 지출을 기록해 보세요</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">📺</span> <span data-i18n="money.subs">고정 구독</span></h3>
+            <span class="badge" id="subCount">0</span>
+          </div>
+          <form id="subForm" class="stack" autocomplete="off">
+            <div class="row">
+              <input id="subName" class="inp grow" type="text" maxlength="40" data-i18n-ph="money.subPh" placeholder="구독 이름" />
+              <input id="subAmount" class="inp num w110" type="number" inputmode="numeric" min="0" step="100" data-i18n-ph="money.amountPh" placeholder="금액" />
+            </div>
+            <div class="row">
+              <select id="subCycle" class="inp grow select"></select>
+              <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+            </div>
+          </form>
+          <ul id="subList" class="list"></ul>
+          <div class="sub-total">
+            <div class="mini"><span data-i18n="money.subMonthlyTotal">월 구독 합계</span><b id="subMonthly">0원</b></div>
+            <div class="mini"><span data-i18n="money.subAnnualTotal">연 구독 합계</span><b id="subAnnual">0원</b></div>
+            <div class="mini save"><span data-i18n="money.subSave">해지 후보 모두 해지 시</span><b id="subSave">0원</b></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ══════════════ 건강 · 식단 ══════════════ -->
+    <section id="panel-health" class="panel" aria-labelledby="h-health">
+      <h2 class="sr-only" id="h-health">건강·식단</h2>
+      <div class="grid">
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">💧</span> <span data-i18n="health.water">물 마시기</span></h3>
+            <span class="badge" id="waterCount">0 / 8</span>
+          </div>
+          <div class="cups" id="waterCups"></div>
+          <div class="row between">
+            <p class="hint" data-i18n="health.waterHint">잔을 탭해 한 잔씩 기록</p>
+            <button type="button" class="link-btn" id="waterReset" data-i18n="health.waterReset">초기화</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">💊</span> <span data-i18n="health.supps">영양제·약</span></h3>
+            <span class="badge" id="suppCount">0/0</span>
+          </div>
+          <form id="suppForm" class="row" autocomplete="off">
+            <input id="suppInput" class="inp grow" type="text" maxlength="30" data-i18n-ph="health.suppsPh" placeholder="영양제 이름" />
+            <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+          </form>
+          <ul id="suppList" class="list chip-list"></ul>
+        </div>
+
+        <div class="card meal-card">
+          <div class="card-head">
+            <h3><span class="em">🥗</span> <span data-i18n="health.meals">식단·영양</span></h3>
+            <span class="badge" id="mealCount">0</span>
+          </div>
+          <div class="seg slots" id="mealSlots" role="tablist"></div>
+          <form id="mealForm" class="row tight" autocomplete="off">
+            <input id="mealName" class="inp grow" type="text" maxlength="40" data-i18n-ph="health.mealPh" placeholder="음식 이름" />
+            <input id="mealKcal" class="inp num w64" type="number" inputmode="numeric" min="0" step="10" placeholder="kcal" />
+            <input id="mealProtein" class="inp num w64" type="number" inputmode="numeric" min="0" step="1" placeholder="g" />
+            <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+          </form>
+          <div class="macro">
+            <div class="macro-row">
+              <span class="macro-l">kcal</span>
+              <div class="bar"><i id="kcalBar"></i></div>
+              <span class="macro-v"><b id="mealKcalSum">0</b> / <input id="targetKcal" class="inp num tiny" type="number" inputmode="numeric" min="0" step="50" /></span>
+            </div>
+            <div class="macro-row">
+              <span class="macro-l"><span data-i18n="health.protein">단백질</span></span>
+              <div class="bar"><i id="proteinBar"></i></div>
+              <span class="macro-v"><b id="mealProteinSum">0</b>g / <input id="targetProtein" class="inp num tiny" type="number" inputmode="numeric" min="0" step="5" /></span>
+            </div>
+          </div>
+          <ul id="mealList" class="list"></ul>
+          <p class="empty" id="mealEmpty" data-i18n="health.mealEmpty">오늘 먹은 것을 기록해 보세요</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">🏃</span> <span data-i18n="health.exercise">운동</span></h3>
+            <span class="badge" id="exTotal">0분</span>
+          </div>
+          <form id="exForm" class="row" autocomplete="off">
+            <input id="exType" class="inp grow" type="text" maxlength="30" data-i18n-ph="health.exPh" placeholder="운동 종류 (예: 산책)" />
+            <input id="exMin" class="inp num w80" type="number" inputmode="numeric" min="0" step="5" placeholder="30" />
+            <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+          </form>
+          <ul id="exList" class="list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><span class="em">😴</span> <span data-i18n="health.sleep">수면</span></h3>
+            <span class="badge" id="sleepLast">—</span>
+          </div>
+          <form id="sleepForm" class="row" autocomplete="off">
+            <input id="sleepHours" class="inp num grow" type="number" inputmode="decimal" min="0" max="16" step="0.5" data-i18n-ph="health.sleepPh" placeholder="시간" />
+            <select id="sleepQuality" class="inp w110 select"></select>
+            <button class="add-btn" type="submit" data-i18n-aria="todos.add" aria-label="추가">+</button>
+          </form>
+          <ul id="sleepList" class="list"></ul>
+        </div>
+
+        <div class="card tip-card">
+          <div class="card-head">
+            <h3><span class="em" id="tipEmoji">💡</span> <span data-i18n="health.tips">오늘의 건강 팁</span></h3>
+            <button type="button" class="link-btn" id="tipNext" data-i18n="health.tipNext">다른 팁</button>
+          </div>
+          <p class="tip-text" id="tipText">—</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ══════════════ 설정 · 백업 ══════════════ -->
+    <section id="panel-settings" class="panel" aria-labelledby="h-settings">
+      <h2 class="sr-only" id="h-settings">설정·백업</h2>
+      <div class="grid">
+
+        <div class="card">
+          <div class="card-head"><h3><span class="em">🎨</span> <span data-i18n="settings.theme">테마</span></h3></div>
+          <div class="seg wide" id="themeSeg">
+            <button type="button" data-theme-val="light"><span data-i18n="theme.light">라이트</span></button>
+            <button type="button" data-theme-val="dark"><span data-i18n="theme.dark">다크</span></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3><span class="em">🌐</span> <span data-i18n="settings.lang">언어</span></h3></div>
+          <div class="seg wide" id="langSeg">
+            <button type="button" data-lang-val="ko">한국어</button>
+            <button type="button" data-lang-val="en">English</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3><span class="em">💾</span> <span data-i18n="settings.backup">백업 · 복원</span></h3></div>
+          <p class="hint" data-i18n="settings.backupHint">모든 기록을 파일 하나로 저장하거나 되살립니다</p>
+          <div class="row tight">
+            <button type="button" class="btn" id="exportBtn" data-i18n="settings.export">JSON 내보내기</button>
+            <button type="button" class="btn" id="importBtn" data-i18n="settings.import">JSON 가져오기</button>
+            <input id="importFile" class="hidden" type="file" accept="application/json,.json" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3><span class="em">🔔</span> <span data-i18n="settings.notify">알림 테스트</span></h3></div>
+          <p class="hint" data-i18n="settings.notifyHint">브라우저 알림 권한을 확인하고 테스트 알림을 보냅니다</p>
+          <p class="notify-state" id="notifyStatus">—</p>
+          <button type="button" class="btn" id="notifyBtn" data-i18n="settings.notify">알림 테스트</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3><span class="em">♻️</span> <span data-i18n="settings.reset">초기화</span></h3></div>
+          <div class="row tight">
+            <button type="button" class="btn warn" id="resetSampleBtn" data-i18n="settings.resetSample">예시 데이터로 되돌리기</button>
+            <button type="button" class="btn danger" id="resetEmptyBtn" data-i18n="settings.resetEmpty">빈 상태로 시작</button>
+          </div>
+        </div>
+
+        <div class="card about">
+          <p data-i18n="settings.about">하루온 · 모든 기록은 이 기기 브라우저 안에만 저장되고 바깥으로 나가지 않습니다.</p>
+          <p class="ver">HaruOn v1.0 · <span id="storageState">localStorage</span></p>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="tabbar" aria-label="주요 메뉴">
+    <div class="tabbar-inner" id="tabbar" role="tablist">
+      <button type="button" class="tb on" data-tab="today" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>
+        <span data-i18n="nav.today">오늘</span>
+      </button>
+      <button type="button" class="tb" data-tab="money" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.8" y="5.6" width="18.4" height="12.8" rx="3"/><path d="M2.8 10h18.4"/><circle cx="17.4" cy="14.4" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <span data-i18n="nav.money">가계·구독</span>
+      </button>
+      <button type="button" class="tb" data-tab="health" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 20.2s-7.6-4.6-7.6-9.6a4.3 4.3 0 0 1 7.6-2.7 4.3 4.3 0 0 1 7.6 2.7c0 5-7.6 9.6-7.6 9.6z"/></svg>
+        <span data-i18n="nav.health">건강·식단</span>
+      </button>
+      <button type="button" class="tb" data-tab="settings" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 14.6a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3a1.9 1.9 0 1 1-3.8 0v-.2a1.6 1.6 0 0 0-2.8-1.1l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0-1.1-2.7h-.3a1.9 1.9 0 1 1 0-3.8h.2a1.6 1.6 0 0 0 1.1-2.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 2.7-1.1v-.3a1.9 1.9 0 1 1 3.8 0v.2a1.6 1.6 0 0 0 2.8 1.1l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.3a1.9 1.9 0 1 1 0 3.8h-.2a1.6 1.6 0 0 0-1.5 1.1z"/></svg>
+        <span data-i18n="nav.settings">설정·백업</span>
+      </button>
+    </div>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

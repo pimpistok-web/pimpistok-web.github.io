@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "하루온 (HaruOn) — 올인원 데일리 매니저",
+  "short_name": "하루온",
+  "description": "할 일·습관·D-Day, 가계부·구독료, 물·영양제·식단·운동·수면을 폰 한 화면에 모은 올인원 데일리 매니저.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef2f9",
+  "theme_color": "#3b6bf5",
+  "lang": "ko",
+  "categories": ["productivity", "health", "lifestyle", "finance"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
