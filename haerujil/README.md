@@ -45,7 +45,7 @@ haerujil-web/
 - **골든타임**: 간조 전후 90분, 주간/야간 표시
 - **안전 점수**: 파고·풍속·돌풍·강수·기온·수온·시정 종합 0~100점 (좋음/무난/주의/위험)
 - **시간별 24시간**, **7일 전망**(파고·풍속·조차·강수·안전색)
-- **준비물 체크리스트**(localStorage 저장) + **장비 최저가 카드**(제휴 링크)
+- **준비물 체크리스트**(localStorage 저장) + **장비 최저가 카드**(선택한 날짜의 월에 따라 겨울 / 봄·가을 / 여름 추천 8종 자동 전환·계절 배지) + **장비 검색창**(쿠팡 검색 연결)
 - **안전 수칙 8가지 · 물때 보는 법 · FAQ** (AdSense 콘텐츠용)
 
 ### 🛰 지도 (위성 · 일반)
@@ -82,11 +82,11 @@ haerujil-web/
 
 1. **Cloudflare Pages / GitHub Pages / Vercel / Netlify**에 폴더 업로드 (빌드 없음)
 2. `robots.txt`·`sitemap.xml`의 `example.com`을 실제 도메인으로 교체
-3. **AdSense**: `assets/app.js`의 `adTop`·`adBottom` 변수 위치에 광고 코드 삽입
-   ```html
-   <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-XXXX" data-ad-slot="XXXX"
-        data-ad-format="auto" data-full-width-responsive="true"></ins>
+3. **AdSense**: `assets/data.js`의 `ADSENSE`에 게시자 ID(`client`)와 슬롯 ID(`topSlot`·`bottomSlot`)를 넣으면 광고 영역이 표시됩니다. 비어 있으면 빈 안내 박스를 그리지 않습니다.
+   ```js
+   var ADSENSE = { client: "ca-pub-XXXX", topSlot: "XXXX", bottomSlot: "XXXX" };
    ```
+   (`assets/app.js`의 `adSlotHtml()` 위치에 광고 코드 훅이 있습니다.)
 4. **제휴 링크**: `assets/data.js`의 `AFFILIATE`에 쿠팡 파트너스/네이버 ID를 넣으면 장비 카드가 제휴 링크로 바뀝니다.
    ```js
    var AFFILIATE = { coupangId: "AF1234567", naverId: "" };
@@ -105,10 +105,10 @@ haerujil-web/
 |---|---|
 | 스팟 추가/좌표 수정 | `assets/data.js`의 `SPOTS` |
 | 어종 목록 | `assets/data.js`의 `SPECIES` |
-| 장비·제휴 문구 | `assets/data.js`의 `GEAR`, `AFFILIATE` |
+| 장비·제휴 문구 | `assets/data.js`의 `GEAR`, `GEAR_SEASONS`, `AFFILIATE` |
 | 안전 점수 기준 | `assets/api.js`의 `safetyOf()` |
 | 색상·폰트 | `assets/style.css` 상단 `:root` |
-| 광고 영역 | `assets/app.js`의 `adTop` / `adBottom` |
+| 광고 영역 | `assets/data.js`의 `ADSENSE` (app.js의 `adSlotHtml()`) |
 
 ## 8. 알려진 한계
 

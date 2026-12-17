@@ -70,6 +70,67 @@ window.HJ_DATA = (function () {
     { key: "drybag", name: "방수팩 · 건식백", why: "폰·차키 보호", q: "스마트폰 방수팩", icon: "📱" }
   ];
 
+  /* 계절별 추천 장비 (장비 최저가 카드 8종)
+     선택한 날짜의 월에 따라 자동으로 바뀝니다.
+     · 겨울(11~3월) / 봄·가을(4~5월, 9~10월) / 여름(6~8월) */
+  var GEAR_SEASONS = {
+    winter: {
+      key: "winter", label: "❄️ 겨울 추천", monthsLabel: "11~3월",
+      items: [
+        { key: "w-lantern", name: "헤드랜턴", q: "해루질 헤드랜턴 방수", why: "야간 필수, 예비 배터리까지", icon: "🔦" },
+        { key: "w-gloves", name: "해루질 방한장갑", q: "해루질 방한장갑", why: "냉수에서 손 보호", icon: "🧤" },
+        { key: "w-waders", name: "해루질 가슴장화", q: "해루질 가슴장화", why: "겨울 갯벌·냉수 진입", icon: "🥾" },
+        { key: "w-bucket", name: "채집통", q: "해루질 채집통 망사", why: "조과 보관, 물빠짐 중요", icon: "🪣" },
+        { key: "w-tool", name: "뜰채·집게", q: "해루질 뜰채 집게", why: "낙지·전복·문어 채취", icon: "🥢" },
+        { key: "w-vest", name: "구명조끼", q: "구명조끼 자동팽창", why: "너울·수심 급변 대비", icon: "🦺" },
+        { key: "w-hotpack", name: "핫팩·방한", q: "핫팩 대용량", why: "겨울 갯벌 체온 유지", icon: "🔥" },
+        { key: "w-drybag", name: "방수팩", q: "스마트폰 방수팩", why: "폰·차키 보호", icon: "📱" }
+      ]
+    },
+    springfall: {
+      key: "springfall", label: "🌸 봄·가을 추천", monthsLabel: "4~5월·9~10월",
+      items: [
+        { key: "s-lantern", name: "헤드랜턴", q: "해루질 헤드랜턴 방수", why: "야간 필수, 예비 배터리까지", icon: "🔦" },
+        { key: "s-gloves", name: "해루질 장갑", q: "해루질 장갑 5mm", why: "조개·암반 부상 방지", icon: "🧤" },
+        { key: "s-waders", name: "해루질 가슴장화", q: "해루질 가슴장화", why: "아쿠아슈즈로 대체 가능", icon: "🥾" },
+        { key: "s-suit", name: "3mm 웻슈트·방풍자켓", q: "3mm 웻슈트 방풍자켓", why: "수온 변화 대비", icon: "🧥" },
+        { key: "s-bucket", name: "채집통", q: "해루질 채집통 망사", why: "조과 보관, 물빠짐 중요", icon: "🪣" },
+        { key: "s-tool", name: "뜰채·집게", q: "해루질 뜰채 집게", why: "낙지·전복·문어 채취", icon: "🥢" },
+        { key: "s-vest", name: "구명조끼", q: "구명조끼 자동팽창", why: "너울·수심 급변 대비", icon: "🦺" },
+        { key: "s-drybag", name: "방수팩", q: "스마트폰 방수팩", why: "폰·차키 보호", icon: "📱" }
+      ]
+    },
+    summer: {
+      key: "summer", label: "☀️ 여름 추천", monthsLabel: "6~8월",
+      items: [
+        { key: "u-lantern", name: "수중 헤드랜턴", q: "수중 헤드랜턴", why: "물속 시야 확보", icon: "🔦" },
+        { key: "u-gloves", name: "해루질 장갑", q: "해루질 장갑 5mm", why: "조개·암반 부상 방지", icon: "🧤" },
+        { key: "u-shoes", name: "아쿠아슈즈·아쿠아부츠", q: "아쿠아슈즈 아쿠아부츠", why: "암반 미끄럼 방지", icon: "🥾" },
+        { key: "u-rash", name: "래쉬가드", q: "래쉬가드", why: "햇볕·해파리 대비", icon: "👕" },
+        { key: "u-bucket", name: "채집통", q: "해루질 채집통 망사", why: "조과 보관, 물빠짐 중요", icon: "🪣" },
+        { key: "u-tool", name: "뜰채·집게", q: "해루질 뜰채 집게", why: "낙지·전복·문어 채취", icon: "🥢" },
+        { key: "u-vest", name: "구명조끼", q: "구명조끼 자동팽창", why: "너울·수심 급변 대비", icon: "🦺" },
+        { key: "u-mosquito", name: "모기기피제·방수팩", q: "모기기피제 방수팩", why: "여름 모기·폰 보호", icon: "🧴" }
+      ]
+    }
+  };
+
+  /* 월(1~12)에 맞는 계절 키: 11~3 겨울 / 4~5·9~10 봄·가을 / 6~8 여름 */
+  function gearSeasonForMonth(month) {
+    var m = Number(month);
+    if (m === 11 || m === 12 || (m >= 1 && m <= 3)) return "winter";
+    if (m >= 6 && m <= 8) return "summer";
+    return "springfall";
+  }
+
+  /* 선택한 날짜(YYYY-MM-DD)에 맞는 계절 키. 날짜가 잘못되면 오늘 기준. */
+  function gearSeasonForDate(iso) {
+    var parts = String(iso || "").split("-");
+    var month = Number(parts[1]);
+    if (!month || month < 1 || month > 12) month = new Date().getMonth() + 1;
+    return gearSeasonForMonth(month);
+  }
+
   var SAFETY_RULES = [
     { t: "물때표를 두 번 확인하세요", d: "집을 나서기 전과 현장 도착 후, 간조 시각과 조위를 다시 확인합니다. 30분 차이로 물이 발목에서 무릎이 됩니다." },
     { t: "돌아올 시간을 먼저 정하세요", d: "간조 30분 전에는 무조건 육지로 나옵니다. 갯벌은 물이 차는 속도가 들어오는 속도보다 빠른 곳이 많습니다." },
@@ -102,8 +163,26 @@ window.HJ_DATA = (function () {
     if (AFFILIATE.coupangId) {
       return "https://link.coupang.com/a/" + encodeURIComponent(AFFILIATE.coupangId) + "?keyword=" + encodeURIComponent(item.q);
     }
-    return "https://search.shopping.naver.com/search/all?query=" + encodeURIComponent(item.q);
+    /* 제휴 코드가 없으면 쿠팡 검색으로 연결 (검색창과 같은 방식) */
+    return "https://www.coupang.com/np/search?q=" + encodeURIComponent(item.q);
   }
+
+  /* 장비 검색창용 링크: 제휴 코드가 있으면 제휴 검색 링크, 없으면 쿠팡 검색으로 연결 */
+  function gearSearchLink(keyword) {
+    var kw = String(keyword == null ? "" : keyword).trim();
+    if (AFFILIATE.coupangId) {
+      return "https://link.coupang.com/a/" + encodeURIComponent(AFFILIATE.coupangId) + "?keyword=" + encodeURIComponent(kw);
+    }
+    return "https://www.coupang.com/np/search?q=" + encodeURIComponent(kw);
+  }
+
+  /* AdSense 설정: 승인 후 실제 게시자 ID(ca-pub-...)와 광고 슬롯 ID를 넣으면
+     앱이 광고 영역을 표시합니다. 비어 있는 동안에는 화면에 그리지 않습니다. */
+  var ADSENSE = {
+    client: "",       // 예: "ca-pub-1234567890123456"
+    topSlot: "",      // 예: "1234567890"
+    bottomSlot: ""    // 예: "0987654321"
+  };
 
   function findSpot(id) {
     for (var i = 0; i < SPOTS.length; i++) if (SPOTS[i].id === id) return SPOTS[i];
@@ -133,11 +212,16 @@ window.HJ_DATA = (function () {
     SPOTS: SPOTS,
     SPECIES: SPECIES,
     GEAR: GEAR,
+    GEAR_SEASONS: GEAR_SEASONS,
+    gearSeasonForMonth: gearSeasonForMonth,
+    gearSeasonForDate: gearSeasonForDate,
     SAFETY_RULES: SAFETY_RULES,
     TIMER_SAFETY: TIMER_SAFETY,
     REGIONS: REGIONS,
     AFFILIATE: AFFILIATE,
+    ADSENSE: ADSENSE,
     gearLink: gearLink,
+    gearSearchLink: gearSearchLink,
     findSpot: findSpot,
     nearestSpot: nearestSpot,
     haversine: haversine

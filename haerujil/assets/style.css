@@ -368,9 +368,36 @@ html[data-theme="light"] .card { background: var(--surface); }
   border-radius: 13px; padding: 10px; display: flex; flex-direction: column; gap: 4px;
 }
 .gear .g-ico { font-size: 18px; }
-.gear .g-name { font-size: 12.5px; font-weight: 750; }
+.gear .g-name { font-size: 12.5px; font-weight: 750; line-height: 1.25; word-break: keep-all; }
 .gear .g-why { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
 .gear a { font-size: 11px; font-weight: 700; margin-top: 4px; }
+
+/* 계절 추천 배지 + 안내 */
+.season-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 750; letter-spacing: 0; text-transform: none;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+  white-space: nowrap;
+}
+.season-badge.season-winter { color: #7dd3fc; background: rgba(56, 189, 248, .14); border-color: rgba(56, 189, 248, .38); }
+.season-badge.season-springfall { color: #f9a8d4; background: rgba(244, 114, 182, .14); border-color: rgba(244, 114, 182, .38); }
+.season-badge.season-summer { color: #fcd34d; background: rgba(251, 191, 36, .15); border-color: rgba(251, 191, 36, .42); }
+html[data-theme="light"] .season-badge.season-winter { color: #0369a1; }
+html[data-theme="light"] .season-badge.season-springfall { color: #be185d; }
+html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
+.gear-season-note { margin: -3px 0 10px; letter-spacing: 0; }
+
+/* 장비 검색창 */
+.gear-search { display: flex; gap: 7px; margin: 0 0 10px; }
+.gear-search input {
+  flex: 1; min-width: 0; padding: 8px 11px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 11px; font-size: 12.5px; outline: none;
+}
+.gear-search input::placeholder { color: var(--muted); }
+.gear-search input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--accent-soft); }
+.gear-search .btn { flex: 0 0 auto; }
 
 .check-list { display: flex; flex-direction: column; gap: 2px; }
 .check {

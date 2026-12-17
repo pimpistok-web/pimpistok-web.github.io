@@ -511,9 +511,12 @@
       }).join("") +
       "</div></article>";
 
-    /* 장비 체크리스트 + 제휴 */
+    /* 장비 체크리스트 + 계절별 장비 최저가 + 장비 검색 */
     var gearState = getJSON(LS.gear, {});
-    var gearHtml = '<article class="card">' +
+    var seasonKey = D.gearSeasonForDate(state.date);
+    var season = D.GEAR_SEASONS[seasonKey] || D.GEAR_SEASONS.winter;
+    var seasonMonth = Number(String(state.date).split("-")[1]) || (A.kstNow().getMonth() + 1);
+    var gearHtml = '<article class="card" id="gearCard">' +
       '<div class="sec-title"><span>🎒 준비물 체크리스트</span><span class="mono small">' +
         Object.keys(gearState).filter(function (k) { return gearState[k]; }).length + "/" + D.GEAR.length + "</span></div>" +
       '<div class="check-list">' + D.GEAR.map(function (g) {
@@ -523,13 +526,21 @@
           '<label for="gear-' + g.key + '">' + g.icon + " " + esc(g.name) +
             '<div class="g-why muted">' + esc(g.why) + "</div></label></div>";
       }).join("") + "</div>" +
-      '<div class="sec-title" style="margin-top:16px"><span>장비 최저가</span><span class="muted small">제휴 링크</span></div>' +
-      '<div class="gear-grid">' + D.GEAR.slice(0, 8).map(function (g) {
-        return '<div class="gear"><span class="g-ico">' + g.icon + "</span>" +
-          '<span class="g-name">' + esc(g.name.split(" ")[0]) + "</span>" +
-          '<span class="g-why">' + esc(g.why) + "</span>" +
-          '<a href="' + D.gearLink(g) + '" target="_blank" rel="noopener sponsored">최저가 보기 →</a></div>';
-      }).join("") + "</div>" +
+      '<div class="gear-best" id="gearBest">' +
+        '<div class="sec-title" style="margin-top:16px"><span>장비 최저가</span>' +
+          '<span class="season-badge season-' + seasonKey + '" id="gearSeasonBadge" data-season="' + seasonKey + '">' + esc(season.label) + "</span></div>" +
+        '<p class="gear-season-note muted small">' + seasonMonth + "월 선택 기준 · " + esc(season.monthsLabel) + " 추천 장비 8종</p>" +
+        '<form class="gear-search" id="gearSearchForm" role="search" autocomplete="off">' +
+          '<input id="gearSearchInput" type="search" placeholder="필요한 장비 검색 (예: 가슴장화, 해루질 집게, 수중랜턴)" aria-label="장비 검색" />' +
+          '<button class="btn btn-primary btn-sm" type="submit">검색</button>' +
+        "</form>" +
+        '<div class="gear-grid" id="gearGrid" data-season="' + seasonKey + '">' + season.items.map(function (g) {
+          return '<div class="gear" data-key="' + esc(g.key) + '" data-q="' + esc(g.q) + '"><span class="g-ico">' + g.icon + "</span>" +
+            '<span class="g-name">' + esc(g.name) + "</span>" +
+            '<span class="g-why">' + esc(g.why) + "</span>" +
+            '<a href="' + esc(D.gearLink(g)) + '" target="_blank" rel="noopener sponsored">최저가 보기 →</a></div>';
+        }).join("") + "</div>" +
+      "</div>" +
     "</article>";
 
     /* 안전 수칙 */
@@ -559,15 +570,31 @@
       "<details><summary>조과 기록은 어디에 저장되나요?</summary><p>사용 중인 브라우저(localStorage)에만 저장됩니다. 서버로 전송되지 않으며, CSV·JSON으로 백업할 수 있습니다.</p></details>" +
     "</article>";
 
-    var adTop = '<div class="ad-slot" data-ad="sea-top">광고 영역 · AdSense 코드 삽입 위치</div>';
-    var adBottom = '<div class="ad-slot" data-ad="sea-bottom">광고 영역 · AdSense 코드 삽입 위치</div>';
+    /* AdSense 광고 슬롯: assets/data.js의 ADSENSE에 실제 게시자·슬롯 ID가 있을 때만 표시.
+       비어 있으면 화면에 아무것도 그리지 않습니다(나중에 ID만 넣으면 켜짐). */
+    var adTop = adSlotHtml("sea-top", D.ADSENSE && D.ADSENSE.topSlot);
+    var adBottom = adSlotHtml("sea-bottom", D.ADSENSE && D.ADSENSE.bottomSlot);
 
     $("#seaContent").innerHTML = heroHtml + winHtml + tideHtml + metrics + hourlyHtml + adTop +
       daysHtml + gearHtml + adBottom + rulesHtml + guideHtml + faqHtml;
 
+    if (adTop || adBottom) {
+      try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      } catch (e) { /* AdSense 스크립트가 아직 없을 때 */ }
+    }
+
     bindSeaActions();
   }
 
+  /* AdSense 영역 HTML — 게시자 ID와 슬롯 ID가 모두 있을 때만 생성 */
+  function adSlotHtml(side, slotId) {
+    var cfg = D.ADSENSE || {};
+    if (!cfg.client || !slotId) return "";
+    return '<div class="ad-slot" data-ad="' + esc(side) + '">' +
+      '<ins class="adsbygoogle" style="display:block" data-ad-client="' + esc(cfg.client) +
+      '" data-ad-slot="' + esc(slotId) + '" data-ad-format="auto" data-full-width-responsive="true"></ins></div>';
+  }
   function metric(label, value, sub, icon) {
     return '<div class="metric"><div class="metric-label">' + icon + " " + esc(label) + "</div>" +
       '<div class="metric-value">' + value + "</div>" +
@@ -605,6 +632,28 @@
         if (row) row.classList.toggle("done", cb.checked);
       };
     });
+
+    var gearSearchForm = $("#gearSearchForm");
+    if (gearSearchForm) {
+      gearSearchForm.onsubmit = function (e) {
+        e.preventDefault();
+        var input = $("#gearSearchInput");
+        var keyword = input ? input.value.trim() : "";
+        if (!keyword) {
+          toast("검색할 장비 이름을 적어 주세요. 예: 가슴장화");
+          if (input) input.focus();
+          return;
+        }
+        var url = D.gearSearchLink(keyword);
+        var win = window.open(url, "_blank");
+        if (win) {
+          try { win.opener = null; } catch (err) { /* ignore */ }
+        } else {
+          location.href = url;
+        }
+        toast("‘" + keyword + "’ 장비 최저가를 새 창에서 검색합니다.");
+      };
+    }
 
     $$("[data-day]", gearBox).forEach(function (b) {
       b.onclick = function () { setDate(b.dataset.day); };
