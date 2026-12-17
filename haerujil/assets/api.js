@@ -260,11 +260,22 @@ window.HJ_API = (function () {
     return base + "?" + qs;
   }
 
-  function getJSON(u) {
-    return fetch(u, { mode: "cors" }).then(function (r) {
+  function getJSON(u, timeoutMs) {
+    if (!timeoutMs) {
+      return fetch(u, { mode: "cors" }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+    }
+    /* 오래 걸리는 검색 API는 끊고 다음 방법으로 넘어갑니다 */
+    var Ctlr = window.AbortController;
+    var ctrl = Ctlr ? new Ctlr() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs);
+    return fetch(u, { mode: "cors", signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
+      clearTimeout(timer);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
-    });
+    }).catch(function (e) { clearTimeout(timer); throw e; });
   }
 
   function hasMarine(m) {
@@ -540,24 +551,71 @@ window.HJ_API = (function () {
     return t;
   }
 
+  /* ---- 검색어 다듬기: '축산항' → '축산' 처럼 해안 접미사를 뗀 후보도 함께 시도 ---- */
+  var COAST_SUFFIX = /(해수욕장|해수욕|해수장|해변|해빈|백사장|방파제|선착장|포구|항구|어항|항|포|리|동|읍|면)$/;
+
+  function searchCandidates(q) {
+    var s = String(q || "").replace(/\s+/g, " ").trim();
+    var out = [];
+    function push(x) { if (x && x.length >= 2 && out.indexOf(x) === -1) out.push(x); }
+    push(s);
+    var m = s.match(COAST_SUFFIX);
+    var t = m ? s.slice(0, s.length - m[0].length).trim() : "";
+    if (!t || t.length < 2 || t === s) return out.slice(0, 4);
+    if (/^(항|항구|포구|포)$/.test(m[0])) {
+      /* 성산포 → 성산항(제주) · 축산항 → 축산 */
+      push(t + "항");
+      push(t);
+    } else if (/^(해수욕장|해수욕|해수장|해변|해빈|백사장)$/.test(m[0])) {
+      push(t + "해수욕장");
+      push(t + "해변");
+      push(t);
+    } else {
+      push(t);
+    }
+    return out.slice(0, 4);
+  }
+
+  /* 이름 끝을 보고 종류를 정한다 (버스정류장 이름이 '축산항'인 경우 등) */
+  function kindFromName(name, fallback) {
+    var n = String(name || "");
+    if (/(해수욕장|해수욕|해변|해빈|백사장)$/.test(n)) return "해변";
+    if (/(항구|어항|항|포구)$/.test(n)) return "항구";
+    if (/(등대|방파제|선착장)$/.test(n)) return "항구";
+    if (/(읍|면)$/.test(n)) return "읍·면";
+    if (/(동|리)$/.test(n)) return "동네";
+    return fallback || "지명";
+  }
+
   function nominatimSearch(query) {
     var qNorm = normKo(query);
     var u = url("https://nominatim.openstreetmap.org/search", {
       q: query, format: "jsonv2", countrycodes: "kr", "accept-language": "ko",
-      limit: 10, addressdetails: 1, dedupe: 1
+      limit: 12, addressdetails: 1, dedupe: 1
     });
     return getJSON(u).then(function (list) {
       if (!Array.isArray(list)) return [];
       var out = [];
-      var CLS_OK = { place: 1, boundary: 1, natural: 1, water: 1 };
+      var PLACE_CLS = { place: 1, boundary: 1, natural: 1, water: 1 };
+      var OK_EXTRA = { "amenity:ferry_terminal": 1, "amenity:marina": 1, "amenity:harbour": 1,
+        "man_made:pier": 1, "man_made:lighthouse": 1, "leisure:marina": 1, "leisure:harbour": 1,
+        "landuse:harbour": 1, "landuse:port": 1, "landuse:industrial": 1, "natural:beach": 1,
+        "natural:bay": 1, "natural:cape": 1, "place:island": 1, "place:islet": 1 };
       list.forEach(function (r) {
         var type = r.type || "";
         var cls = r.class || r.category || "";
-        if (JUNK_TYPES[type]) return;
-        /* 도로·건물·철도·상점 같은 결과는 지명이 아니므로 버립니다 */
-        if (cls && !CLS_OK[cls]) return;
         var name = r.name || (r.display_name || "").split(",")[0];
         if (!name) return;
+        var nameN = normKo(name);
+        var exact = !!qNorm && nameN === qNorm;
+        var near = !!qNorm && qNorm.length >= 2 && nameN.indexOf(qNorm) !== -1;
+        var placeLike = !!PLACE_CLS[cls];
+        var extraOk = !!OK_EXTRA[cls + ":" + type];
+        /* 이름이 검색어와 맞지 않으면 쓰지 않음 (강 건너 엉뚱한 동음 지명 방지) */
+        if (!exact && !near) return;
+        /* 공항·역·식당 같은 결과는 이름이 정확히 같을 때만, 그것도 이름이 지명처럼 생겼을 때만 */
+        if (!placeLike && !extraOk && !(exact && kindFromName(name, "") !== "지명")) return;
+        if (JUNK_TYPES[type] && !(exact && kindFromName(name, "") !== "지명")) return;
         /* 주소에서 시·도 / 시·군·구 부분만 추림 */
         var parts = (r.display_name || "").split(",").map(function (s) { return s.trim(); });
         var area = [];
@@ -566,17 +624,64 @@ window.HJ_API = (function () {
           if (/대한민국|South Korea/.test(parts[i])) continue;
           area.push(parts[i]);
         }
-        /* 검색어를 포함하지 않는 엉뚱한 동음 결과는 버림 */
-        if (qNorm && normKo(name).indexOf(qNorm) === -1 && !(type === "beach" || type === "harbour")) return;
+        var kind = KIND_KR[type] || kindFromName(name, "지명");
+        if (!placeLike && !extraOk) kind = kindFromName(name, kind);
         out.push({
           name: name,
-          area: (area.length ? area.join(" ") + " · " : "") + (KIND_KR[type] || "지명"),
-          kind: KIND_KR[type] || "지명",
+          area: (area.length ? area.join(" ") + " · " : "") + kind,
+          kind: kind,
           cls: cls,
           type: type,
           lat: Number(r.lat),
           lon: Number(r.lon),
+          exact: exact,
           source: "osm"
+        });
+      });
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  /* Photon (komoot) — 해수욕장·항구 이름을 잘 찾습니다. 실패하면 빈 배열 */
+  function photonSearch(query) {
+    var u = url("https://photon.komoot.io/api/", { q: query, limit: 12, lat: 36.0, lon: 128.0 });
+    return getJSON(u, 7000).then(function (d) {
+      var feats = (d && d.features) || [];
+      var qNorm = normKo(query);
+      var out = [];
+      feats.forEach(function (f) {
+        var p = f.properties || {};
+        var name = p.name || "";
+        if (!name || p.countrycode !== "KR") return;
+        var nameN = normKo(name);
+        if (!qNorm) return;
+        var key = p.osm_key || "", val = p.osm_value || "";
+        var exact = nameN === qNorm;
+        /* 지명다운 것: 행정구역·섬·해변·항구·등대만. 음식점·숙소·도로는 버림 */
+        var placeLike = (key === "place" || key === "boundary" || key === "landuse" ||
+          (key === "natural" && /^(beach|bay|cape|island|islet|coastline)$/.test(val)) ||
+          (key === "amenity" && /^(ferry_terminal|marina|harbour)$/.test(val)) ||
+          (key === "man_made" && /^(pier|lighthouse|breakwater)$/.test(val)) ||
+          (key === "leisure" && /^(marina|harbour)$/.test(val)));
+        if (!exact && !(placeLike && nameN.indexOf(qNorm) === 0)) return;
+        if (!placeLike && !exact) return;
+        if (nameN.indexOf(qNorm) === -1) return;
+        var c = f.geometry && f.geometry.coordinates;
+        if (!c || c.length < 2) return;
+        var kind = KIND_KR[val] || kindFromName(name, "지명");
+        var parts = [p.city, p.county, p.district, p.state].filter(function (x) {
+          return x && /[가-힣]/.test(x);
+        });
+        out.push({
+          name: name,
+          area: (parts.length ? parts[0] + " · " : "") + kind,
+          kind: kind,
+          cls: key,
+          type: val,
+          lat: c[1],
+          lon: c[0],
+          exact: exact,
+          source: "photon"
         });
       });
       return out;
@@ -602,11 +707,41 @@ window.HJ_API = (function () {
     }).catch(function () { return []; });
   }
 
-  /* Nominatim을 먼저 쓰고, 결과가 없으면 Open-Meteo로 보Ṟ합니다. */
+  /*
+    검색 순서
+    1) 검색어 그대로 Nominatim (동네·해변·항구·섬)
+    2) 결과가 없으면 접미사를 뗀 검색어로 Nominatim → Photon
+    3) 그래도 없으면 Photon(원래 검색어) → Open-Meteo
+    '축산항'처럼 작은 포구는 OSM에 항구 도형 없이 정류장·도로 이름만 있어도
+    이름이 정확히 같으면 좌표를 씁니다.
+  */
   function geocode(query) {
-    return nominatimSearch(query).then(function (a) {
+    var cands = searchCandidates(query);
+    var found = [];
+
+    function step(i) {
+      if (i >= cands.length || found.length) return Promise.resolve(found);
+      var q = cands[i];
+      return nominatimSearch(q).then(function (a) {
+        if (a.length) { found = a; return found; }
+        return photonSearch(q).then(function (b) {
+          if (b.length) { found = b; return found; }
+          return step(i + 1);
+        });
+      });
+    }
+
+    return step(0).then(function (a) {
       if (a.length) return a;
-      return openMeteoGeocode(query);
+      return openMeteoGeocode(query).then(function (m) {
+        if (m.length) return m;
+        /* 마지막 시도: 접미사를 뗀 이름으로 Open-Meteo */
+        var alt = cands[1];
+        if (!alt) return [];
+        return openMeteoGeocode(alt).then(function (m2) {
+          return m2.map(function (r) { r.kind = kindFromName(r.name, r.kind); return r; });
+        });
+      });
     });
   }
 

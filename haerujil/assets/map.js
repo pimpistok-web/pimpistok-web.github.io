@@ -354,6 +354,7 @@
         "</div>" +
         '<div class="hero-actions">' +
           '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🧭 이 위치의 해루질 정보 보기</button>' +
+          '<button class="btn btn-ghost btn-sm btn-cctv" id="mpCctv" type="button">📹 인근 CCTV</button>' +
           '<button class="btn btn-ghost btn-sm" id="mpFav" type="button">' + (fav ? "★ 저장됨" : "☆ 즐겨찾기 저장") + "</button>" +
           '<button class="btn btn-ghost btn-sm" id="mpCatch" type="button">🐟 조과 기록</button>' +
         "</div>";
@@ -379,6 +380,16 @@
       HJ.addFav({ name: ctx.name, area: ctx.nearTxt || ctx.coords, lat: ctx.lat, lon: ctx.lon, id: "" });
       HJ.toast("즐겨찾기에 저장했습니다.");
       pickPoint(ctx.lat, ctx.lon, ctx.title || undefined, 0);
+    };
+
+    var cctvBtn = $("#mpCctv");
+    if (cctvBtn) cctvBtn.onclick = function () {
+      if (window.HJ_CCTV) window.HJ_CCTV.openSheet({
+        name: ctx.title || (ctx.name !== "선택한 위치" ? ctx.name : (opts.state.spot && opts.state.spot.name) || "선택한 위치"),
+        area: ctx.title ? ctx.name : (opts.state.spot && opts.state.spot.area) || "",
+        lat: ctx.lat,
+        lon: ctx.lon
+      });
     };
 
     var catchBtn = $("#mpCatch");

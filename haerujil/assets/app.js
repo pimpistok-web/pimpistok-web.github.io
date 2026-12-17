@@ -408,6 +408,7 @@
 
         '<div class="hero-actions">' +
           '<button class="btn btn-ghost btn-sm" id="favBtn" type="button">' + (fav ? "★ 저장됨" : "☆ 즐겨찾기") + "</button>" +
+          '<button class="btn btn-ghost btn-sm btn-cctv" id="cctvFromSpot" type="button">📹 인근 CCTV</button>' +
           '<button class="btn btn-ghost btn-sm" id="catchFromSpot" type="button">🐟 조과 기록</button>' +
           '<button class="btn btn-ghost btn-sm" id="mapFromSpot" type="button">🛰 지도에서 보기</button>' +
           '<button class="btn btn-ghost btn-sm" id="shareBtn" type="button">↗ 공유</button>' +
@@ -668,6 +669,11 @@
       });
     };
 
+    var cctvBtn = $("#cctvFromSpot");
+    if (cctvBtn) cctvBtn.onclick = function () {
+      if (window.HJ_CCTV) window.HJ_CCTV.openSheet(state.spot);
+    };
+
     var mfs = $("#mapFromSpot");
     if (mfs) mfs.onclick = function () {
       setView("map");
@@ -821,12 +827,25 @@
   function sortResults(list, q) {
     var t = q.trim().replace(/\s+/g, "").toLowerCase();
     var base = state.spot;
+    /* 검색어 끝이 '항/포/해수욕장/동/리'면 그 종류를 먼저 보여 줍니다 */
+    var wantKind = "";
+    if (/(해수욕장|해수욕|해변)$/.test(t)) wantKind = "해변";
+    else if (/(항구|어항|항|포구|포|방파제)$/.test(t)) wantKind = "항구";
+    else if (/(읍|면)$/.test(t)) wantKind = "읍·면";
+    else if (/(동|리)$/.test(t)) wantKind = "동네";
+    function normName(x) {
+      return String(x || "").toLowerCase().replace(/[\s\-·.,()]/g, "")
+        .replace(/(해수욕장|해수욕|해수장|해변|해빈|백사장|방파제|선착장|포구|항구|어항|항|포)$/, "");
+    }
     list.forEach(function (r) {
       var nm = String(r.name).replace(/\s+/g, "").toLowerCase();
       var sc = 0;
       if (nm === t) sc += 60;
       else if (nm.indexOf(t) === 0) sc += 42;
       else if (nm.indexOf(t) !== -1) sc += 24;
+      /* 접미사를 떼고 같은 이름(예: 축산항 ↔ 축산)이면 비슷하게 인정 */
+      if (t.length >= 2 && normName(r.name) === normName(q)) sc += 26;
+      if (wantKind && r.kind === wantKind) sc += 25;
       if (r.source === "spot") sc += 8;
       if (r.source === "index") sc += 6;
       if (r.kind === "바다") sc += 10;

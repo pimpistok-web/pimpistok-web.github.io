@@ -638,6 +638,43 @@ select {
   .sheet { width: 520px; border-radius: 20px; border: 1px solid var(--border); }
 }
 
+/* ---------------- 인근 CCTV 바로보기 ---------------- */
+.btn-cctv {
+  border-color: color-mix(in srgb, var(--cyan) 55%, transparent);
+  color: var(--cyan);
+  font-weight: 750;
+}
+.btn-cctv:hover, .btn-cctv:focus-visible {
+  border-color: var(--cyan);
+  background: color-mix(in srgb, var(--cyan) 14%, transparent);
+}
+.cctv-list { display: flex; flex-direction: column; gap: 8px; }
+.cctv-item {
+  display: flex; align-items: center; gap: 11px;
+  padding: 12px 12px; border-radius: 14px; text-decoration: none; color: inherit;
+  background: var(--surface-3); border: 1px solid var(--border-soft);
+  transition: border-color .15s, transform .15s;
+}
+.cctv-item:hover, .cctv-item:focus-visible { border-color: color-mix(in srgb, var(--cyan) 60%, transparent); }
+.cctv-item:active { transform: scale(.99); }
+.cctv-ico {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 11px;
+  display: grid; place-items: center; font-size: 18px;
+  background: color-mix(in srgb, var(--cyan) 16%, transparent);
+}
+.cctv-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.cctv-txt b { font-size: 13.5px; font-weight: 750; line-height: 1.25; }
+.cctv-txt small { font-size: 11.5px; color: var(--text-2); line-height: 1.35; }
+.cctv-txt em { font-size: 10.5px; font-style: normal; color: var(--muted); letter-spacing: .01em; }
+.cctv-go { flex: 0 0 auto; font-size: 11.5px; font-weight: 750; color: var(--cyan); white-space: nowrap; }
+.cctv-alt {
+  align-self: flex-end; margin: -4px 6px 2px 0; font-size: 11.5px; font-weight: 700;
+  color: var(--text-2); text-decoration: none; border-bottom: 1px dashed var(--border);
+}
+.cctv-alt:hover { color: var(--cyan); }
+.cctv-foot { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cctv-foot p { margin: 0; line-height: 1.55; }
+
 /* footer */
 .site-foot {
   max-width: 860px; margin: 0 auto; padding: 0 14px 20px;

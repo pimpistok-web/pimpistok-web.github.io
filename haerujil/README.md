@@ -27,6 +27,7 @@ haerujil-web/
 │  ├─ data.js           # 스팟 40곳 · 어종 · 장비 · 안전수칙
 │  ├─ api.js            # Open-Meteo 연동 + 조위/안전점수 계산
 │  ├─ map.js            # Leaflet 위성지도
+│  ├─ cctv.js           # 인근 CCTV 바로보기(공공 CCTV·라이브 링크)
 │  ├─ app.js            # 바다 대시보드 · 검색 · 즐겨찾기
 │  ├─ catchlog.js       # 조과 기록장
 │  ├─ timer.js          # 숨참기 타이머
@@ -37,7 +38,8 @@ haerujil-web/
 ## 3. 4개 탭
 
 ### 🌊 바다 (통합 대시보드)
-- **검색**: 해변·항구·동네 이름 → 내장 40개 스팟 + Open-Meteo 지오코딩(전국 지명)
+- **검색**: 해변·항구·동네 이름 → 내장 **7,300곳 지명 색인**(항구 890 · 해변 600여 · 해안 마을 6,000여) + Nominatim · Photon · Open-Meteo. 검색어 끝의 항·포구·포·해수욕장·해변·리·동을 떼어 다시 찾는 2단계 검색으로 작은 포구(축산항 등)도 찾습니다.
+- **인근 CCTV**: 고른 지점 바로 아래 **📹 인근 CCTV** 버튼 → 해양수산부 연안포털 해변 CCTV, 국가교통정보센터 도로 CCTV, 유튜브 라이브(지점 이름으로 자동 검색) + 좌표 복사
 - **GPS**: `navigator.geolocation`으로 현재 위치 → 가장 가까운 스팟 자동 선택
 - **날짜**: 오늘~+6일 칩 + 날짜 선택(최대 +13일)
 - **요약**: 기온/체감/수온, 풍속·풍향(나침반 화살표), 돌풍, 파고·파주기·파향, 기압+추세, 강수확률, 습도·구름·UV, 일출·일몰
@@ -72,7 +74,8 @@ haerujil-web/
 |---|---|---|
 | 기온·바람·기압·강수·UV | Open-Meteo Forecast API | CORS 지원, 키 불필요 |
 | 파고·파주기·파향·수온·해수면 | Open-Meteo Marine API (`sea_level_height_msl`) | 조위는 모델값(평균해면 기준) |
-| 지명 검색 | Open-Meteo Geocoding API | 한국어 지원 |
+| 지명 검색 | Nominatim · Photon · Open-Meteo Geocoding API | 한국어 지원, 실패 시 접미사 제거 후 재검색 |
+| 인근 CCTV | 해양수산부 연안포털 · 국가교통정보센터 · YouTube | 공개 페이지만 링크 |
 | 위성 지도 | Esri World Imagery | © Esri, Maxar, Earthstar Geographics |
 | 일반 지도 | OpenStreetMap | © OpenStreetMap contributors |
 
