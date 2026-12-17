@@ -1666,6 +1666,8 @@
     state.tool = "select";
     $$(".toolbar .tool").forEach(function (b) { b.classList.toggle("active", b.dataset.tool === "select"); });
     pendingItem = { catId: catId, rot: 0 };
+    // 작은 화면에서는 바텀시트가 캔버스를 가리므로 접어 준다
+    if (window.innerWidth <= 900) closeDrawer();
     updateStageClass(); updateHint(); renderPaletteActive();
     requestPaint();
   }
@@ -1719,8 +1721,10 @@
     var sel = resolveSelected(); if (!sel) return;
     pushHistory();
     if (sel.kind === "room") {
+      var wasFocus = state.focusRoomId === sel.obj.id;
       state.rooms = state.rooms.filter(function (r) { return r.id !== sel.obj.id; });
       state.openings = state.openings.filter(function (o) { return o.roomId !== sel.obj.id; });
+      if (wasFocus) { state.mode = "overview"; state.focusRoomId = null; closeDrawer(); updateModeUI(); fitView(); }
     } else if (sel.kind === "item") {
       state.items = state.items.filter(function (i) { return i.id !== sel.obj.id; });
     } else if (sel.kind === "pin") {
