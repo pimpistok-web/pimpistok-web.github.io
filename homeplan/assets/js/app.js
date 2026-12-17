@@ -2901,6 +2901,14 @@
     updateModeUI();
     renderQuickRoom();
 
+    // 이전 버전에서 저장해 둔 도면에는 현관문이 없음 — 조용히 한 번만 알려 준다
+    var hasMain = state.openings.some(function (o) { return o.subtype === "main"; });
+    if (!hasMain && state.rooms.length) {
+      setTimeout(function () {
+        toast("🚪 이제 바깥 벽에 '현관문'을 놓을 수 있어요 — 초기화 → 기본 샘플에서 현관문이 있는 새 84㎡ 평면도를 볼 수 있어요", 7000);
+      }, 900);
+    }
+
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function () {}); });
     }
