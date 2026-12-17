@@ -53,7 +53,7 @@ window.HJ_DATA = (function () {
     { id: "sageunjin", name: "사근진", area: "강원 강릉", region: "동해", lat: 37.7900, lon: 128.9100, bed: "암반", targets: ["소라", "고둥"], note: "암반 지대, 너울 주의", level: "어려움" },
     { id: "cheongho", name: "청호", area: "강원 속초", region: "동해", lat: 38.1900, lon: 128.6100, bed: "모래", targets: ["문어", "소라"], note: "영랑호 인근, 수심 완만", level: "쉬움" },
     { id: "naksan", name: "낙산", area: "강원 양양", region: "동해", lat: 37.9450, lon: 128.7900, bed: "모래", targets: ["소라", "문어"], note: "동해 대표 해변", level: "쉬움" },
-    { id: "jangho", name: "장호항", area: "강원 삼척", region: "동해", lat: 37.2900, lon: 129.3200, bed: "암반", targets: ["소라", "고둥", "문어"], note: "스쿠버 명소, 암반 풍부", level: "어려움" },
+    { id: "jangho", name: "장호항", area: "강원 삼척", region: "동해", lat: 37.2900, lon: 129.3200, bed: "암반", targets: ["소라", "고둥", "문어"], note: "암반 풍부, 수심 깊은 다이빙 포인트", level: "어려움" },
     { id: "guryongpo", name: "구룡포", area: "경북 포항", region: "동해", lat: 35.9920, lon: 129.5620, bed: "암반", targets: ["소라", "고둥"], note: "항 주변 암반, 조류 주의", level: "어려움" },
     { id: "wolpo", name: "월포", area: "경북 포항", region: "동해", lat: 36.1300, lon: 129.4300, bed: "모래", targets: ["문어", "소라"], note: "긴 백사장, 너울 주의", level: "보통" },
     { id: "hupo", name: "후포", area: "경북 울진", region: "동해", lat: 36.6800, lon: 129.4500, bed: "암반", targets: ["소라", "고둥"], note: "동해 암반, 수온 낮음", level: "어려움" },
@@ -87,12 +87,12 @@ window.HJ_DATA = (function () {
     },
     skin: {
       key: "skin", label: "🤿 스킨",
-      note: "스킨스쿠버·프리다이빙으로 입수하는 스킨 해루질 준비물",
+      note: "맨몸 스노클링·프리다이빙으로 입수하는 스킨 해루질 준비물",
       items: [
         { key: "skin-lantern", name: "수중랜턴 · 예비랜턴", why: "방수 등급 확인, 2개 지참", icon: "🔆" },
         { key: "skin-suit", name: "웻슈트 · 후드 · 다이빙 장갑", why: "저체온증·암반 찰과상 방지", icon: "🧥" },
         { key: "skin-mask", name: "마스크 · 스노클 · 핀", why: "시야 확보·수중 이동 필수", icon: "🥽" },
-        { key: "skin-weight", name: "웨이트 벨트", why: "부력 조절용, 비상시 즉시 해제", icon: "⚖️" },
+        { key: "skin-net", name: "조과망 · 고무벨트(조과망 걸이)", why: "조과망 허리 고정용, 비어업인 기준 준수", icon: "🧶" },
         { key: "skin-smb", name: "수중부표(SMB) · 망사백", why: "위치 표시·조과 보관", icon: "🎈" },
         { key: "skin-tool", name: "뜰채 · 집게", why: "문어·낙지·게 채집용", icon: "🥢" },
         { key: "skin-knife", name: "다이브 나이프 · 호루라기", why: "폐어망·줄 걸림 비상 대비", icon: "🔪" },
