@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HomePlan 10cm — 내 집 꾸미기 10cm 실측 평면도 &amp; 가구 배치</title>
-<meta name="description" content="10cm 격자 실측 평면도에 방을 직접 그리고 실제 크기(cm)로 가구·액자·소품을 배치해 보는 웹앱. 도면 크기를 4m부터 50m 이상까지 자유롭게 정하고, ㎡·평 자동 계산, 통로 폭 점검, 공간별 맞춤 가구 추천, 고해상도 PNG·JSON 저장까지.">
-<meta name="theme-color" content="#f7f5f0">
+<title>HomePlan 10cm — 현관문부터 가구 배치까지, 10cm 실측 평면도</title>
+<meta name="description" content="10cm 격자 실측 평면도에 방을 그리고, 현관문을 놓고, 방 안으로 들어가 실제 크기(cm) 가구·액자·소품을 배치해 보는 웹앱. ㎡·평 자동 계산, 통로 폭 점검, 공간별 맞춤 가구 추천과 구매 링크, PNG·JSON 저장까지.">
+<meta name="theme-color" content="#f8fafc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HomePlan 10cm">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -17,160 +17,241 @@
 <div class="app" id="app">
 
   <!-- ───── 상단 바 ───── -->
-  <header class="topbar">
-    <div class="brand">
+  <header class="topbar" id="topbar">
+    <div class="brand" id="brand">
       <div class="brand-logo" aria-hidden="true">📐</div>
-      <div>
+      <div class="brand-txt">
         <h1>HomePlan <span>10cm</span></h1>
-        <p>10cm 실측 평면도 · 가구 배치 · 평수 제한 없이 자유롭게</p>
+        <p id="hdrSub">10cm 실측 평면도 · 가구 배치</p>
       </div>
     </div>
+
+    <button class="back-btn" id="backBtn" hidden title="전체 도면으로 돌아가기 (Esc)">← <span>전체 도면</span></button>
+
+    <div class="hdr-mid">
+      <span class="hdr-sum" id="hdrSummary" title="도면 크기 · 방 합계 면적">도면 12 × 9 m</span>
+      <span class="hdr-room" id="hdrRoom" hidden></span>
+    </div>
+
     <div class="top-actions">
       <div class="btn-group" role="group" aria-label="실행 취소 / 다시 실행">
-        <button class="btn sm" id="undoBtn" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled>↶ <span class="t">실행취소</span></button>
-        <button class="btn sm" id="redoBtn" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled>↷ <span class="t">다시실행</span></button>
+        <button class="btn sm icon" id="undoBtn" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled>↶</button>
+        <button class="btn sm icon" id="redoBtn" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled>↷</button>
       </div>
-      <button class="btn" id="presetBtn" title="시작 프리셋 불러오기">🗂️ <span class="t-long">프리셋</span></button>
-      <button class="btn" id="saveBtn" title="브라우저(localStorage)에 저장">💾 <span class="t-long">저장</span></button>
-      <button class="btn" id="loadBtn" title="저장해 둔 도면 불러오기">📂 <span class="t-long">불러오기</span></button>
-      <button class="btn" id="exportJsonBtn" title="JSON 파일로 내보내기">⬇ <span class="t-long">JSON</span></button>
-      <button class="btn" id="importJsonBtn" title="JSON 파일 가져오기">⬆ <span class="t-long">JSON</span></button>
-      <button class="btn primary" id="exportPngBtn" title="고해상도 도면 PNG 저장">🖼️ <span class="t-long">PNG 저장</span></button>
+      <button class="btn reset" id="resetBtn" title="도면 초기화 — 빈 도면 또는 기본 샘플">🧹 <span class="t">초기화</span></button>
+      <button class="alert-chip" id="alertChip" title="배치 점검 결과 보기">✓ 점검</button>
+      <div class="menu-wrap">
+        <button class="btn icon" id="moreBtn" title="파일 · 화면 설정" aria-label="더보기">⋯</button>
+        <div class="menu" id="moreMenu" hidden>
+          <div class="menu-h">파일</div>
+          <button class="menu-item" id="presetBtn"><span class="mi">🗂️</span>프리셋 불러오기</button>
+          <button class="menu-item" id="saveBtn"><span class="mi">💾</span>저장하기</button>
+          <button class="menu-item" id="loadBtn"><span class="mi">📂</span>불러오기</button>
+          <button class="menu-item" id="exportJsonBtn"><span class="mi">⬇</span>JSON 내보내기</button>
+          <button class="menu-item" id="importJsonBtn"><span class="mi">⬆</span>JSON 가져오기</button>
+          <button class="menu-item" id="exportPngBtn"><span class="mi">🖼️</span>PNG 저장</button>
+          <div class="menu-sep"></div>
+          <div class="menu-h">보기</div>
+          <label class="menu-check"><input type="checkbox" id="gridChk" checked> 격자 표시</label>
+          <label class="menu-check"><input type="checkbox" id="clearChk" checked> 배치 점검 (겹침 · 통로)</label>
+          <div class="menu-row"><span>격자 스냅</span>
+            <div class="seg" id="snapSeg" role="group" aria-label="격자 스냅">
+              <button data-snap="10" class="active">10cm</button>
+              <button data-snap="50">50cm</button>
+              <button data-snap="0">끔</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
-  <!-- ───── 툴바 ───── -->
-  <div class="toolbar" role="toolbar" aria-label="도구">
-    <button class="tool active" data-tool="select" title="선택 / 이동 (V)">🖱️ 선택</button>
-    <button class="tool" data-tool="room" title="방 그리기 (B)">⬛ 방 그리기</button>
-    <button class="tool" data-tool="door" title="문 놓기 (D)">🚪 문</button>
-    <button class="tool" data-tool="window" title="창문 놓기 (W)">🪟 창문</button>
-    <button class="tool" data-tool="photo" title="위치별 사진 핀 (P) — 도면 위 원하는 자리에 사진 찍기/첨부">📷 사진 핀</button>
-    <button class="tool" data-tool="pan" title="화면 이동 (H) — Space+드래그, 휠 확대">✋ 이동</button>
-    <span class="sep"></span>
-    <div class="seg" id="snapSeg" role="group" aria-label="격자 스냅">
-      <button data-snap="10" class="active" title="10cm 격자에 맞춤">10cm 스냅</button>
-      <button data-snap="50" title="50cm 격자에 맞춤">50cm</button>
-      <button data-snap="0" title="스냅 끔">끔</button>
-    </div>
-    <label class="chk" title="10cm 격자 표시"><input type="checkbox" id="gridChk" checked> 격자</label>
-    <label class="chk" title="겹침·좁은 통로(60cm 미만) 점검"><input type="checkbox" id="clearChk" checked> 배치 점검</label>
-    <button class="alert-chip" id="alertChip" title="배치 점검 결과 보기">⚠️ 0</button>
-  </div>
-
   <!-- ───── 작업 영역 ───── -->
   <main class="workspace">
+    <div class="toolbar" id="toolRail" role="toolbar" aria-label="도구">
+      <button class="tool active" data-tool="select" title="선택 · 이동 (V)"><span class="ti">🖱️</span><span class="tl">선택</span></button>
+      <button class="tool" data-tool="room" title="방 그리기 (B)"><span class="ti">⬛</span><span class="tl">방</span></button>
+      <button class="tool" data-tool="door" title="문 놓기 (D)"><span class="ti">🚪</span><span class="tl">문</span></button>
+      <button class="tool" data-tool="window" title="창문 놓기 (W)"><span class="ti">🪟</span><span class="tl">창문</span></button>
+      <button class="tool" data-drawer="palette" id="furnBtn" title="가구 · 소품 배치"><span class="ti">🛋️</span><span class="tl">가구</span></button>
+      <button class="tool" data-tool="photo" title="위치별 사진 핀 (P)"><span class="ti">📷</span><span class="tl">사진</span></button>
+      <button class="tool" data-drawer="suggest" id="suggestBtn" title="이 공간 맞춤 제안"><span class="ti">✨</span><span class="tl">제안</span></button>
+    </div>
+
     <section class="stage tool-select" id="stage">
       <canvas id="planCanvas" aria-label="10cm 격자 평면도 캔버스" tabindex="0"></canvas>
 
-      <div class="stage-stats" id="stageStats" aria-live="polite">
-        <span id="statCanvas">도면 12 × 10 m</span>
-        <span class="dot"></span>
-        <span id="statTotal">총 <b>0㎡</b> · <b>0평</b></span>
-        <span class="dot"></span>
-        <span id="statCount">방 0 · 가구 0</span>
+      <div class="tool-hint" id="hintBar" hidden></div>
+
+      <!-- Level 1: 방을 고르면 나타나는 진입 칩 -->
+      <div class="room-bar" id="roomBar" hidden>
+        <button class="room-enter" id="enterRoomBtn">🔍 <span id="enterRoomName">거실</span> 들어가기</button>
+        <span class="room-bar-hint">방을 두 번 누르면 바로 들어가요</span>
+      </div>
+
+      <!-- Level 2: 방 안에서 -->
+      <div class="focus-bar" id="focusBar" hidden>
+        <button class="focus-btn" id="shopAllBtn">🛍️ 이 방 가구 구매 목록</button>
       </div>
 
       <div class="zoom-ctl" role="group" aria-label="확대 / 축소">
         <button id="zoomInBtn" title="확대 (+)" aria-label="확대">+</button>
         <button id="zoomOutBtn" title="축소 (−)" aria-label="축소">−</button>
-        <button id="zoomFitBtn" title="전체 보기 (0)" aria-label="전체 보기" style="font-size:14px">⤢</button>
+        <button id="zoomFitBtn" title="전체 보기 (0)" aria-label="전체 보기" class="fit">⤢</button>
       </div>
-
-      <div class="hint-bar" id="hintBar">가구·방을 클릭해 선택 · 빈 곳을 드래그하면 화면 이동 · 휠/핀치로 확대</div>
     </section>
 
-    <aside class="panel" id="panel">
-      <div class="sel-panel" id="selPanel" hidden></div>
-
-      <nav class="tabs" role="tablist">
-        <button class="tab active" data-tab="palette" role="tab" aria-selected="true">방 · 가구</button>
-        <button class="tab" data-tab="suggest" role="tab" aria-selected="false">🛋️ 맞춤 제안 <span class="badge" id="suggestCount">0</span></button>
-        <button class="tab" data-tab="summary" role="tab" aria-selected="false">도면 요약</button>
-      </nav>
-
-      <!-- 탭 1: 방 · 가구 -->
-      <div class="tab-body active" id="tab-palette" data-tabbody="palette">
-
-        <div class="section" id="sizeSection">
-          <div class="sec-head"><h3>도면(대지) 크기</h3><span class="sec-hint">평수 제한 없음 · 4m ~ 200m</span></div>
-          <div class="size-row">
-            <div class="field">
-              <label for="canvasWInput">가로 (m)</label>
-              <input type="number" id="canvasWInput" min="4" max="200" step="1" value="12" inputmode="numeric">
-            </div>
-            <span class="size-x">×</span>
-            <div class="field">
-              <label for="canvasHInput">세로 (m)</label>
-              <input type="number" id="canvasHInput" min="4" max="200" step="1" value="10" inputmode="numeric">
-            </div>
-            <div class="size-area" id="canvasAreaText">120㎡ · 36.3평</div>
-          </div>
-          <div class="quick-sizes" id="quickSizes">
-            <button class="mini-chip" data-size="6x5">6×5m · 원룸</button>
-            <button class="mini-chip" data-size="12x10">12×10m</button>
-            <button class="mini-chip" data-size="20x15">20×15m</button>
-            <button class="mini-chip" data-size="30x20">30×20m</button>
-            <button class="mini-chip" data-size="50x30">50×30m</button>
-            <button class="mini-chip" id="fitBoundsBtn" title="지금 그린 방에 맞춰 도면 크기를 자동으로 맞춥니다">방에 맞게 자동</button>
-          </div>
-          <p class="legend">가로·세로를 바꾸면 도면 종이가 그 크기로 바뀝니다. 1칸 = 10cm. 방은 종이 밖으로 나가도 그려지며, 전체 보기(⤢)로 언제든 한눈에 볼 수 있어요.</p>
-        </div>
-
-        <div class="section">
-          <div class="sec-head"><h3>방 그리기</h3><span class="sec-hint">종류를 고르고 캔버스를 드래그</span></div>
-          <div class="room-types" id="roomTypes"></div>
-          <button class="btn wide primary" id="drawRoomBtn" data-tool="room">⬛ 방 그리기 시작</button>
-        </div>
-
-        <div class="section">
-          <div class="sec-head"><h3>문 · 창문</h3><span class="sec-hint">벽을 클릭해 놓기</span></div>
-          <div class="two">
-            <button class="btn" data-tool="door">🚪 문 놓기</button>
-            <button class="btn" data-tool="window">🪟 창문 놓기</button>
-          </div>
-        </div>
-
-        <div class="section">
-          <div class="sec-head"><h3>가구 · 소품 (실측 cm)</h3><span class="sec-hint">클릭 → 도면에 배치 · R 회전</span></div>
-          <div id="palette"></div>
-        </div>
+    <aside class="drawer" id="panel" hidden aria-label="속성 · 도구 패널">
+      <div class="drawer-head">
+        <span class="drawer-title" id="drawerTitle">가구 · 방</span>
+        <button class="drawer-x" id="panelClose" aria-label="닫기">✕</button>
       </div>
+      <div class="drawer-body">
+        <div class="sel-panel" id="selPanel" hidden></div>
 
-      <!-- 탭 2: 맞춤 제안 -->
-      <div class="tab-body" id="tab-suggest" data-tabbody="suggest">
-        <div class="sec-head">
-          <h3>🛋️ 공간별 맞춤 가구·소품 제안</h3>
-        </div>
-        <p class="suggest-intro">지금 그린 방의 종류와 남은 바닥 면적, 이미 배치한 가구를 보고 <strong>실제 cm 크기</strong>로 어울리는 가구·소품을 추천합니다. 방을 그리거나 가구를 배치하면 자동으로 다시 계산돼요.</p>
-        <div class="suggest-list" id="suggestList"></div>
-        <div class="suggest-foot" id="suggestFoot">💡 <strong>상품 보기</strong> 버튼은 제휴 링크 슬롯입니다 — <code>HOMEPLAN_CONFIG.affiliateLinks</code>에 쿠팡 파트너스 · IKEA · 오늘의집 URL을 넣으면 바로 연결됩니다. 현재는 링크가 비어 있어 가격·재고 없이 안내만 표시합니다.</div>
-      </div>
+        <nav class="tabs" role="tablist" id="drawerTabs">
+          <button class="tab active" data-tab="palette" role="tab" aria-selected="true">🛋️ 가구 · 방</button>
+          <button class="tab" data-tab="suggest" role="tab" aria-selected="false">✨ 맞춤 제안 <span class="badge" id="suggestCount">0</span></button>
+          <button class="tab" data-tab="summary" role="tab" aria-selected="false">📐 요약</button>
+        </nav>
 
-      <!-- 탭 3: 도면 요약 -->
-      <div class="tab-body" id="tab-summary" data-tabbody="summary">
-        <div class="total-card">
-          <span class="n" id="totalArea">0㎡</span>
-          <span class="p" id="totalPyeong">0평</span>
-          <span class="sub" id="totalSub">방 0개 · 가구 0개</span>
+        <!-- 탭 1: 가구 · 방 -->
+        <div class="tab-body active" id="tab-palette" data-tabbody="palette">
+
+          <div class="section" id="roomQuickSection" hidden>
+            <div class="sec-head"><h3 id="roomQuickTitle">이 방에 어울리는 가구</h3><span class="sec-hint">눌러서 바로 배치</span></div>
+            <div class="quick-grid" id="roomQuickList"></div>
+          </div>
+
+          <div class="section" id="sizeSection">
+            <div class="sec-head"><h3>도면(대지) 크기</h3><span class="sec-hint">4m ~ 200m</span></div>
+            <div class="size-row">
+              <div class="field">
+                <label for="canvasWInput">가로 (m)</label>
+                <input type="number" id="canvasWInput" min="4" max="200" step="1" value="12" inputmode="numeric">
+              </div>
+              <span class="size-x">×</span>
+              <div class="field">
+                <label for="canvasHInput">세로 (m)</label>
+                <input type="number" id="canvasHInput" min="4" max="200" step="1" value="9" inputmode="numeric">
+              </div>
+              <div class="size-area" id="canvasAreaText">108㎡ · 32.7평</div>
+            </div>
+            <div class="quick-sizes" id="quickSizes">
+              <button class="mini-chip" data-size="6x5">6×5m · 원룸</button>
+              <button class="mini-chip" data-size="9x8">9×8m</button>
+              <button class="mini-chip" data-size="12x9">12×9m</button>
+              <button class="mini-chip" data-size="20x15">20×15m</button>
+              <button class="mini-chip" data-size="30x20">30×20m</button>
+              <button class="mini-chip" id="fitBoundsBtn" title="지금 그린 방에 맞춰 도면 크기를 자동으로 맞춥니다">방에 맞게 자동</button>
+            </div>
+            <p class="legend">1칸 = 10cm. 가로·세로를 바꾸면 도면 종이가 그 크기로 바뀌어요.</p>
+          </div>
+
+          <div class="section">
+            <div class="sec-head"><h3>방 그리기</h3><span class="sec-hint">종류를 고르고 캔버스를 드래그</span></div>
+            <div class="room-types" id="roomTypes"></div>
+            <button class="btn wide primary" id="drawRoomBtn" data-tool="room">⬛ 방 그리기 시작</button>
+          </div>
+
+          <div class="section">
+            <div class="sec-head"><h3>문 · 창문</h3><span class="sec-hint">벽을 눌러 놓기</span></div>
+            <div class="two">
+              <button class="btn" data-tool="door">🚪 방문</button>
+              <button class="btn" data-tool="window">🪟 창문</button>
+            </div>
+            <button class="btn wide entrance-btn" data-tool="entrance" title="집 바깥 벽에 현관문 놓기">🚪 현관문 놓기 <em>현관</em></button>
+          </div>
+
+          <div class="section">
+            <div class="sec-head"><h3>가구 · 소품 (실측 cm)</h3><span class="sec-hint">누르면 도면에 배치 · R 회전</span></div>
+            <div id="palette"></div>
+          </div>
         </div>
-        <div class="alert-box" id="alertBox"></div>
-        <h4 class="sum-h">대지(도면) 크기</h4>
-        <div class="room-row" style="cursor:default">
-          <span class="sw" style="background:#e2e8f0"></span>
-          <span class="rn" id="boundsName">도면 종이</span>
-          <span class="rd" id="boundsDims">1200 × 1000 cm</span>
-          <span class="ra" id="boundsArea">120.0㎡ · 36.3평</span>
+
+        <!-- 탭 2: 맞춤 제안 -->
+        <div class="tab-body" id="tab-suggest" data-tabbody="suggest">
+          <div class="sec-head">
+            <h3 id="suggestTitle">🛋️ 공간별 맞춤 가구·소품 제안</h3>
+          </div>
+          <p class="suggest-intro">지금 그린 방의 종류와 남은 바닥 면적, 이미 배치한 가구를 보고 <strong>실제 cm 크기</strong>로 어울리는 가구·소품을 추천합니다.<br>추천 상품에는 <strong>구매 링크</strong>가 함께 있어요.</p>
+          <div class="suggest-list" id="suggestList"></div>
+          <div class="suggest-foot">💡 가격대는 일반적인 시중 가격을 참고한 <strong>예상 범위</strong>이고, 링크는 해당 상품의 검색 결과로 연결됩니다. 제휴 ID를 넣으면 추적 링크로 바뀝니다(<code>HOMEPLAN_CONFIG.shop</code>).</div>
         </div>
-        <h4 class="sum-h">방별 면적 <span class="cnt" id="roomCount"></span></h4>
-        <div id="roomList"></div>
-        <h4 class="sum-h">배치한 가구·소품 <span class="cnt" id="itemCount"></span></h4>
-        <div id="itemList"></div>
-        <h4 class="sum-h">📷 위치별 사진 핀 <span class="cnt" id="pinCount"></span></h4>
-        <div id="pinList"></div>
+
+        <!-- 탭 3: 도면 요약 -->
+        <div class="tab-body" id="tab-summary" data-tabbody="summary">
+          <div class="total-card">
+            <span class="n" id="totalArea">0㎡</span>
+            <span class="p" id="totalPyeong">0평</span>
+            <span class="sub" id="totalSub">방 0개 · 가구 0개</span>
+          </div>
+          <div class="alert-box" id="alertBox"></div>
+          <h4 class="sum-h">대지(도면) 크기</h4>
+          <div class="room-row" style="cursor:default">
+            <span class="sw" style="background:#cbd5e1"></span>
+            <span class="rn" id="boundsName">도면 종이</span>
+            <span class="rd" id="boundsDims">1200 × 900 cm</span>
+            <span class="ra" id="boundsArea">108.0㎡ · 32.7평</span>
+          </div>
+          <h4 class="sum-h">방별 면적 <span class="cnt" id="roomCount"></span></h4>
+          <div id="roomList"></div>
+          <h4 class="sum-h">배치한 가구·소품 <span class="cnt" id="itemCount"></span></h4>
+          <div id="itemList"></div>
+          <h4 class="sum-h">📷 위치별 사진 핀 <span class="cnt" id="pinCount"></span></h4>
+          <div id="pinList"></div>
+        </div>
       </div>
     </aside>
   </main>
+</div>
+
+<!-- ───── 초기화 모달 ───── -->
+<div class="modal" id="resetModal" hidden role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card reset-card">
+    <div class="modal-head">
+      <div>
+        <h2 id="resetTitle">도면 초기화</h2>
+        <p>지금 작업은 <strong>실행취소(↶)</strong>로 언제든 되돌릴 수 있어요.</p>
+      </div>
+      <button class="btn ghost" id="resetCloseBtn" aria-label="닫기">✕</button>
+    </div>
+
+    <div class="reset-grid">
+      <div class="reset-opt">
+        <button class="reset-choice" id="resetBlankBtn">
+          <span class="ro-ico">🧹</span>
+          <span class="ro-t">
+            <strong>빈 도면으로 초기화</strong>
+            <span>방 · 문 · 창문 · 가구 · 사진 핀을 모두 지우고 처음부터 그려요</span>
+          </span>
+        </button>
+        <div class="reset-size">
+          <div class="field"><label for="resetW">가로 (m)</label><input type="number" id="resetW" min="4" max="200" step="1" value="12" inputmode="numeric"></div>
+          <span class="size-x">×</span>
+          <div class="field"><label for="resetH">세로 (m)</label><input type="number" id="resetH" min="4" max="200" step="1" value="9" inputmode="numeric"></div>
+          <button class="mini-chip" id="resetKeepSize" title="지금 도면 크기를 그대로 씁니다">현재 크기 그대로</button>
+          <span class="reset-area" id="resetAreaText">108㎡ · 32.7평</span>
+        </div>
+        <div class="quick-sizes" id="resetQuickSizes">
+          <button class="mini-chip" data-size="6x5">6×5m 원룸</button>
+          <button class="mini-chip" data-size="9x8">9×8m · 22평</button>
+          <button class="mini-chip" data-size="12x9">12×9m · 84㎡</button>
+          <button class="mini-chip" data-size="20x15">20×15m</button>
+        </div>
+        <p class="reset-note">도면 크기는 그대로 두거나 위에서 바꿀 수 있어요.</p>
+      </div>
+
+      <button class="reset-opt sample" id="resetSampleBtn">
+        <span class="ro-ico">🏠</span>
+        <span class="ro-t">
+          <strong>기본 샘플 다시 불러오기</strong>
+          <span>현관문이 있는 84㎡ 아파트 샘플(방 10 · 가구 22)을 처음 상태로 되돌려요</span>
+        </span>
+      </button>
+    </div>
+  </div>
 </div>
 
 <!-- ───── 프리셋 모달 ───── -->
@@ -188,9 +269,24 @@
   </div>
 </div>
 
+<!-- ───── 이 방 가구 구매 목록 ───── -->
+<div class="modal" id="shopModal" hidden role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+  <div class="modal-backdrop" data-shop-close="1"></div>
+  <div class="modal-card shop-card">
+    <div class="modal-head">
+      <div>
+        <h2 id="shopTitle">🛍️ 이 방 가구 구매 목록</h2>
+        <p id="shopSub">배치한 가구의 예상 가격대와 구매 링크를 한 번에 확인하세요.</p>
+      </div>
+      <button class="btn ghost" id="shopCloseBtn" aria-label="닫기">✕</button>
+    </div>
+    <div id="shopList" class="shop-list"></div>
+    <p class="shop-note">가격은 일반적인 시중 가격을 참고한 <strong>예상 범위</strong>이며, 링크는 해당 상품의 검색 결과입니다. 제휴 ID를 등록하면 추적 링크로 바뀝니다.</p>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importInput" accept=".json,application/json,application/octet-stream" hidden>
-<!-- 위치별 사진 핀: 휴대폰에서는 후면 카메라(capture)로 바로 찍고, PC에서는 파일 선택 -->
 <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
 
 <!-- 사진 크게 보기 모달 -->
