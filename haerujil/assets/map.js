@@ -97,18 +97,8 @@
     $("#baseToggle") && Array.prototype.forEach.call($("#baseToggle").querySelectorAll("button"), function (b) {
       b.classList.toggle("is-active", b.dataset.base === st.base);
       b.onclick = function () {
-        st.base = b.dataset.base;
-        try { localStorage.setItem("hj.mapBase", JSON.stringify(st.base)); } catch (err) {}
-        Array.prototype.forEach.call($("#baseToggle").querySelectorAll("button"), function (x) {
-          x.classList.toggle("is-active", x === b);
-        });
-        if (st.base === "osm") {
-          if (map.hasLayer(layers.sat)) map.removeLayer(layers.sat);
-          layers.osm.addTo(map);
-        } else {
-          if (map.hasLayer(layers.osm)) map.removeLayer(layers.osm);
-          layers.sat.addTo(map);
-        }
+        try { localStorage.setItem("hj.mapBase", JSON.stringify(b.dataset.base)); } catch (err) {}
+        applyBase(b.dataset.base);
       };
     });
 
@@ -116,6 +106,7 @@
     booted = true;
     bindTapFallback();
     bindControls();
+    applyBase(pendingBase || st.base);
     setTimeout(function () { if (map) map.invalidateSize({ animate: false }); }, 60);
     setTimeout(function () { if (map) { map.invalidateSize({ animate: false }); applyPendingView(); } }, 320);
   }
@@ -146,6 +137,31 @@
         pickPoint(ll.lat, ll.lng);
       }, 320);
     }, { passive: true });
+  }
+
+  /* 위성지도 ↔ 일반지도 */
+  var pendingBase = null;
+  function applyBase(base) {
+    if (opts && opts.state) opts.state.base = base;
+    if (!map) { pendingBase = base; return; }
+    pendingBase = null;
+    if (base === "osm") {
+      if (map.hasLayer(layers.sat)) map.removeLayer(layers.sat);
+      layers.osm.addTo(map);
+    } else {
+      if (map.hasLayer(layers.osm)) map.removeLayer(layers.osm);
+      layers.sat.addTo(map);
+    }
+    var box = $("#baseToggle");
+    if (box) Array.prototype.forEach.call(box.querySelectorAll("button"), function (x) {
+      x.classList.toggle("is-active", x.dataset.base === base);
+    });
+  }
+
+  function setBase(base) {
+    if (base !== "osm") base = "sat";
+    if (!ensure() || !map) { applyBase(base); return; }
+    applyBase(base);
   }
 
   function bindControls() {
@@ -242,17 +258,36 @@
       ? "가까운 지점 " + near.spot.name + " " + (near.km < 1 ? near.km.toFixed(2) : near.km.toFixed(1)) + "km"
       : "";
 
-    /* 탭한 좌표 그대로를 주인공으로 — 가까운 프리셋 이름으로 바꾸지 않습니다. */
-    var ctx = { lat: lat, lon: lon, coords: coordTxt, name: title || coordTxt, nearTxt: nearTxt, title: title || "" };
+    var ctx = {
+      lat: lat, lon: lon, coords: coordTxt, title: title || "",
+      name: title || "선택한 위치", coordsLine: coordTxt,
+      nearTxt: nearTxt, loading: true, model: null, error: ""
+    };
 
-    showPanel(Object.assign({ loading: true }, ctx));
+    showPanel(ctx);
     setTimeout(function () { revealPoint(lat, lon); }, 30);
 
+    /* 역지오코딩으로 "부산광역시 기장군" 같은 한국어 지명을 붙입니다 */
+    A.reverseGeocode(lat, lon).then(function (r) {
+      if (!r) return;
+      if (!ctx.title) {
+        if (r.area) ctx.name = r.area;
+        else if (r.name) ctx.name = r.name;
+        var extra = r.name && r.name !== ctx.name ? r.name : "";
+        ctx.coordsLine = (extra ? extra + " · " : "") + coordTxt;
+      }
+      showPanel(ctx);
+    });
+
     A.load(lat, lon, opts.state.date).then(function (m) {
-      showPanel(Object.assign({ model: m }, ctx));
+      ctx.model = m;
+      ctx.loading = false;
+      showPanel(ctx);
       setTimeout(function () { revealPoint(lat, lon); }, 30);
     }).catch(function () {
-      showPanel(Object.assign({ error: "이 위치의 예보를 불러오지 못했습니다." }, ctx));
+      ctx.loading = false;
+      ctx.error = "이 위치의 예보를 불러오지 못했습니다.";
+      showPanel(ctx);
     });
   }
 
@@ -278,7 +313,7 @@
 
     var head = '<div class="map-panel-head"><div style="min-width:0">' +
       '<h3>📍 ' + HJ.esc(ctx.name) + "</h3>" +
-      (ctx.title ? '<div class="mp-coord">' + HJ.esc(ctx.coords) + "</div>" : "") +
+      '<div class="mp-coord">' + HJ.esc(ctx.coordsLine || ctx.coords) + "</div>" +
       (ctx.nearTxt ? '<div class="mp-sub">' + HJ.esc(ctx.nearTxt) + "</div>" : "") +
       '</div><button class="icon-btn" type="button" id="mpClose" aria-label="닫기">✕</button></div>';
 
@@ -287,7 +322,7 @@
     } else if (ctx.error) {
       panel.innerHTML = head + '<div class="error-box">' + HJ.esc(ctx.error) + "</div>" +
         '<div class="hero-actions" style="margin-top:10px">' +
-          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🌊 이 위치 바다 정보 보기</button>' +
+          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🧭 이 위치의 해루질 정보 보기</button>' +
           '<button class="btn btn-ghost btn-sm" id="mpRetry" type="button">↻ 다시 조회</button>' +
         "</div>";
       var retry = $("#mpRetry");
@@ -320,7 +355,7 @@
           "만조 " + (nextHigh ? nextHigh.hhmm : "-") +
         "</div>" +
         '<div class="hero-actions">' +
-          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🌊 이 위치 바다 정보 보기</button>' +
+          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🧭 이 위치의 해루질 정보 보기</button>' +
           '<button class="btn btn-ghost btn-sm" id="mpFav" type="button">' + (fav ? "★ 저장됨" : "☆ 즐겨찾기 저장") + "</button>" +
           '<button class="btn btn-ghost btn-sm" id="mpCatch" type="button">🐟 조과 기록</button>' +
         "</div>";
@@ -331,9 +366,10 @@
 
     var openSea = $("#mpOpenSea");
     if (openSea) openSea.onclick = function () {
-      HJ.setSpotFromPoint(ctx.lat, ctx.lon);
+      HJ.setSpotFromPoint(ctx.lat, ctx.lon, ctx.title || (ctx.name !== "선택한 위치" ? ctx.name : undefined), ctx.coordsLine);
       panel.hidden = true;
       HJ.setView("sea");
+      HJ.toast("이 위치의 해루질 정보를 불러옵니다.");
     };
 
     var favBtn = $("#mpFav");
@@ -405,6 +441,7 @@
   window.HJ_MAP = {
     init: init,
     ensure: ensure,
+    setBase: setBase,
     flyTo: flyTo,
     highlight: highlight,
     refresh: refresh,

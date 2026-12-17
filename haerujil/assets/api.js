@@ -621,12 +621,17 @@ window.HJ_API = (function () {
       var a = r.address || {};
       var name = a.village || a.hamlet || a.neighbourhood || a.quarter || a.suburb ||
         a.town || a.city_district || a.borough || r.name || "";
-      var parts = [];
-      [a.province || a.state, a.city || a.town || a.municipality || a.county,
-        a.city_district || a.borough || a.suburb].forEach(function (p) {
-        if (p && parts.indexOf(p) === -1 && p !== name) parts.push(p);
-      });
-      return { name: name, area: parts.join(" "), full: r.display_name || "" };
+
+      /* display_name에서 "대한민국"·우편번호를 빼고 시·도 → 시·군·구 순으로 2단계만 */
+      var parts = String(r.display_name || "").split(",").map(function (s) { return s.trim(); })
+        .filter(function (p) { return p && !/^\d{4,6}$/.test(p) && !/대한민국|South Korea|Korea/.test(p); });
+      parts.reverse();
+      var admin = parts.filter(function (p) { return p !== name; }).slice(0, 2).join(" ");
+      if (!admin) {
+        admin = [a.province || a.state, a.city || a.town || a.municipality || a.county]
+          .filter(Boolean).filter(function (p, i, arr) { return arr.indexOf(p) === i; }).join(" ");
+      }
+      return { name: name, area: admin, full: r.display_name || "" };
     }).catch(function () { return null; });
   }
 

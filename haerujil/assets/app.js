@@ -233,6 +233,15 @@
     }, false);
   }
 
+  /* 장소 미정 — 옆의 핀 버튼은 GPS를 강제하지 않고 지도에서 고르는 화면을 엶니다 */
+  function openMapPicker() {
+    setView("map");
+    if (window.HJ_MAP) {
+      window.HJ_MAP.setBase("sat");
+      setTimeout(function () { window.HJ_MAP.refresh(); }, 60);
+    }
+  }
+
   /* ---------------- loading ---------------- */
   function load(showSpinner) {
     if (state.loading) return;
@@ -716,6 +725,21 @@
     if (window.HJ_MAP) window.HJ_MAP.flyTo(s.lat, s.lon, s.kind === "바다" ? 14 : 13);
   }
 
+  /* 프리셋 스팟의 짧은 지역명을 정식 주소로 ("부산 기장" → "부산광역시 기장군") */
+  var AREA_FULL = {
+    "부산 기장": "부산광역시 기장군", "부산 수영": "부산광역시 수영구", "부산 해운대": "부산광역시 해운대구",
+    "경남 거제": "경상남도 거제시", "경남 남해": "경상남도 남해군", "경남 통영": "경상남도 통영시",
+    "경북 울진": "경상북도 울진군", "경북 포항": "경상북도 포항시",
+    "강원 강릉": "강원특별자치도 강릉시", "강원 삼척": "강원특별자치도 삼척시",
+    "강원 속초": "강원특별자치도 속초시", "강원 양양": "강원특별자치도 양양군",
+    "경기 화성": "경기도 화성시", "인천 강화": "인천광역시 강화군", "인천 중구": "인천광역시 중구",
+    "전남 신안": "전라남도 신안군", "전남 여수": "전라남도 여수시", "전남 완도": "전라남도 완도군",
+    "전북 군산": "전북특별자치도 군산시", "전북 부안": "전북특별자치도 부안군",
+    "제주 제주시": "제주특별자치도 제주시",
+    "충남 보령": "충청남도 보령시", "충남 서천": "충청남도 서천군", "충남 태안": "충청남도 태안군"
+  };
+  function fullArea(a) { return AREA_FULL[a] || a; }
+
   /* 내장 색인 + 프리셋 스팟 */
   function localMatches(q) {
     var t = q.trim().replace(/\s+/g, "").toLowerCase();
@@ -724,7 +748,7 @@
       var hay = (s.name + s.area + s.region + s.targets.join(" ")).replace(/\s+/g, "").toLowerCase();
       return hay.indexOf(t) !== -1;
     }).slice(0, 6).map(function (s) {
-      return { name: s.name, area: s.area + " · 바다", kind: "바다", lat: s.lat, lon: s.lon, id: s.id, source: "spot" };
+      return { name: s.name, area: fullArea(s.area) + " · 바다", kind: "바다", lat: s.lat, lon: s.lon, id: s.id, source: "spot" };
     });
   }
 
@@ -938,7 +962,7 @@
     renderDateChips();
     renderSavedPoints();
 
-    $("#gpsBtn").onclick = gps;
+    $("#gpsBtn").onclick = openMapPicker;
 
     /* PWA 설치 버튼 */
     var deferredPrompt = null;
