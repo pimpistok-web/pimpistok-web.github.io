@@ -107,7 +107,14 @@
     bindControls();
     applyBase(pendingBase || st.base);
     setTimeout(function () { if (map) map.invalidateSize({ animate: false }); }, 60);
-    setTimeout(function () { if (map) { map.invalidateSize({ animate: false }); applyPendingView(); } }, 320);
+    setTimeout(function () {
+      if (!map) return;
+      map.invalidateSize({ animate: false });
+      applyPendingView();
+      /* 숨겨진 탭에서 만들어졌을 때 타일 격자가 어긋나 빈 화면이 남는 경우가 있어
+         현재 중심을 한 번 다시 잡아 타일을 확실히 다시 그립니다. */
+      map.setView(map.getCenter(), map.getZoom(), { animate: false });
+    }, 320);
   }
 
   /* 탭 클릭·터치가 Leaflet 기본 처리에서 빠져도 한 번 더 잡아 줍니다. */
@@ -304,12 +311,14 @@
   }
 
   /* ---------------- panel ---------------- */
-  function showPanel(ctx) {
+  function showPanel(ctx, keepScroll) {
     var panel = $("#mapPanel");
     if (!panel) return;
+    var wasHidden = panel.hidden;
     panel.hidden = false;
 
-    var head = '<div class="map-panel-head"><div style="min-width:0">' +
+    var head = '<div class="mp-grab" aria-hidden="true"></div>' +
+      '<div class="map-panel-head"><div style="min-width:0">' +
       '<h3>📍 ' + HJ.esc(ctx.name) + "</h3>" +
       '<div class="mp-coord">' + HJ.esc(ctx.coordsLine || ctx.coords) + "</div>" +
       (ctx.nearTxt ? '<div class="mp-sub">' + HJ.esc(ctx.nearTxt) + "</div>" : "") +
@@ -319,7 +328,7 @@
       panel.innerHTML = head + '<div class="status"><span class="spinner"></span> 이 위치의 수온·파고·바람·물때를 조회하는 중…</div>';
     } else if (ctx.error) {
       panel.innerHTML = head + '<div class="error-box">' + HJ.esc(ctx.error) + "</div>" +
-        '<div class="hero-actions" style="margin-top:10px">' +
+        '<div class="mp-actions">' +
           '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🧭 이 위치의 해루질 정보 보기</button>' +
           '<button class="btn btn-ghost btn-sm" id="mpRetry" type="button">↻ 다시 조회</button>' +
         "</div>";
@@ -329,16 +338,36 @@
       var m = ctx.model;
       var s = m.summary;
       var fav = HJ.isFav(ctx.lat, ctx.lon);
-      var nextLow = m.tide && m.tide.lows.length ? m.tide.lows[0] : null;
-      var nextHigh = m.tide && m.tide.highs.length ? m.tide.highs[0] : null;
+      var windows = m.windows || [];
+      var lows = (m.tide && m.tide.lows) || [];
+      var highs = (m.tide && m.tide.highs) || [];
+
+      /* 골든타임: 간조 전후 90분 — 가장 가까운 구간을 크게, 나머지는 작게 */
+      var goldHtml = "";
+      if (windows.length) {
+        goldHtml = '<div class="mp-gold">' +
+          '<span class="mp-gold-ico">' + (windows[0].isNight ? "🔦" : "🪣") + "</span>" +
+          '<span class="mp-gold-txt"><b>골든타임 ' + windows[0].start + " ~ " + windows[0].end + "</b>" +
+          '<i>간조 ' + windows[0].lowTime + " (" + windows[0].lowCm + "cm)" +
+          (windows.length > 1 ? " · 다음 " + windows[1].start + "~" + windows[1].end : "") + "</i></span>" +
+          "</div>";
+      }
+
+      var lowHtml = '<div class="mp-tide-row"><span class="t-low">▼ 간조</span><span>' +
+        (lows.length ? lows.slice(0, 3).map(function (e) { return e.hhmm + " <b>" + e.cm + "</b>cm"; }).join(" · ") : "정보 없음") +
+        "</span></div>";
+      var highHtml = '<div class="mp-tide-row"><span class="t-high">▲ 만조</span><span>' +
+        (highs.length ? highs.slice(0, 3).map(function (e) { return e.hhmm + " <b>" + e.cm + "</b>cm"; }).join(" · ") : "정보 없음") +
+        "</span></div>";
 
       panel.innerHTML = head +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+        '<div class="mp-badges">' +
           '<span class="badge ' + m.safety.cls + '">' + HJ.esc(m.safety.label) + " " + m.safety.score + "점</span>" +
-          (m.tideClass.label ? '<span class="badge tide">' + HJ.esc(m.tideClass.label) +
+          (m.tideClass.label ? '<span class="badge tide">🌊 ' + HJ.esc(m.tideClass.label) +
             (m.tideClass.rangeCm ? " · " + m.tideClass.rangeCm + "cm" : "") + "</span>" : "") +
           '<span class="badge tide">' + HJ.esc(A.fmtDayLabel(m.date)) + "</span>" +
         "</div>" +
+        goldHtml +
         '<div class="mp-metrics">' +
           mpMetric("기온", (s.tmax !== null ? Math.round(s.tmax) : "-") + "°") +
           mpMetric("수온", (s.sst !== null ? s.sst.toFixed(1) : "-") + "°") +
@@ -347,18 +376,21 @@
           mpMetric("파주기", (s.period !== null ? s.period.toFixed(0) : "-") + "s") +
           mpMetric("기압", (s.press !== null ? Math.round(s.press) : "-")) +
         "</div>" +
-        '<div class="mp-sub" style="margin-bottom:10px">' +
-          "바람 " + HJ.esc(A.windDirName(s.windDir)) + "풍 · 최대 " + (s.windMax !== null ? s.windMax.toFixed(1) : "-") + "m/s · " +
-          "간조 " + (nextLow ? nextLow.hhmm + " (" + nextLow.cm + "cm)" : "-") + " · " +
-          "만조 " + (nextHigh ? nextHigh.hhmm : "-") +
+        '<div class="mp-tide">' + lowHtml + highHtml +
+          '<div class="mp-tide-row"><span class="t-wind">💨 바람</span><span>' +
+            HJ.esc(A.windDirName(s.windDir)) + "풍 · 최대 " + (s.windMax !== null ? s.windMax.toFixed(1) : "-") + "m/s" +
+          "</span></div>" +
         "</div>" +
-        '<div class="hero-actions">' +
-          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🧭 이 위치의 해루질 정보 보기</button>' +
+        '<div class="mp-actions">' +
+          '<button class="btn btn-primary btn-sm mp-wide" id="mpOpenSea" type="button">🧭 이 위치의 해루질 정보 보기</button>' +
           '<button class="btn btn-ghost btn-sm btn-cctv" id="mpCctv" type="button">📹 인근 CCTV</button>' +
           '<button class="btn btn-ghost btn-sm" id="mpFav" type="button">' + (fav ? "★ 저장됨" : "☆ 즐겨찾기 저장") + "</button>" +
           '<button class="btn btn-ghost btn-sm" id="mpCatch" type="button">🐟 조과 기록</button>' +
         "</div>";
     }
+
+    if (wasHidden) panel.scrollTop = 0;
+    else if (!keepScroll) panel.scrollTop = 0;
 
     var close = $("#mpClose");
     if (close) close.onclick = function () { panel.hidden = true; };
