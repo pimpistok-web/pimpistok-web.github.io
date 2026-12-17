@@ -58,8 +58,15 @@
        시·군별로 묶어 칩으로 보여 줌. 지금 지점의 권역을 자동으로 골라 둠.
      - 네이버 지도·카카오맵 좌표 링크, 국립해양조사원 바다누리(해무 CCTV·관측 지도) 추가.
    • 새 버전을 배포하면 CACHE 이름을 올려 주세요.
+   ------------------------------------------------------------------
+   2026-12-17 (v1.8.0)
+   • 인근 실시간 CCTV 중계 준비: assets/cctv-live.js 추가.
+     data.js의 CCTV_WORKER에 중계 서버 주소를 넣으면, 「인근 CCTV」 시트 맨 위에
+     선택한 지점 주변 도로 CCTV 목록이 뜨고 누르면 앱 안에서 바로 재생됩니다.
+     비어 있으면 아무 것도 하지 않아 지금 화면 그대로 동작합니다.
+   • 새 버전을 배포하면 CACHE 이름을 올려 주세요.
    ------------------------------------------------------------------ */
-const CACHE = "haerujil-v1.7.0";
+const CACHE = "haerujil-v1.8.0";
 const CORE = [
   "./",
   "./index.html",
@@ -73,6 +80,7 @@ const CORE = [
   "./assets/api.js",
   "./assets/map.js",
   "./assets/cctv.js",
+  "./assets/cctv-live.js",
   "./assets/app.js",
   "./assets/catchlog.js",
   "./assets/timer.js",
