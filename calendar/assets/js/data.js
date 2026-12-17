@@ -753,7 +753,22 @@
     "Spring Festival": { ko: "춘절", ja: "春節", zh: "春节", es: "Año Nuevo chino" },
     "Mid-Autumn Festival": { ko: "중추절", ja: "中秋節", zh: "中秋节", es: "Festival del Medio Otoño" },
     "Dragon Boat Festival": { ko: "단오절", ja: "端午節", zh: "端午节", es: "Festival del Barco Dragón" },
-    "Qingming Festival": { ko: "청명절", ja: "清明節", zh: "清明节", es: "Festival Qingming" }
+    "Qingming Festival": { ko: "청명절", ja: "清明節", zh: "清明节", es: "Festival Qingming" },
+    "World Children's Day": { ko: "세계 어린이날", ja: "世界こどもの日", zh: "世界儿童节", es: "Día Mundial del Niño" },
+    "German Unity Day": { ko: "독일 통일의 날", ja: "ドイツ統一の日", zh: "德国统一日", es: "Día de la Unidad Alemana" },
+    "Christmas Eve": { ko: "크리스마스 이브", ja: "クリスマス・イブ", zh: "平安夜", es: "Nochebuena" },
+    "New Year's Eve": { ko: "연말 (12/31)", ja: "大晦日", zh: "跨年夜", es: "Nochevieja" },
+    "National Holiday": { ko: "국경일", ja: "祝日", zh: "国庆日", es: "Fiesta nacional" },
+    "Day of the Dead": { ko: "망자의 날", ja: "死者の日", zh: "亡灵节", es: "Día de Muertos" },
+    "All Souls' Day": { ko: "위령의 날", ja: "死者の日", zh: "追思亡者节", es: "Día de los Difuntos" },
+    "Saint Nicholas Day": { ko: "성 니콜라우스 축일", ja: "聖ニコラウスの日", zh: "圣尼古拉节", es: "San Nicolás" },
+    "Carnival Monday": { ko: "카니발 월요일", ja: "カーニバル月曜日", zh: "狂欢节星期一", es: "Lunes de Carnaval" },
+    "Rose Monday": { ko: "장미의 월요일", ja: "ローゼンモンターク", zh: "玫瑰星期一", es: "Lunes de las Rosas" },
+    "Independence Movement Day": { ko: "삼일절", ja: "三一節", zh: "三一节", es: "Día del Movimiento por la Independencia" },
+    "Hangul Day": { ko: "한글날", ja: "ハングルの日", zh: "韩文节", es: "Día del Hangul" },
+    "Seollal (Lunar New Year)": { ko: "설날", ja: "旧正月", zh: "春节", es: "Año Nuevo lunar" },
+    "Chuseok (Korean Thanksgiving)": { ko: "추석", ja: "秋夕", zh: "秋夕", es: "Chuseok" },
+    "Memorial Day (Korea)": { ko: "현충일", ja: "顕忠日", zh: "显忠日", es: "Día de los Caídos" }
   };
 
   /* ---------------- auto detection ---------------- */
