@@ -21,6 +21,13 @@
   --gold: #fbbf24;
   --gold-soft: rgba(251, 191, 36, .16);
   --gold-line: rgba(251, 191, 36, .38);
+  /* 조위 곡선 골든타임 밴드 — 어두운 화면에서도 금색이 바로 보이게 */
+  --gt-grad-top: rgba(251, 191, 36, .34);
+  --gt-grad-mid: rgba(251, 191, 36, .24);
+  --gt-grad-bot: rgba(245, 158, 11, .12);
+  --gt-base: rgba(70, 42, 4, .72);
+  --gt-edge: rgba(251, 191, 36, .85);
+  --gt-bar: #fbbf24;
   --good: #34d399;
   --good-soft: rgba(52, 211, 153, .14);
   --fair: #38bdf8;
@@ -62,6 +69,13 @@ html[data-theme="light"] {
   --gold: #b45309;
   --gold-soft: rgba(180, 83, 9, .13);
   --gold-line: rgba(180, 83, 9, .32);
+  /* 조위 곡선 골든타임 밴드 — 흰 배경에서 읽히는 진한 앰버 */
+  --gt-grad-top: rgba(217, 119, 6, .24);
+  --gt-grad-mid: rgba(217, 119, 6, .16);
+  --gt-grad-bot: rgba(217, 119, 6, .08);
+  --gt-base: rgba(255, 252, 245, 0);
+  --gt-edge: rgba(180, 83, 9, .8);
+  --gt-bar: #d97706;
   --good: #059669;
   --good-soft: rgba(5, 150, 105, .1);
   --fair: #0284c7;
