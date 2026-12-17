@@ -88,7 +88,6 @@
     (st.base === "osm" ? layers.osm : layers.sat).addTo(map);
 
     buildSpotLayer();
-    placeSelected(st.spot.lat, st.spot.lon, false);
 
     map.on("click", function (e) {
       pickPoint(e.latlng.lat, e.latlng.lng);
@@ -251,7 +250,6 @@
     var coordTxt = lat.toFixed(5) + ", " + lon.toFixed(5);
     picked = L.marker([lat, lon], { icon: pickedIcon(), zIndexOffset: 600 }).addTo(map);
     picked.bindTooltip("선택한 위치 " + coordTxt, { direction: "top", offset: [0, -28] });
-    placeSelected(lat, lon, false);
 
     var near = D.nearestSpot(lat, lon);
     var nearTxt = (near && isFinite(near.km))
@@ -299,7 +297,7 @@
     var size = map.getSize();
     var pt = map.latLngToContainerPoint([lat, lon]);
     var visibleBottom = size.y - panelH - 24;
-    var target = Math.max(60, visibleBottom * 0.5);   // 보이는 영역의 절반 쯤에 핀을 둔다
+    var target = Math.max(96, visibleBottom * 0.55);   // 상단 안내·줌 버튼에 가리지 않게 핀을 아래쪽에
     if (pt.y > visibleBottom || pt.y < 40) {
       map.panBy([0, Math.round(pt.y - target)], { animate: true });
     }
