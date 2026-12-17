@@ -534,6 +534,8 @@ window.HJ_API = (function () {
   /* ---------------- 지오코딩 ---------------- */
   var KIND_KR = {
     beach: "해변", harbour: "항구", marina: "항구", mooring: "항구", bay: "만",
+    breakwater: "방파제", groyne: "방파제", pier: "선착장", jetty: "선착장", quay: "선착장",
+    lighthouse: "항구",
     island: "섬", islet: "섬", cape: "곶", point: "곶", strait: "해협",
     village: "마을", hamlet: "마을", town: "읍·면", city: "시", municipality: "시·군",
     county: "군", suburb: "동네", quarter: "동네", neighbourhood: "동네", locality: "동네",
@@ -546,13 +548,13 @@ window.HJ_API = (function () {
 
   function normKo(s) {
     var t = String(s || "").toLowerCase().replace(/[\s\-·.,()]/g, "");
-    t = t.replace(/(해수욕장|해수욕|해변|항구|항|포구)$/, "");
+    t = t.replace(/(해수욕장|해수욕|해변|방파제|선착장|등대|갯바위|항구|항|포구)$/, "");
     t = t.replace(/(특별자치도|특별시|광역시|시|군|구|읍|면|동|리)$/, "");
     return t;
   }
 
   /* ---- 검색어 다듬기: '축산항' → '축산' 처럼 해안 접미사를 뗀 후보도 함께 시도 ---- */
-  var COAST_SUFFIX = /(해수욕장|해수욕|해수장|해변|해빈|백사장|방파제|선착장|포구|항구|어항|항|포|리|동|읍|면)$/;
+  var COAST_SUFFIX = /(해수욕장|해수욕|해수장|해변|해빈|백사장|방파제|선착장|등대|갯바위|포구|항구|어항|항|포|리|동|읍|면)$/;
 
   function searchCandidates(q) {
     var s = String(q || "").replace(/\s+/g, " ").trim();
@@ -573,6 +575,12 @@ window.HJ_API = (function () {
     } else {
       push(t);
     }
+    /* '축산항 방파제'처럼 접미사가 둘 붙은 검색어는 한 번 더 뗀다 (→ 축산) */
+    var m2 = t.match(COAST_SUFFIX);
+    if (m2) {
+      var t2 = t.slice(0, t.length - m2[0].length).trim();
+      if (t2 && t2 !== t && t2.length >= 2) push(t2);
+    }
     return out.slice(0, 4);
   }
 
@@ -580,8 +588,10 @@ window.HJ_API = (function () {
   function kindFromName(name, fallback) {
     var n = String(name || "");
     if (/(해수욕장|해수욕|해변|해빈|백사장)$/.test(n)) return "해변";
+    if (/방파제$/.test(n)) return "방파제";
+    if (/선착장$/.test(n)) return "선착장";
     if (/(항구|어항|항|포구)$/.test(n)) return "항구";
-    if (/(등대|방파제|선착장)$/.test(n)) return "항구";
+    if (/(등대|갯바위)$/.test(n)) return "항구";
     if (/(읍|면)$/.test(n)) return "읍·면";
     if (/(동|리)$/.test(n)) return "동네";
     return fallback || "지명";

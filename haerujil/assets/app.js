@@ -785,7 +785,8 @@
       return;
     }
 
-    var ico = { "해변": "🏖", "항구": "⛵", "섬": "🏝", "마을": "🏘", "동네": "🏘", "행정": "🗺", "바다": "🌊" };
+    var ico = { "해변": "🏖", "항구": "⛵", "섬": "🏝", "마을": "🏘", "동네": "🏘", "행정": "🗺", "바다": "🌊",
+      "방파제": "🌊", "선착장": "⛴" };
     var html = "";
     if (opts.searching && !items.length) {
       html = '<div style="padding:12px;font-size:13px;color:var(--muted)"><span class="spinner"></span> ‘' + esc(opts.query || "") + "’ 찾는 중…</div>";
@@ -878,7 +879,10 @@
   }
 
   function indexMatches(q) {
-    return window.HJ_PLACES_SEARCH ? window.HJ_PLACES_SEARCH.search(q, 8) : [];
+    if (!window.HJ_PLACES_SEARCH) return [];
+    var t = String(q || "").replace(/[\s\-·.,()]/g, "");
+    var kindOnly = /^(방파제|선착장|항구|어항|포구|해변|해수욕장|섬|마을|동네)$/.test(t);
+    return window.HJ_PLACES_SEARCH.search(q, kindOnly ? 10 : 8);
   }
 
   function dedupeResults(list) {
@@ -900,12 +904,14 @@
     /* 검색어 끝이 '항/포/해수욕장/동/리'면 그 종류를 먼저 보여 줍니다 */
     var wantKind = "";
     if (/(해수욕장|해수욕|해변)$/.test(t)) wantKind = "해변";
-    else if (/(항구|어항|항|포구|포|방파제)$/.test(t)) wantKind = "항구";
+    else if (/방파제$/.test(t)) wantKind = "방파제";
+    else if (/선착장$/.test(t)) wantKind = "선착장";
+    else if (/(항구|어항|항|포구|포)$/.test(t)) wantKind = "항구";
     else if (/(읍|면)$/.test(t)) wantKind = "읍·면";
     else if (/(동|리)$/.test(t)) wantKind = "동네";
     function normName(x) {
       return String(x || "").toLowerCase().replace(/[\s\-·.,()]/g, "")
-        .replace(/(해수욕장|해수욕|해수장|해변|해빈|백사장|방파제|선착장|포구|항구|어항|항|포)$/, "");
+        .replace(/(해수욕장|해수욕|해수장|해변|해빈|백사장|방파제|선착장|등대|갯바위|포구|항구|어항|항|포)$/, "");
     }
     list.forEach(function (r) {
       var nm = String(r.name).replace(/\s+/g, "").toLowerCase();
@@ -919,7 +925,7 @@
       if (r.source === "spot") sc += 8;
       if (r.source === "index") sc += 6;
       if (r.kind === "바다") sc += 10;
-      if (r.kind === "해변" || r.kind === "항구" || r.kind === "섬") sc += 6;
+      if (r.kind === "해변" || r.kind === "항구" || r.kind === "섬" || r.kind === "방파제" || r.kind === "선착장") sc += 6;
       /* 가까운 곳을 훨씬 우선 — 서울/경북 동음 지명이 목포·부산 결과를 누르지 않도록 */
       var km = D.haversine(base.lat, base.lon, r.lat, r.lon);
       sc -= Math.min(40, km / 4);

@@ -684,6 +684,29 @@ select {
 .cctv-foot { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .cctv-foot p { margin: 0; line-height: 1.55; }
 
+/* 해변 CCTV — 권역·지역별 칩 */
+.cctv-beach {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 12px 11px; border-radius: 14px;
+  background: var(--surface-3); border: 1px solid var(--border-soft);
+}
+.cctv-beach-head { display: flex; align-items: center; gap: 11px; }
+.cctv-regions { padding: 0; gap: 6px; }
+.cctv-regions .chip { flex: 0 0 auto; }
+.cctv-groups { display: flex; flex-direction: column; gap: 9px; }
+.cctv-group { display: flex; flex-direction: column; gap: 5px; }
+.cctv-group-name {
+  font-size: 10.5px; font-weight: 800; color: var(--muted);
+  letter-spacing: .02em;
+}
+.cctv-group-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.cctv-beach-chip { text-decoration: none; font-size: 12px; padding: 5px 10px; }
+.cctv-beach-chip.is-match {
+  border-color: var(--cyan); color: var(--cyan); background: var(--accent-soft); font-weight: 800;
+}
+.cctv-note { margin: 0; line-height: 1.55; }
+.cctv-note b { color: var(--text); }
+
 /* footer */
 .site-foot {
   max-width: 860px; margin: 0 auto; padding: 0 14px 20px;
