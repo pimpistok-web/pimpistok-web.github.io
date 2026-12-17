@@ -307,8 +307,16 @@
 
     var shade = model.windows.map(function (w) {
       var st = Math.max(0, w.t - 90), en = Math.min(1440, w.t + 90);
-      return '<rect x="' + x(st).toFixed(1) + '" y="' + padT + '" width="' + Math.max(0, x(en) - x(st)).toFixed(1) +
-        '" height="' + (H - padT - padB) + '" fill="var(--cyan)" opacity="0.09"/>';
+      var w0 = x(st), w1 = Math.max(x(st) + 0.5, x(en));
+      var bw = (w1 - w0).toFixed(1), bh = (H - padT - padB).toFixed(1);
+      return '<rect x="' + w0.toFixed(1) + '" y="' + padT + '" width="' + bw + '" height="' + bh +
+        '" fill="var(--bg-2)" opacity="0.62" class="gt-dim"/>' +
+        '<rect x="' + w0.toFixed(1) + '" y="' + padT + '" width="' + bw + '" height="' + bh +
+        '" fill="var(--gold)" opacity="0.18" class="gt-band"/>' +
+        '<line x1="' + w0.toFixed(1) + '" y1="' + padT + '" x2="' + w0.toFixed(1) + '" y2="' + (H - padB) +
+        '" stroke="var(--gold-line)" stroke-width="1" class="gt-edge"/>' +
+        '<line x1="' + w1.toFixed(1) + '" y1="' + padT + '" x2="' + w1.toFixed(1) + '" y2="' + (H - padB) +
+        '" stroke="var(--gold-line)" stroke-width="1" class="gt-edge"/>';
     }).join("");
 
     var ticks = [0, 6, 12, 18, 24].map(function (hh) {
@@ -342,8 +350,9 @@
       '<defs><linearGradient id="tideFill" x1="0" y1="0" x2="0" y2="1">' +
       '<stop offset="0%" stop-color="var(--cyan)" stop-opacity="0.34"/>' +
       '<stop offset="100%" stop-color="var(--cyan)" stop-opacity="0.02"/></linearGradient></defs>' +
-      shade + ticks +
+      ticks +
       '<path d="' + area + '" fill="url(#tideFill)"/>' +
+      shade +
       '<path d="' + d + '" fill="none" stroke="var(--cyan)" stroke-width="2.1" stroke-linejoin="round"/>' +
       marks + nowMark + "</svg>";
   }
@@ -435,7 +444,7 @@
       '<div class="sec-title"><span>🌓 조위 곡선 · 고·저조</span><span class="mono">' + esc(tc.label || "") + "</span></div>" +
       tideSvg(m) +
       '<div class="tide-legend"><span><i class="dot high"></i>만조</span><span><i class="dot low"></i>간조</span>' +
-      '<span style="color:var(--cyan)">▮ 골든타임</span>' +
+      '<span class="lg-gold">▮ 골든타임</span>' +
       '<span>기준: 평균해면(MSL)</span></div>' +
       '<div class="tide-cols">' +
         '<div class="tide-col low"><h4>▼ 간조</h4>' +

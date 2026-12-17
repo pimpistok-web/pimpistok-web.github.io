@@ -17,6 +17,10 @@
   --teal: #2dd4bf;
   --blue: #38bdf8;
   --sand: #f7c948;
+  /* 골든타임 — 금색 */
+  --gold: #fbbf24;
+  --gold-soft: rgba(251, 191, 36, .16);
+  --gold-line: rgba(251, 191, 36, .38);
   --good: #34d399;
   --good-soft: rgba(52, 211, 153, .14);
   --fair: #38bdf8;
@@ -54,6 +58,10 @@ html[data-theme="light"] {
   --teal: #0d9488;
   --blue: #0284c7;
   --sand: #b7791f;
+  /* 골든타임 — 금색(라이트 배경에서 읽히는 진한 앰버) */
+  --gold: #b45309;
+  --gold-soft: rgba(180, 83, 9, .13);
+  --gold-line: rgba(180, 83, 9, .32);
   --good: #059669;
   --good-soft: rgba(5, 150, 105, .1);
   --fair: #0284c7;
@@ -303,7 +311,8 @@ html[data-theme="light"] .card { background: var(--surface); }
   border: 1px solid rgba(34, 211, 238, .28);
   border-radius: 13px; padding: 10px 12px;
 }
-.win-time { font-family: var(--mono); font-weight: 800; font-size: 15px; color: var(--cyan); }
+.win-time { font-family: var(--mono); font-weight: 800; font-size: 15px; color: var(--gold); }
+.tide-legend .lg-gold { color: var(--gold); font-weight: 700; }
 .win-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
 .win-ico { font-size: 18px; margin-left: auto; }
 
