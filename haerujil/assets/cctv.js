@@ -299,7 +299,8 @@
         '<div class="cctv-group-chips">' + chips + "</div></div>";
     }).join("");
 
-    var note = match
+    var matchInView = match && (region === "전체" || (BEACHES.filter(function (b) { return b.name === match.name; })[0] || {}).region === region);
+    var note = matchInView
       ? "이 지점과 가까운 해변은 <b>" + esc(match.name) + "</b>입니다. 해변을 누르면 연안포털이 열리고, 그 화면 해변목록에서 같은 이름을 한 번 더 누르면 실시간 영상이 나옵니다."
       : "해변을 누르면 연안포털이 열립니다. 그 화면의 해변목록에서 고른 해변 이름을 한 번 더 누르면 실시간 영상이 나옵니다.";
 
