@@ -6,15 +6,25 @@
      파일이 열렸습니다). 오프라인일 때만 캐시를 사용합니다.
    • 이미 열려 있는 예전 페이지는, 새 버전이 활성화될 때 한 번 새로 열어 줍니다.
    • 새 버전을 배포하면 CACHE 이름을 올려 주세요.
+   ------------------------------------------------------------------
+   2026-12-17 (v1.2.0)
+   • 지도 수정: Leaflet을 CDN에서 받아오지 않고 앱에 포함된 사본
+     (assets/vendor/leaflet)으로 불러옵니다. CDN이 막힌 통신망이나 오프라인에서도
+     지도가 열립니다. 지도 탭을 처음 열 때 지도를 만들고 크기를 다시 계산하며,
+     터치 탭도 확실히 잡습니다.
+   • 새 버전을 배포하면 CACHE 이름을 올려 주세요.
    ------------------------------------------------------------------ */
-const CACHE = "haerujil-v1.1.0";
+const CACHE = "haerujil-v1.2.0";
 const CORE = [
   "./",
   "./index.html",
   "./privacy.html",
   "./manifest.json",
   "./assets/style.css",
+  "./assets/vendor/leaflet/leaflet.css",
+  "./assets/vendor/leaflet/leaflet.js",
   "./assets/data.js",
+  "./assets/places.js",
   "./assets/api.js",
   "./assets/map.js",
   "./assets/app.js",

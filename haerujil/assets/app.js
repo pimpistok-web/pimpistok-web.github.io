@@ -224,10 +224,12 @@
 
   function setSpotFromPoint(lat, lon, name, area) {
     var near = D.nearestSpot(lat, lon);
+    var coords = lat.toFixed(4) + ", " + lon.toFixed(4);
     selectSpot({
-      name: name || (near.km < 3 ? near.spot.name : "지도 지점"),
-      area: area || (near.km < 3 ? near.spot.area : near.km.toFixed(1) + "km · " + near.spot.name + " 인근"),
-      lat: lat, lon: lon, id: near.km < 3 ? near.spot.id : ""
+      name: name || coords,
+      area: area || ("지도에서 찍은 위치 · " + near.spot.name + " " +
+        (near.km < 1 ? near.km.toFixed(2) : near.km.toFixed(1)) + "km"),
+      lat: lat, lon: lon, id: ""
     }, false);
   }
 
@@ -266,7 +268,6 @@
       '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="var(--surface-3)" stroke-width="11" stroke-linecap="round"/>' +
       '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="' + color + '" stroke-width="11" stroke-linecap="round" ' +
       'stroke-dasharray="' + len.toFixed(1) + '" stroke-dashoffset="' + (len * (1 - frac)).toFixed(1) + '"/>' +
-      '<text x="60" y="60" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="Inter, sans-serif">100</text>' +
       "</svg>";
   }
 
@@ -375,6 +376,8 @@
             '<h1 class="hero-name">' + esc(state.spot.name) + "</h1>" +
             '<div class="hero-sub">' + esc(state.spot.area || "") + (regionLabel ? " · " + regionLabel + "권" : "") +
               " · " + esc(dateLabel) + "</div>" +
+            (m.marineRef ? '<div class="hero-sub" style="color:var(--cyan)">🌊 수온·파고·조위는 가장 가까운 바다 포인트 <b>' +
+              esc(m.marineRef.name) + "</b> 기준 (" + m.marineRef.km.toFixed(1) + "km)</div>" : "") +
           "</div>" +
           '<div class="hero-badges">' +
             '<span class="badge ' + m.safety.cls + '">' + esc(m.safety.label) + " " + m.safety.score + "점</span>" +
@@ -637,56 +640,157 @@
   /* ---------------- search ---------------- */
   var searchTimer = null;
 
-  function renderSuggest(items, isGeo) {
+  function renderSuggest(items, opts) {
+    opts = opts || {};
     var box = $("#suggest");
-    if (!items.length) {
-      box.hidden = true;
+    if (!items.length && !opts.searching) {
+      box.innerHTML = '<div style="padding:12px;font-size:13px;color:var(--muted)">' +
+        "‘" + esc(opts.query || "") + "’ 결과가 없습니다. 동네 이름만 적어도 되고, 띄어쓰기를 바꿔 보세요." +
+        '<br><span class="small">예: 구서동 · 송정 · 대변 · 칠포 · 해운대</span></div>';
+      box.hidden = false;
       return;
     }
-    box.innerHTML = items.map(function (s, i) {
-      return '<button type="button" data-i="' + i + '">' +
-        '<span class="s-ico">' + (isGeo ? "📍" : "🌊") + "</span>" +
-        '<span><span class="s-name">' + esc(s.name) + '</span><br><span class="s-area">' + esc(s.area || "") +
-        (s.dist !== undefined ? " · " + s.dist.toFixed(1) + "km" : "") + "</span></span></button>";
-    }).join("");
+
+    var ico = { "해변": "🏖", "항구": "⛵", "섬": "🏝", "마을": "🏘", "동네": "🏘", "행정": "🗺", "바다": "🌊" };
+    var html = "";
+    if (opts.searching && !items.length) {
+      html = '<div style="padding:12px;font-size:13px;color:var(--muted)"><span class="spinner"></span> ‘' + esc(opts.query || "") + "’ 찾는 중…</div>";
+    } else {
+      html = items.map(function (s, i) {
+        return '<button type="button" data-i="' + i + '">' +
+          '<span class="s-ico">' + (ico[s.kind] || (s.id ? "슬" : "📍")) + "</span>" +
+          '<span style="min-width:0"><span class="s-name">' + esc(s.name) + '</span>' +
+          (s.kind ? ' <span class="s-kind">' + esc(s.kind) + "</span>" : "") +
+          '<br><span class="s-area">' + esc(s.area || "") +
+          (s.dist !== undefined && s.dist !== null ? " · " + s.dist.toFixed(1) + "km" : "") + "</span></span></button>";
+      }).join("");
+      if (opts.pending) {
+        html += '<div class="s-note"><span class="spinner"></span> 인터넷 지도에서 더 찾는 중…</div>';
+      }
+    }
+
+    /* 검색 결과에서 가까운 바다 포인트 바로가기 */
+    if (items.length && window.HJ_MAP_NOTE !== false) {
+      var top = items[0];
+      var near = nearbySpots(top.lat, top.lon, 3);
+      if (near.length && near[0].km > 1.5) {
+        html += '<div class="s-near"><span>‘' + esc(top.name) + "’ 근처 바다</span><div class='chips' style='padding:6px 0 2px'>" +
+          near.map(function (n, i) {
+            return '<button type="button" class="chip" data-near="' + i + '">🌊 ' + esc(n.spot.name) +
+              ' <span class="small muted">' + n.km.toFixed(1) + "km</span></button>";
+          }).join("") + "</div></div>";
+      }
+    }
+
+    box.innerHTML = html;
     box.hidden = false;
-    $$("#suggest button").forEach(function (b) {
+
+    $$("#suggest button[data-i]").forEach(function (b) {
       b.onclick = function () {
         var s = items[Number(b.dataset.i)];
-        box.hidden = true;
-        $("#q").value = s.name;
-        selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true }, true);
-        if (window.HJ_MAP) window.HJ_MAP.flyTo(s.lat, s.lon);
+        chooseSearchResult(s);
+      };
+    });
+    $$("#suggest button[data-near]").forEach(function (b) {
+      b.onclick = function () {
+        var top = items[0];
+        var n = nearbySpots(top.lat, top.lon, 3)[Number(b.dataset.near)];
+        if (n) chooseSearchResult({ name: n.spot.name, area: n.spot.area + " · 바다", kind: "바다", lat: n.spot.lat, lon: n.spot.lon, id: n.spot.id });
       };
     });
   }
 
+  function nearbySpots(lat, lon, n) {
+    return D.SPOTS.map(function (s) {
+      return { spot: s, km: D.haversine(lat, lon, s.lat, s.lon) };
+    }).sort(function (a, b) { return a.km - b.km; }).slice(0, n || 3);
+  }
+
+  /* 검색 결과 선택: 바다 정보 갱신 + 지도도 그 위치로 */
+  function chooseSearchResult(s) {
+    var box = $("#suggest");
+    if (box) box.hidden = true;
+    var q = $("#q");
+    if (q) q.value = s.name;
+    selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true }, false);
+    if (window.HJ_MAP) window.HJ_MAP.flyTo(s.lat, s.lon, s.kind === "바다" ? 14 : 13);
+  }
+
+  /* 내장 색인 + 프리셋 스팟 */
   function localMatches(q) {
-    var t = q.trim().toLowerCase();
-    if (!t) return D.SPOTS.slice(0, 8);
+    var t = q.trim().replace(/\s+/g, "").toLowerCase();
+    if (!t) return [];
     return D.SPOTS.filter(function (s) {
-      return (s.name + " " + s.area + " " + s.region + " " + s.targets.join(" ")).toLowerCase().indexOf(t) !== -1;
-    }).slice(0, 8).map(function (s) {
-      return { name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id };
+      var hay = (s.name + s.area + s.region + s.targets.join(" ")).replace(/\s+/g, "").toLowerCase();
+      return hay.indexOf(t) !== -1;
+    }).slice(0, 6).map(function (s) {
+      return { name: s.name, area: s.area + " · 바다", kind: "바다", lat: s.lat, lon: s.lon, id: s.id, source: "spot" };
     });
   }
 
-  function doSearch(q) {
-    var local = localMatches(q);
-    if (local.length) {
-      renderSuggest(local, false);
-      return;
-    }
-    renderSuggest([{ name: "검색 중…", area: "Open-Meteo 지오코딩" }], true);
-    A.geocode(q).then(function (res) {
-      if (!res.length) {
-        $("#suggest").innerHTML = '<div style="padding:12px;font-size:13px;color:var(--muted)">' +
-          "‘" + esc(q) + "’ 결과가 없습니다. 해변 이름이나 동네를 조금 더 자세히 적어 보세요.</div>";
-        $("#suggest").hidden = false;
-        return;
-      }
-      renderSuggest(res, true);
+  function indexMatches(q) {
+    return window.HJ_PLACES_SEARCH ? window.HJ_PLACES_SEARCH.search(q, 8) : [];
+  }
+
+  function dedupeResults(list) {
+    var out = [];
+    list.forEach(function (r) {
+      if (!r || !isFinite(r.lat) || !isFinite(r.lon)) return;
+      var dup = out.some(function (o) {
+        if (o.id && r.id && o.id === r.id) return true;
+        return o.name === r.name && D.haversine(o.lat, o.lon, r.lat, r.lon) < 3;
+      });
+      if (!dup) out.push(r);
     });
+    return out;
+  }
+
+  function sortResults(list, q) {
+    var t = q.trim().replace(/\s+/g, "").toLowerCase();
+    var base = state.spot;
+    list.forEach(function (r) {
+      var nm = String(r.name).replace(/\s+/g, "").toLowerCase();
+      var sc = 0;
+      if (nm === t) sc += 60;
+      else if (nm.indexOf(t) === 0) sc += 42;
+      else if (nm.indexOf(t) !== -1) sc += 24;
+      if (r.source === "spot") sc += 8;
+      if (r.source === "index") sc += 6;
+      if (r.kind === "바다") sc += 10;
+      if (r.kind === "해변" || r.kind === "항구" || r.kind === "섬") sc += 6;
+      /* 가까운 곳을 훨씬 우선 — 서울/경북 동음 지명이 목포·부산 결과를 누르지 않도록 */
+      var km = D.haversine(base.lat, base.lon, r.lat, r.lon);
+      sc -= Math.min(40, km / 4);
+      r._sc = sc;
+    });
+    list.sort(function (a, b) { return b._sc - a._sc; });
+    return list;
+  }
+
+  var searchSeq = 0, remoteTimer = null;
+
+  function doSearch(q) {
+    var query = q.trim();
+    if (!query) return;
+    var seq = ++searchSeq;
+
+    var instant = dedupeResults(localMatches(query).concat(indexMatches(query)));
+    instant.forEach(function (r) { r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon); });
+    sortResults(instant, query);
+    renderSuggest(instant, { query: query, pending: true, searching: !instant.length });
+
+    clearTimeout(remoteTimer);
+    remoteTimer = setTimeout(function () {
+      A.geocode(query).then(function (res) {
+        if (seq !== searchSeq) return;
+        var merged = dedupeResults(instant.concat(res || []));
+        merged.forEach(function (r) {
+          if (r.dist === undefined) r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon);
+        });
+        sortResults(merged, query);
+        renderSuggest(merged, { query: query });
+      });
+    }, instant.length ? 450 : 0);
   }
 
   function ui_isSeaVisible() {
@@ -695,22 +799,63 @@
   }
 
   function gps() {
+    function fallback(msg) {
+      toast(msg, true);
+      setView("map");
+      if (window.HJ_MAP) window.HJ_MAP.refresh();
+    }
+
     if (!navigator.geolocation) {
-      toast("이 브라우저에서는 위치를 쓸 수 없습니다.", true);
+      fallback("이 브라우저에서는 위치를 쓸 수 없습니다. 지도에서 원하는 위치를 눌러 주세요.");
       return;
     }
+
     toast("현재 위치를 확인하는 중…");
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      fallback("위치를 확인하지 못했습니다. 지도에서 원하는 위치를 눌러 주세요.");
+    }, 12000);
+
     navigator.geolocation.getCurrentPosition(function (pos) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+
       var lat = pos.coords.latitude, lon = pos.coords.longitude;
-      var near = D.nearestSpot(lat, lon);
-      setSpotFromPoint(lat, lon,
-        near.km < 25 ? near.spot.name : "내 위치",
-        near.km < 25 ? near.spot.area : "GPS " + lat.toFixed(3) + ", " + lon.toFixed(3));
-      if (window.HJ_MAP) window.HJ_MAP.flyTo(lat, lon);
-      toast(near.km < 25 ? "가까운 포인트: " + near.spot.name : "현재 위치 기준으로 조회합니다.");
-    }, function () {
-      toast("위치 권한이 거부되었습니다. 브라우저 설정에서 허용해 주세요.", true);
-    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+      var coords = lat.toFixed(4) + ", " + lon.toFixed(4);
+      var acc = pos.coords.accuracy ? Math.round(pos.coords.accuracy) + "m" : "";
+
+      /* 1) 내 좌표 그대로 즉시 조회 — 가까운 프리셋 스팟으로 바꾸지 않습니다. */
+      selectSpot({
+        name: "내 위치",
+        area: "GPS " + coords + (acc ? " · ±" + acc : ""),
+        lat: lat, lon: lon, id: ""
+      }, false);
+      if (window.HJ_MAP) window.HJ_MAP.flyTo(lat, lon, 15);
+
+      /* 2) 역지오코딩으로 한국어 지명을 붙입니다(실패해도 좌표는 그대로 유지) */
+      A.reverseGeocode(lat, lon).then(function (rev) {
+        var sp = state.spot;
+        if (!rev || !rev.name) return;
+        if (Math.abs(sp.lat - lat) > 1e-6 || Math.abs(sp.lon - lon) > 1e-6) return;
+        selectSpot({
+          name: rev.name,
+          area: (rev.area ? rev.area + " · " : "") + "내 위치 " + coords + (acc ? " ±" + acc : ""),
+          lat: lat, lon: lon, id: ""
+        }, false);
+        toast("현재 위치: " + rev.name);
+      });
+    }, function (err) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      var msg = err && err.code === 1
+        ? "위치 권한이 꺼져 있습니다. 브라우저 설정에서 허용하거나, 지도에서 원하는 위치를 눌러 주세요."
+        : "현재 위치를 가져오지 못했습니다. 지도에서 원하는 위치를 눌러 주세요.";
+      fallback(msg);
+    }, { enableHighAccuracy: true, timeout: 11000, maximumAge: 0 });
   }
 
   /* ---------------- saved points ---------------- */
@@ -824,11 +969,10 @@
       e.preventDefault();
       var q = $("#q").value.trim();
       if (!q) return;
-      var local = localMatches(q);
-      if (local.length === 1) {
-        var s = local[0];
+      var instant = dedupeResults(localMatches(q).concat(indexMatches(q)));
+      if (instant.length === 1) {
         $("#suggest").hidden = true;
-        selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id }, true);
+        chooseSearchResult(instant[0]);
       } else {
         doSearch(q);
       }
@@ -898,6 +1042,8 @@
     getFavs: getFavs, addFav: addFav, isFav: isFav,
     setView: setView,
     setSpotFromPoint: setSpotFromPoint,
+    selectSpot: selectSpot,
+    gps: gps,
     fmtDayLabel: A.fmtDayLabel
   };
 

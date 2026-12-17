@@ -18,21 +18,56 @@
   var hover = null;
   var opts = null;
   var ready = false;
+  var inited = false;     // init()이 불렸는지 (지도 객체 생성과 별개)
+  var booted = false;     // 탭 버튼·위치 버튼 등 1회성 바인딩 완료
 
   function $(s, r) { return (r || document).querySelector(s); }
+  function libReady() { return !!(window.L && window.L.map); }
+
+  function libError(host) {
+    if (!host || map) return;
+    host.innerHTML = '<div class="status" style="padding:40px 16px">🗺 지도 라이브러리를 불러오지 못했습니다.<br>' +
+      '인터넷 연결을 확인하거나 잠시 후 다시 시도해 주세요.</div>';
+  }
 
   function init(options) {
     opts = options;
+    inited = true;
     var host = $("#map");
     if (!host) return;
 
-    if (!window.L) {
-      host.innerHTML = '<div class="status" style="padding:40px 16px">🗺 지도 라이브러리를 불러오지 못했습니다.<br>' +
-        '인터넷 연결을 확인하거나 잠시 후 다시 시도해 주세요.<br><span class="small">Leaflet CDN (unpkg / jsDelivr)</span></div>';
+    /* Leaflet이 아직 없으면(CDN 지연·오프라인) 로드되면 다시 시도합니다. */
+    if (!libReady()) {
+      document.addEventListener("hj:leaflet-ready", function () { ensure(); refresh(); });
+      var tries = 0;
+      var wait = setInterval(function () {
+        tries++;
+        if (libReady()) { clearInterval(wait); ensure(); refresh(); }
+        else if (tries > 100) { clearInterval(wait); libError($("#map")); }
+      }, 100);
       return;
     }
 
-    var st = options.state;
+    ensure();
+  }
+
+  /* 지도 객체를 필요한 시점(탭이 보이는 순간)에 만듭니다. */
+  function ensure() {
+    if (!opts) return false;
+    if (map) return true;
+    var host = $("#map");
+    if (!host) return false;
+    if (!libReady()) return false;
+
+    var r = host.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) return false;   // 숨겨진 탭 — refresh()가 다시 시도
+
+    createMap(host, opts.state);
+    return true;
+  }
+
+  function createMap(host, st) {
+    host.innerHTML = "";
     map = L.map(host, {
       center: [st.spot.lat, st.spot.lon],
       zoom: 11,
@@ -77,26 +112,65 @@
       };
     });
 
+    ready = true;
+    booted = true;
+    bindTapFallback();
+    bindControls();
+    setTimeout(function () { if (map) map.invalidateSize({ animate: false }); }, 60);
+    setTimeout(function () { if (map) { map.invalidateSize({ animate: false }); applyPendingView(); } }, 320);
+  }
+
+  /* 탭 클릭·터치가 Leaflet 기본 처리에서 빠져도 한 번 더 잡아 줍니다. */
+  function bindTapFallback() {
+    if (!map) return;
+    var el = map.getContainer();
+    var lastLeafletClick = 0;
+    map.on("click", function () { lastLeafletClick = Date.now(); });
+
+    var down = null;
+    el.addEventListener("pointerdown", function (ev) {
+      down = { x: ev.clientX, y: ev.clientY, t: Date.now(), type: ev.pointerType };
+    }, { passive: true });
+
+    el.addEventListener("pointerup", function (ev) {
+      var d = down; down = null;
+      if (!d || d.type === "mouse") return;
+      if (Date.now() - d.t > 900) return;                       // 길게 누르기 제외
+      if (Math.abs(ev.clientX - d.x) > 12 || Math.abs(ev.clientY - d.y) > 12) return; // 드래그 제외
+      if (ev.target && ev.target.closest && ev.target.closest(".leaflet-control, .leaflet-marker-icon, .leaflet-tooltip")) return;
+      setTimeout(function () {
+        if (!map) return;
+        if (Date.now() - lastLeafletClick < 600) return;          // Leaflet이 이미 처리함
+        var rect = el.getBoundingClientRect();
+        var ll = map.containerPointToLatLng(L.point(ev.clientX - rect.left, ev.clientY - rect.top));
+        pickPoint(ll.lat, ll.lng);
+      }, 320);
+    }, { passive: true });
+  }
+
+  function bindControls() {
     var locBtn = $("#mapLocBtn");
     if (locBtn) locBtn.onclick = function () {
+      /* 같은 흐름(내 위치 → 역지오코딩 → 해·지도 동기화)을 앱 쪽과 공유 */
+      if (window.HJ && window.HJ.gps) { window.HJ.gps(); return; }
+      if (!ensure()) { HJ.toast("지도를 여는 중입니다. 잠시 후 다시 눌러 주세요.", true); return; }
       if (!navigator.geolocation) { HJ.toast("위치를 쓸 수 없습니다.", true); return; }
       HJ.toast("현재 위치 확인 중…");
       navigator.geolocation.getCurrentPosition(function (pos) {
-        flyTo(pos.coords.latitude, pos.coords.longitude, 13);
+        flyTo(pos.coords.latitude, pos.coords.longitude, 15);
         pickPoint(pos.coords.latitude, pos.coords.longitude);
       }, function () {
-        HJ.toast("위치 권한이 거부되었습니다.", true);
-      }, { enableHighAccuracy: false, timeout: 8000 });
+        HJ.toast("위치 권한이 거부되었습니다. 지도에서 원하는 위치를 눌러 주세요.", true);
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     };
 
     var centerBtn = $("#mapCenterBtn");
     if (centerBtn) centerBtn.onclick = function () {
-      flyTo(st.spot.lat, st.spot.lon, 13);
-      pickPoint(st.spot.lat, st.spot.lon);
+      if (!ensure()) { HJ.toast("지도를 여는 중입니다. 잠시 후 다시 눌러 주세요.", true); return; }
+      var sp = opts.state.spot;
+      flyTo(sp.lat, sp.lon, 13);
+      pickPoint(sp.lat, sp.lon);
     };
-
-    ready = true;
-    setTimeout(function () { map.invalidateSize(); }, 80);
   }
 
   /* ---------------- markers ---------------- */
@@ -156,23 +230,44 @@
   }
 
   function pickPoint(lat, lon, title, distKm) {
-    if (!map) return;
+    if (!ensure() || !map) return;
     if (picked) map.removeLayer(picked);
+    var coordTxt = lat.toFixed(5) + ", " + lon.toFixed(5);
     picked = L.marker([lat, lon], { icon: pickedIcon(), zIndexOffset: 600 }).addTo(map);
+    picked.bindTooltip("선택한 위치 " + coordTxt, { direction: "top", offset: [0, -28] });
     placeSelected(lat, lon, false);
 
     var near = D.nearestSpot(lat, lon);
-    var name = title || (near.km < 3 ? near.spot.name : "지도 지점");
-    var sub = (near.km < 3 ? near.spot.area : near.spot.name + " " + near.km.toFixed(1) + "km") +
-      " · " + lat.toFixed(4) + ", " + lon.toFixed(4);
+    var nearTxt = (near && isFinite(near.km))
+      ? "가까운 지점 " + near.spot.name + " " + (near.km < 1 ? near.km.toFixed(2) : near.km.toFixed(1)) + "km"
+      : "";
 
-    showPanel({ loading: true, lat: lat, lon: lon, name: name, sub: sub });
+    /* 탭한 좌표 그대로를 주인공으로 — 가까운 프리셋 이름으로 바꾸지 않습니다. */
+    var ctx = { lat: lat, lon: lon, coords: coordTxt, name: title || coordTxt, nearTxt: nearTxt, title: title || "" };
+
+    showPanel(Object.assign({ loading: true }, ctx));
+    setTimeout(function () { revealPoint(lat, lon); }, 30);
 
     A.load(lat, lon, opts.state.date).then(function (m) {
-      showPanel({ model: m, lat: lat, lon: lon, name: name, sub: sub });
+      showPanel(Object.assign({ model: m }, ctx));
+      setTimeout(function () { revealPoint(lat, lon); }, 30);
     }).catch(function () {
-      showPanel({ error: "이 지점의 예보를 불러오지 못했습니다.", lat: lat, lon: lon, name: name, sub: sub });
+      showPanel(Object.assign({ error: "이 위치의 예보를 불러오지 못했습니다." }, ctx));
     });
+  }
+
+  /* 모바일 하단 패널에 가려지지 않도록 찍은 지점을 보이는 영역 가운데로 이동 */
+  function revealPoint(lat, lon) {
+    if (!map) return;
+    var panel = $("#mapPanel");
+    var panelH = (panel && !panel.hidden && window.innerWidth < 700) ? panel.offsetHeight : 0;
+    var size = map.getSize();
+    var pt = map.latLngToContainerPoint([lat, lon]);
+    var visibleBottom = size.y - panelH - 24;
+    var target = Math.max(60, visibleBottom * 0.5);   // 보이는 영역의 절반 쯤에 핀을 둔다
+    if (pt.y > visibleBottom || pt.y < 40) {
+      map.panBy([0, Math.round(pt.y - target)], { animate: true });
+    }
   }
 
   /* ---------------- panel ---------------- */
@@ -183,13 +278,20 @@
 
     var head = '<div class="map-panel-head"><div style="min-width:0">' +
       '<h3>📍 ' + HJ.esc(ctx.name) + "</h3>" +
-      '<div class="mp-sub">' + HJ.esc(ctx.sub) + "</div></div>" +
-      '<button class="icon-btn" type="button" id="mpClose" aria-label="닫기">✕</button></div>';
+      (ctx.title ? '<div class="mp-coord">' + HJ.esc(ctx.coords) + "</div>" : "") +
+      (ctx.nearTxt ? '<div class="mp-sub">' + HJ.esc(ctx.nearTxt) + "</div>" : "") +
+      '</div><button class="icon-btn" type="button" id="mpClose" aria-label="닫기">✕</button></div>';
 
     if (ctx.loading) {
-      panel.innerHTML = head + '<div class="status"><span class="spinner"></span> 이 지점의 바다 날씨를 조회하는 중…</div>';
+      panel.innerHTML = head + '<div class="status"><span class="spinner"></span> 이 위치의 수온·파고·바람·물때를 조회하는 중…</div>';
     } else if (ctx.error) {
-      panel.innerHTML = head + '<div class="error-box">' + HJ.esc(ctx.error) + "</div>";
+      panel.innerHTML = head + '<div class="error-box">' + HJ.esc(ctx.error) + "</div>" +
+        '<div class="hero-actions" style="margin-top:10px">' +
+          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🌊 이 위치 바다 정보 보기</button>' +
+          '<button class="btn btn-ghost btn-sm" id="mpRetry" type="button">↻ 다시 조회</button>' +
+        "</div>";
+      var retry = $("#mpRetry");
+      if (retry) retry.onclick = function () { pickPoint(ctx.lat, ctx.lon, ctx.title || undefined); };
     } else {
       var m = ctx.model;
       var s = m.summary;
@@ -218,7 +320,7 @@
           "만조 " + (nextHigh ? nextHigh.hhmm : "-") +
         "</div>" +
         '<div class="hero-actions">' +
-          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🌊 이 지점 조회</button>' +
+          '<button class="btn btn-primary btn-sm" id="mpOpenSea" type="button">🌊 이 위치 바다 정보 보기</button>' +
           '<button class="btn btn-ghost btn-sm" id="mpFav" type="button">' + (fav ? "★ 저장됨" : "☆ 즐겨찾기 저장") + "</button>" +
           '<button class="btn btn-ghost btn-sm" id="mpCatch" type="button">🐟 조과 기록</button>' +
         "</div>";
@@ -229,7 +331,7 @@
 
     var openSea = $("#mpOpenSea");
     if (openSea) openSea.onclick = function () {
-      HJ.setSpotFromPoint(ctx.lat, ctx.lon, ctx.name, ctx.sub.split(" · ")[0]);
+      HJ.setSpotFromPoint(ctx.lat, ctx.lon);
       panel.hidden = true;
       HJ.setView("sea");
     };
@@ -240,16 +342,16 @@
         HJ.toast("이미 저장된 지점입니다.");
         return;
       }
-      HJ.addFav({ name: ctx.name, area: ctx.sub.split(" · ")[0], lat: ctx.lat, lon: ctx.lon, id: "" });
+      HJ.addFav({ name: ctx.name, area: ctx.nearTxt || ctx.coords, lat: ctx.lat, lon: ctx.lon, id: "" });
       HJ.toast("즐겨찾기에 저장했습니다.");
-      pickPoint(ctx.lat, ctx.lon, ctx.name, 0);
+      pickPoint(ctx.lat, ctx.lon, ctx.title || undefined, 0);
     };
 
     var catchBtn = $("#mpCatch");
     if (catchBtn) catchBtn.onclick = function () {
       if (window.HJ_CATCH) {
         window.HJ_CATCH.openSheet({
-          spot: ctx.name + " · " + ctx.sub.split(" · ")[0],
+          spot: ctx.name + " (" + ctx.coords + ")",
           date: opts.state.date,
           tide: ctx.model && ctx.model.tideClass ? ctx.model.tideClass.label : ""
         });
@@ -262,24 +364,47 @@
   }
 
   /* ---------------- api ---------------- */
+  var pendingView = null;   /* 지도가 아직 안 보일 때 받아 둔 위치 — 열리면 바로 이동 */
+
   function flyTo(lat, lon, zoom) {
-    if (!map) return;
-    map.setView([lat, lon], zoom || Math.max(map.getZoom(), 12), { animate: true });
+    pendingView = { lat: lat, lon: lon, zoom: zoom || 12 };
+    if (!ensure() || !map) return;      /* 숨겨져 있어도 위치는 기억해 두었다가 refresh()에서 적용 */
+    applyPendingView();
+  }
+
+  function applyPendingView() {
+    if (!map || !pendingView) return;
+    var p = pendingView;
+    pendingView = null;
+    map.setView([p.lat, p.lon], p.zoom, { animate: true });
   }
 
   function highlight(lat, lon) {
-    if (!map) return;
+    if (!ensure() || !map) return;
     placeSelected(lat, lon, false);
   }
 
+  /* 탭이 보이게 된 뒤 크기를 다시 계산합니다(숨김 상태에서 만들면 타일이 비어 보임). */
   function refresh() {
-    if (map) setTimeout(function () { map.invalidateSize(); }, 40);
+    var tries = 0;
+    function tick() {
+      tries++;
+      if (ensure() && map) {
+        map.invalidateSize({ animate: false });
+        applyPendingView();
+        if (tries < 3) setTimeout(tick, 160);
+      } else if (tries < 20) {
+        setTimeout(tick, 120);
+      }
+    }
+    if (window.requestAnimationFrame) requestAnimationFrame(tick); else setTimeout(tick, 0);
   }
 
   function syncFavs() { /* 저장 지점은 패널/리스트에서 관리 — 지도 마커는 선택 지점만 표시 */ }
 
   window.HJ_MAP = {
     init: init,
+    ensure: ensure,
     flyTo: flyTo,
     highlight: highlight,
     refresh: refresh,

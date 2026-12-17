@@ -17,7 +17,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="해루질" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css"
+      onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'" />
 <link rel="stylesheet" href="assets/style.css" />
 <script type="application/ld+json">
 {
@@ -79,12 +80,12 @@
         <button type="button" data-base="sat" class="is-active">🛰 위성</button>
         <button type="button" data-base="osm">🗺 일반</button>
       </div>
-      <button class="btn btn-ghost btn-sm" id="mapLocBtn" type="button">📍 내 위치</button>
-      <button class="btn btn-ghost btn-sm" id="mapCenterBtn" type="button">🎯 선택 지점</button>
+      <button class="btn btn-ghost btn-sm" id="mapLocBtn" type="button">📍 내 위치로 이동</button>
+      <button class="btn btn-ghost btn-sm" id="mapCenterBtn" type="button">🎯 조회 지점</button>
     </div>
     <div class="map-wrap">
       <div id="map"></div>
-      <div class="map-hint">지도를 탭하면 그 지점의 바다 날씨를 조회합니다 · 핀을 눌러 저장</div>
+      <div class="map-hint">원하는 곳을 자유롭게 움직여 탭하세요 · 그 위치의 바다 정보가 바로 나옵니다</div>
     </div>
     <div class="map-credit">지도: Esri World Imagery, Maxar, Earthstar Geographics · © OpenStreetMap contributors</div>
     <div class="card" id="mapSavedCard">
@@ -295,9 +296,11 @@
 <div class="map-panel" id="mapPanel" hidden></div>
 
 <script src="assets/data.js"></script>
+<script src="assets/places.js"></script>
 <script src="assets/api.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';document.head.appendChild(s);})()"></script>
+<!-- Leaflet 1.9.4: 앱에 함께 넣어 둔 사본(assets/vendor/leaflet). CDN이 막히거나 오프라인이어도 지도가 열립니다. -->
+<script src="assets/vendor/leaflet/leaflet.js"
+        onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';s.onload=s.onerror=function(){document.dispatchEvent(new Event('hj:leaflet-ready'));};document.head.appendChild(s);})()"></script>
 <script src="assets/map.js"></script>
 <script src="assets/app.js"></script>
 <script src="assets/catchlog.js"></script>

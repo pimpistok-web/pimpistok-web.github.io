@@ -267,8 +267,20 @@ window.HJ_API = (function () {
     });
   }
 
+  function hasMarine(m) {
+    if (!m || !m.hourly) return false;
+    var names = ["sea_level_height_msl", "wave_height", "sea_surface_temperature"];
+    for (var i = 0; i < names.length; i++) {
+      var arr = m.hourly[names[i]];
+      if (arr && arr.some(function (v) { return v !== null && v !== undefined; })) return true;
+    }
+    return false;
+  }
+
   /**
    * 선택 날짜 기준 -3일 ~ +6일 데이터를 한 번에 받아 모델을 만든다.
+   * 내륙(동네) 좌표라 바다 수치가 없으면 가장 가까운 바다 포인트 기준으로 다시 받아
+   * "인근 바다 기준"으로 보여 줍니다.
    */
   function load(lat, lon, dateISO) {
     var start = addDays(dateISO, -3);
@@ -283,18 +295,38 @@ window.HJ_API = (function () {
       start_date: start, end_date: end
     });
 
-    var mUrl = url("https://marine-api.open-meteo.com/v1/marine", {
-      latitude: lat, longitude: lon,
-      hourly: "wave_height,wave_period,wave_direction,swell_wave_height,sea_surface_temperature,sea_level_height_msl",
-      timezone: TZ,
-      start_date: start, end_date: end
-    });
+    function marineUrl(la, lo) {
+      return url("https://marine-api.open-meteo.com/v1/marine", {
+        latitude: la, longitude: lo,
+        hourly: "wave_height,wave_period,wave_direction,swell_wave_height,sea_surface_temperature,sea_level_height_msl",
+        timezone: TZ,
+        start_date: start, end_date: end
+      });
+    }
 
     return Promise.all([
       getJSON(fUrl).catch(function () { return null; }),
-      getJSON(mUrl).catch(function () { return null; })
+      getJSON(marineUrl(lat, lon)).catch(function () { return null; })
     ]).then(function (res) {
-      return buildModel(res[0], res[1], lat, lon, dateISO);
+      var forecast = res[0], marine = res[1];
+      if (hasMarine(marine)) {
+        var m0 = buildModel(forecast, marine, lat, lon, dateISO);
+        m0.marineRef = null;
+        return m0;
+      }
+
+      var near = window.HJ_DATA && window.HJ_DATA.nearestSpot ? window.HJ_DATA.nearestSpot(lat, lon) : null;
+      if (!near || !near.spot || !isFinite(near.km)) {
+        var m1 = buildModel(forecast, marine, lat, lon, dateISO);
+        m1.marineRef = null;
+        return m1;
+      }
+
+      return getJSON(marineUrl(near.spot.lat, near.spot.lon)).catch(function () { return null; }).then(function (m2) {
+        var model = buildModel(forecast, hasMarine(m2) ? m2 : marine, lat, lon, dateISO);
+        model.marineRef = hasMarine(m2) ? { name: near.spot.name, area: near.spot.area, km: near.km } : null;
+        return model;
+      });
     });
   }
 
@@ -489,7 +521,69 @@ window.HJ_API = (function () {
   }
 
   /* ---------------- 지오코딩 ---------------- */
-  function geocode(query) {
+  var KIND_KR = {
+    beach: "해변", harbour: "항구", marina: "항구", mooring: "항구", bay: "만",
+    island: "섬", islet: "섬", cape: "곶", point: "곶", strait: "해협",
+    village: "마을", hamlet: "마을", town: "읍·면", city: "시", municipality: "시·군",
+    county: "군", suburb: "동네", quarter: "동네", neighbourhood: "동네", locality: "동네",
+    administrative: "행정구역", province: "도", residential: "동네"
+  };
+  /* 도로·버스정류장·역·식당처럼 지명이 아닌 결과는 뒤로 밀거나 버림 */
+  var JUNK_TYPES = { bus_stop: 1, bus_station: 1, station: 1, halt: 1, restaurant: 1, cafe: 1,
+    fast_food: 1, convenience: 1, school: 1, kindergarten: 1, hospital: 1, pharmacy: 1,
+    bank: 1, fuel: 1, parking: 1, post_office: 1, company: 1, office: 1 };
+
+  function normKo(s) {
+    var t = String(s || "").toLowerCase().replace(/[\s\-·.,()]/g, "");
+    t = t.replace(/(해수욕장|해수욕|해변|항구|항|포구)$/, "");
+    t = t.replace(/(특별자치도|특별시|광역시|시|군|구|읍|면|동|리)$/, "");
+    return t;
+  }
+
+  function nominatimSearch(query) {
+    var qNorm = normKo(query);
+    var u = url("https://nominatim.openstreetmap.org/search", {
+      q: query, format: "jsonv2", countrycodes: "kr", "accept-language": "ko",
+      limit: 10, addressdetails: 1, dedupe: 1
+    });
+    return getJSON(u).then(function (list) {
+      if (!Array.isArray(list)) return [];
+      var out = [];
+      var CLS_OK = { place: 1, boundary: 1, natural: 1, water: 1 };
+      list.forEach(function (r) {
+        var type = r.type || "";
+        var cls = r.class || r.category || "";
+        if (JUNK_TYPES[type]) return;
+        /* 도로·건물·철도·상점 같은 결과는 지명이 아니므로 버립니다 */
+        if (cls && !CLS_OK[cls]) return;
+        var name = r.name || (r.display_name || "").split(",")[0];
+        if (!name) return;
+        /* 주소에서 시·도 / 시·군·구 부분만 추림 */
+        var parts = (r.display_name || "").split(",").map(function (s) { return s.trim(); });
+        var area = [];
+        for (var i = 1; i < parts.length && area.length < 3; i++) {
+          if (/^\d{5}$/.test(parts[i])) continue;
+          if (/대한민국|South Korea/.test(parts[i])) continue;
+          area.push(parts[i]);
+        }
+        /* 검색어를 포함하지 않는 엉뚱한 동음 결과는 버림 */
+        if (qNorm && normKo(name).indexOf(qNorm) === -1 && !(type === "beach" || type === "harbour")) return;
+        out.push({
+          name: name,
+          area: (area.length ? area.join(" ") + " · " : "") + (KIND_KR[type] || "지명"),
+          kind: KIND_KR[type] || "지명",
+          cls: cls,
+          type: type,
+          lat: Number(r.lat),
+          lon: Number(r.lon),
+          source: "osm"
+        });
+      });
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  function openMeteoGeocode(query) {
     var u = url("https://geocoding-api.open-meteo.com/v1/search", {
       name: query, count: 8, language: "ko", format: "json", countryCode: "KR"
     });
@@ -499,6 +593,7 @@ window.HJ_API = (function () {
         return {
           name: r.name,
           area: [r.admin1, r.admin2, r.admin3].filter(Boolean).join(" "),
+          kind: "지명",
           lat: r.latitude,
           lon: r.longitude,
           source: "geocode"
@@ -506,6 +601,35 @@ window.HJ_API = (function () {
       });
     }).catch(function () { return []; });
   }
+
+  /* Nominatim을 먼저 쓰고, 결과가 없으면 Open-Meteo로 보Ṟ합니다. */
+  function geocode(query) {
+    return nominatimSearch(query).then(function (a) {
+      if (a.length) return a;
+      return openMeteoGeocode(query);
+    });
+  }
+
+  /* 좌표 → 한국어 지명 (Nominatim 역지오코딩) */
+  function reverseGeocode(lat, lon) {
+    var u = url("https://nominatim.openstreetmap.org/reverse", {
+      lat: Number(lat).toFixed(6), lon: Number(lon).toFixed(6),
+      format: "jsonv2", "accept-language": "ko", zoom: 16, addressdetails: 1
+    });
+    return getJSON(u).then(function (r) {
+      if (!r || r.error) return null;
+      var a = r.address || {};
+      var name = a.village || a.hamlet || a.neighbourhood || a.quarter || a.suburb ||
+        a.town || a.city_district || a.borough || r.name || "";
+      var parts = [];
+      [a.province || a.state, a.city || a.town || a.municipality || a.county,
+        a.city_district || a.borough || a.suburb].forEach(function (p) {
+        if (p && parts.indexOf(p) === -1 && p !== name) parts.push(p);
+      });
+      return { name: name, area: parts.join(" "), full: r.display_name || "" };
+    }).catch(function () { return null; });
+  }
+
 
   return {
     TZ: TZ,
@@ -521,6 +645,7 @@ window.HJ_API = (function () {
     tideClass: tideClass,
     load: load,
     geocode: geocode,
+    reverseGeocode: reverseGeocode,
     fmtHM: fmtHM,
     buildModel: buildModel
   };
