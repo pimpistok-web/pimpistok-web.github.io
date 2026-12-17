@@ -1,12 +1,13 @@
-/* HomePlan — 내 집 꾸미기 실측 평면도 (Service Worker, v3, network-first)
+/* HomePlan — 2.5D 아이소메트릭 방 꾸미기 (Service Worker, v4, network-first)
    항상 네트워크를 먼저 시도해 최신 버전을 보여주고, 오프라인이면 캐시로 엽니다. */
-var CACHE = "homeplan-v3";
+var CACHE = "homeplan-v4";
 var ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/css/style.css",
   "./assets/js/data.js",
+  "./assets/js/iso.js",
   "./assets/js/app.js",
   "./assets/icons/favicon.svg",
   "./assets/icons/icon-192.png",

@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "HomePlan — 내 집 꾸미기 실측 평면도 & 가구 배치",
+  "name": "HomePlan — 2.5D 방 꾸미기 · 실측 가구 배치",
   "short_name": "HomePlan",
-  "description": "10cm 격자 실측 평면도에 방을 그리고 실제 크기(cm)로 가구·소품을 배치. 도면 크기는 4m~200m까지 자유롭게, ㎡·평 자동 계산, 통로 폭 점검, 맞춤 가구 추천, PNG·JSON 저장.",
+  "description": "벤처 타이쿤처럼 2.5D 쿼터뷰(아이소메트릭)로 방을 꾸미는 웹앱. 전체 도면에서 방을 고르고, 방 안에서 실제 크기(cm) 가구를 놓고 돌리고, 누르면 예상 가격과 구매 링크가 열립니다.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f3f0e9",
-  "theme_color": "#f7f5f0",
+  "background_color": "#efe7da",
+  "theme_color": "#f6efe4",
   "lang": "ko",
   "icons": [
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
