@@ -1417,6 +1417,9 @@
     resize();
     layoutDock();
     syncUndoBtns();
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function () {}); });
+    }
   }
 
   window.HOMEPLAN_DEBUG = function () { return { S: S, ui: ui, cam: S.level === 2 ? cam2 : cam1, VW: VW, VH: VH }; };
