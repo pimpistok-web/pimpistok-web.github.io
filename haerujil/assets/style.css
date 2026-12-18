@@ -832,6 +832,55 @@ select {
 .cctv-foot { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .cctv-foot p { margin: 0; line-height: 1.55; }
 
+/* 인근 CCTV — 제공처 필터·검색·목록 */
+.cctv-tools { display: flex; flex-direction: column; gap: 8px; }
+.cctv-search {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-radius: 12px;
+  background: var(--surface-3); border: 1px solid var(--border-soft);
+}
+.cctv-search:focus-within { border-color: color-mix(in srgb, var(--cyan) 55%, transparent); }
+.cctv-search-ico { font-size: 14px; opacity: .8; }
+.cctv-search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+  color: var(--text); font: inherit; font-size: 14px;
+}
+.cctv-search input::placeholder { color: var(--muted); }
+.cctv-providers { padding: 0; gap: 6px; flex-wrap: nowrap; overflow-x: auto; margin: 0; }
+.cctv-providers .chip { white-space: nowrap; font-size: 12px; padding: 6px 11px; }
+.cctv-body { display: flex; flex-direction: column; gap: 8px; }
+.cctv-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 2px 0; }
+.cctv-sec-head b { font-size: 13.5px; font-weight: 800; }
+.cctv-sec-head span { font-size: 11px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.cctv-rows { display: flex; flex-direction: column; gap: 6px; }
+.cctv-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 11px;
+  border-radius: 13px; text-decoration: none; color: inherit;
+  background: var(--surface-3); border: 1px solid var(--border-soft);
+  transition: border-color .15s, transform .15s;
+}
+.cctv-row:hover, .cctv-row:focus-visible { border-color: color-mix(in srgb, var(--cyan) 55%, transparent); }
+.cctv-row:active { transform: scale(.995); }
+.cctv-row .cctv-ico { width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
+.cctv-row .cctv-txt b { font-size: 13px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.cctv-dist { font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--cyan); flex: 0 0 auto; }
+.cctv-row .cctv-txt small { font-size: 11px; }
+.cctv-row[data-src="busan"] .cctv-ico { background: rgba(56, 189, 248, .16); }
+.cctv-row[data-src="kma"] .cctv-ico { background: rgba(251, 191, 36, .15); }
+.cctv-row[data-src="khoa"] .cctv-ico { background: rgba(45, 212, 191, .15); }
+.cctv-row[data-src="kbs"] .cctv-ico { background: rgba(251, 113, 133, .15); }
+.cctv-row[data-src="knps"] .cctv-ico { background: rgba(52, 211, 153, .15); }
+.cctv-row[data-src="jeju"] .cctv-ico { background: rgba(250, 204, 21, .15); }
+.cctv-row[data-src="yt"] .cctv-ico { background: rgba(239, 68, 68, .15); }
+.cctv-row[data-src="coast"] .cctv-ico { background: rgba(34, 211, 238, .15); }
+.cctv-more-btn { align-self: center; margin-top: 2px; }
+.cctv-extra {
+  margin-top: 2px; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid var(--border-soft); background: color-mix(in srgb, var(--surface-3) 65%, transparent);
+}
+.cctv-extra > summary { cursor: pointer; font-size: 12.5px; font-weight: 750; color: var(--text-2); }
+.cctv-extra-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+
 /* 해변 CCTV — 권역·지역별 칩 */
 .cctv-beach {
   display: flex; flex-direction: column; gap: 10px;
