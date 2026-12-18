@@ -169,11 +169,17 @@ window.HJ_API = (function () {
     var today = tideForDay(hourly, dateISO);
     var r = today ? today.rangeCm : null;
     if (r === null) return { label: "정보 없음", cls: "na", rangeCm: null };
+    /* 7일 조차 중 상대 위치(백분위)로 판정 — 동해처럼 조차 자체가 작은(<20cm) 해역도
+       '항상 사리물때'로 몰리지 않게 합니다. */
     var span = max - min;
     var label, cls;
-    if (span < 20 || r >= max - span * 0.25) { label = "사리물때"; cls = "spring"; }
-    else if (r <= min + span * 0.25) { label = "조금물때"; cls = "neap"; }
-    else { label = "중간물때"; cls = "mid"; }
+    if (span <= 0) { label = "중간물때"; cls = "mid"; }
+    else {
+      var pos = (r - min) / span;       /* 0(가장 작음) ~ 1(가장 큼) */
+      if (pos >= 0.75) { label = "사리물때"; cls = "spring"; }
+      else if (pos <= 0.25) { label = "조금물때"; cls = "neap"; }
+      else { label = "중간물때"; cls = "mid"; }
+    }
     return { label: label, cls: cls, rangeCm: r, maxRange: max, minRange: min };
   }
 
@@ -278,14 +284,20 @@ window.HJ_API = (function () {
     }).catch(function (e) { clearTimeout(timer); throw e; });
   }
 
-  function hasMarine(m) {
-    if (!m || !m.hourly) return false;
-    var names = ["sea_level_height_msl", "wave_height", "sea_surface_temperature"];
-    for (var i = 0; i < names.length; i++) {
-      var arr = m.hourly[names[i]];
-      if (arr && arr.some(function (v) { return v !== null && v !== undefined; })) return true;
+  function hasValues(arr) {
+    if (!arr || !arr.length) return false;
+    for (var i = 0; i < arr.length; i++) {
+      if (typeof arr[i] === "number" && isFinite(arr[i])) return true;
     }
     return false;
+  }
+
+  /* 파고(wave_height)가 전부 null인데 수온·조위만 있다고 '바다 자료 있음'으로 보면
+     파고가 없는 채로 화면에 넘어가 오류가 납니다. 파고가 실제로 있을 때만 true. */
+  function hasMarine(m) {
+    if (!m || !m.hourly) return false;
+    if (!hasValues(m.hourly.wave_height)) return false;
+    return hasValues(m.hourly.sea_level_height_msl) || hasValues(m.hourly.sea_surface_temperature);
   }
 
   /**
@@ -326,18 +338,43 @@ window.HJ_API = (function () {
         return m0;
       }
 
-      var near = window.HJ_DATA && window.HJ_DATA.nearestSpot ? window.HJ_DATA.nearestSpot(lat, lon) : null;
-      if (!near || !near.spot || !isFinite(near.km)) {
+      /* 이 좌표의 파고 자료가 비었으면 가까운 바다 포인트를 가까운 순으로 3곳까지
+         차례로 시도해 파고가 실제로 있는 응답을 찾습니다. */
+      var cands = [];
+      var D = window.HJ_DATA;
+      if (D && D.SPOTS && D.haversine) {
+        cands = D.SPOTS.map(function (s) {
+          return { spot: s, km: D.haversine(lat, lon, s.lat, s.lon) };
+        }).filter(function (c) { return isFinite(c.km); })
+          .sort(function (a, b) { return a.km - b.km; }).slice(0, 3);
+      }
+      if (!cands.length) {
+        var near = D && D.nearestSpot ? D.nearestSpot(lat, lon) : null;
+        if (near && near.spot && isFinite(near.km)) cands = [near];
+      }
+      if (!cands.length) {
         var m1 = buildModel(forecast, marine, lat, lon, dateISO);
         m1.marineRef = null;
         return m1;
       }
 
-      return getJSON(marineUrl(near.spot.lat, near.spot.lon)).catch(function () { return null; }).then(function (m2) {
-        var model = buildModel(forecast, hasMarine(m2) ? m2 : marine, lat, lon, dateISO);
-        model.marineRef = hasMarine(m2) ? { name: near.spot.name, area: near.spot.area, km: near.km } : null;
-        return model;
-      });
+      function tryCandidate(i) {
+        if (i >= cands.length) {
+          var m2 = buildModel(forecast, marine, lat, lon, dateISO);
+          m2.marineRef = null;
+          return m2;
+        }
+        var c = cands[i];
+        return getJSON(marineUrl(c.spot.lat, c.spot.lon)).catch(function () { return null; }).then(function (alt) {
+          if (hasMarine(alt)) {
+            var model = buildModel(forecast, alt, lat, lon, dateISO);
+            model.marineRef = { name: c.spot.name, area: c.spot.area, km: c.km };
+            return model;
+          }
+          return tryCandidate(i + 1);
+        });
+      }
+      return tryCandidate(0);
     });
   }
 
@@ -545,6 +582,12 @@ window.HJ_API = (function () {
   var JUNK_TYPES = { bus_stop: 1, bus_station: 1, station: 1, halt: 1, restaurant: 1, cafe: 1,
     fast_food: 1, convenience: 1, school: 1, kindergarten: 1, hospital: 1, pharmacy: 1,
     bank: 1, fuel: 1, parking: 1, post_office: 1, company: 1, office: 1 };
+  /* 이름이 '속초항'인 서울/구리의 식당처럼, 이름만 항구·해변 꼴이라고 받으면 안 되는 업종.
+     버스정류장·도로 이름은 작은 포구 좌표 보완에 쓰이므로 여기 넣지 않습니다. */
+  var HARD_JUNK_TYPES = { restaurant: 1, cafe: 1, fast_food: 1, food_court: 1, bar: 1, pub: 1,
+    beer: 1, ice_cream: 1, bakery: 1, convenience: 1, supermarket: 1, school: 1, kindergarten: 1,
+    hospital: 1, clinic: 1, pharmacy: 1, bank: 1, atm: 1, fuel: 1, parking: 1, post_office: 1,
+    company: 1, office: 1, hotel: 1, motel: 1, guest_house: 1, apartments: 1, toilets: 1 };
 
   function normKo(s) {
     var t = String(s || "").toLowerCase().replace(/[\s\-·.,()]/g, "");
@@ -621,6 +664,8 @@ window.HJ_API = (function () {
         var near = !!qNorm && qNorm.length >= 2 && nameN.indexOf(qNorm) !== -1;
         var placeLike = !!PLACE_CLS[cls];
         var extraOk = !!OK_EXTRA[cls + ":" + type];
+        /* 식당·카페·숙소 등은 이름이 똑같아도 지명이 아니므로 버림 (예: 서울·구리의 '속초항' 식당) */
+        if (HARD_JUNK_TYPES[type]) return;
         /* 이름이 검색어와 맞지 않으면 쓰지 않음 (강 건너 엉뚱한 동음 지명 방지) */
         if (!exact && !near) return;
         /* 공항·역·식당 같은 결과는 이름이 정확히 같을 때만, 그것도 이름이 지명처럼 생겼을 때만 */
@@ -666,6 +711,11 @@ window.HJ_API = (function () {
         var nameN = normKo(name);
         if (!qNorm) return;
         var key = p.osm_key || "", val = p.osm_value || "";
+        /* 음식점·숙소·상점 등 지명이 아닌 업종은 이름이 같아도 버림 */
+        if (key === "amenity" && !/^(ferry_terminal|marina|harbour)$/.test(val)) return;
+        if (key === "tourism" && !/^(information|attraction)$/.test(val)) return;
+        if (key === "leisure" && !/^(marina|harbour)$/.test(val)) return;
+        if (key === "shop" || key === "craft" || key === "office") return;
         var exact = nameN === qNorm;
         /* 지명다운 것: 행정구역·섬·해변·항구·등대만. 음식점·숙소·도로는 버림 */
         var placeLike = (key === "place" || key === "boundary" || key === "landuse" ||

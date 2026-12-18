@@ -17,7 +17,8 @@
   var remainMs = 0;
   var durMs = 0;
   var startAt = 0;
-  var elapsedMs = 0;
+  var elapsedMs = 0;          // 지금까지 '실제로 달린' 시간 합(일시정지 제외)
+  var activeSince = 0;        // 현재 달리기 구간이 시작된 시각
   var completed = 0;
   var bestHold = 0;
   var ticker = null;
@@ -64,22 +65,20 @@
     if (!body) return;
     var ev = buildPlan(c);
     var rows = [];
-    var t = 0;
-    var acc = 0;
+    var acc = 0;           /* 준비 구간(5초)을 포함한 경과 시간 — 타이머의 경과와 같은 기준 */
     var n = 0;
-    ev.forEach(function (e) {
-      if (e.phase === "prep") { acc += e.ms; return; }
-      if (e.phase === "hold") {
-        n++;
-        rows.push('<tr><td>' + n + "</td><td>" + fmtShort(e.ms / 1000) + "</td><td>" +
-          (ev[ev.indexOf(e) + 1] && ev[ev.indexOf(e) + 1].phase === "rest" ? fmtShort(ev[ev.indexOf(e) + 1].ms / 1000) : "—") +
-          "</td><td>" + fmtShort((acc + e.ms) / 1000) + "</td></tr>");
-      }
+    for (var i = 0; i < ev.length; i++) {
+      var e = ev[i];
       acc += e.ms;
-      t += e.ms;
-    });
+      if (e.phase !== "hold") continue;
+      n++;
+      var nextRest = ev[i + 1] && ev[i + 1].phase === "rest" ? fmtShort(ev[i + 1].ms / 1000) : "—";
+      rows.push('<tr><td>' + n + "</td><td>" + fmtShort(e.ms / 1000) + "</td><td>" + nextRest +
+        "</td><td>" + fmtShort(acc / 1000) + "</td></tr>");
+    }
     body.innerHTML = rows.join("");
-    $("#planTotal").textContent = "총 " + fmtShort(t / 1000);
+    /* 총합도 준비 구간을 포함해 마지막 ‘누적’ 값과 일치시킵니다 */
+    $("#planTotal").textContent = "총 " + fmtShort(acc / 1000);
     $("#planHint").textContent = mode === "co2"
       ? "CO2 테이블 · 숨참기 고정, 휴식 감소"
       : mode === "o2"
@@ -178,8 +177,8 @@
   function tick() {
     if (!running) return;
     var now = Date.now();
+    if (activeSince) { elapsedMs += now - activeSince; activeSince = now; }
     remainMs = Math.max(0, endAt - now);
-    elapsedMs = now - startAt;
 
     if (remainMs <= 0) {
       var cur = plan[cursor];
@@ -202,13 +201,16 @@
       bestHold = 0;
       elapsedMs = 0;
       startAt = 0;
+      activeSince = 0;
     }
     running = true;
     if (phase === "idle") beginEvent(0);
     else {
+      /* 일시정지한 시간은 elapsedMs에 넣지 않고, 재개한 순간부터 다시 셉니다 */
       endAt = Date.now() + remainMs;
       if (!startAt) startAt = Date.now();
     }
+    activeSince = Date.now();
     clearInterval(ticker);
     ticker = setInterval(tick, 120);
     requestWakeLock();
@@ -216,6 +218,10 @@
   }
 
   function pause() {
+    if (running && activeSince) {
+      elapsedMs += Date.now() - activeSince;
+      activeSince = 0;
+    }
     running = false;
     clearInterval(ticker);
     remainMs = Math.max(0, endAt - Date.now());
@@ -232,6 +238,7 @@
     durMs = 0;
     elapsedMs = 0;
     startAt = 0;
+    activeSince = 0;
     completed = 0;
     bestHold = 0;
     releaseWakeLock();

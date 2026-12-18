@@ -201,11 +201,14 @@ html[data-theme="light"] .card { background: var(--surface); }
 .btn-block { width: 100%; }
 .btn-icon { padding: 9px 11px; }
 
-.seg { display: inline-flex; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; }
+.seg { display: inline-flex; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; flex: 0 0 auto; white-space: nowrap; }
 .seg button {
   border: 0; background: transparent; color: var(--muted);
-  padding: 6px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
+  padding: 6px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; white-space: nowrap;
 }
+.card-head > div:first-child { min-width: 0; }
+.card-head .seg { flex: 0 0 auto; }
+#timerMode button { padding: 6px 10px; }
 .seg button.is-active { background: var(--surface-3); color: var(--text); box-shadow: var(--shadow-sm); }
 
 /* ---------------- search ---------------- */
@@ -245,6 +248,7 @@ html[data-theme="light"] .card { background: var(--surface); }
 .suggest .s-near { border-top: 1px solid var(--border-soft); margin-top: 4px; padding: 7px 9px 4px; }
 .suggest .s-near > span { font-size: 11px; color: var(--muted); font-weight: 700; }
 .suggest .s-near .chip { font-size: 11.5px; padding: 5px 9px; }
+.suggest .s-more { justify-content: center; font-size: 12.5px; font-weight: 750; color: var(--cyan); border-top: 1px solid var(--border-soft); border-radius: 0 0 9px 9px; padding: 10px; }
 
 /* ---------------- chips ---------------- */
 .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 1px 4px; scrollbar-width: none; }
@@ -430,6 +434,19 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
 }
 .check:last-child { border-bottom: 0; }
 .check input { width: 19px; height: 19px; accent-color: var(--cyan); flex: 0 0 19px; }
+/* 다크·라이트 모두 같은 모양의 체크박스 (다크에서 흰 네이티브 사각형 방지) */
+.check input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 19px; height: 19px; flex: 0 0 19px; margin: 0;
+  border: 1.5px solid var(--border); border-radius: 6px;
+  background: var(--surface-2); display: grid; place-items: center;
+  cursor: pointer; transition: background .12s, border-color .12s;
+}
+.check input[type="checkbox"]:checked { background: var(--cyan); border-color: var(--cyan); }
+.check input[type="checkbox"]:checked::after {
+  content: "✓"; color: #04222f; font-size: 13px; font-weight: 900; line-height: 1;
+}
+.check input[type="checkbox"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .check label { flex: 1; cursor: pointer; }
 .check.done label { color: var(--muted); text-decoration: line-through; }
 .check .g-why { font-size: 11px; }
@@ -495,7 +512,9 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
   position: relative; border-radius: var(--radius); overflow: hidden;
   border: 1px solid var(--border); box-shadow: var(--shadow);
 }
-#map { height: min(58vh, 520px); min-height: 240px; width: 100%; background: #0b2236; }
+/* 모바일: 탭바 위까지 지도를 넓게 채워 위성사진·핀이 시원하게 보이게 */
+#map { height: calc(100dvh - 192px); min-height: 360px; width: 100%; background: #0b2236; }
+@media (min-width: 700px) { #map { height: min(68vh, 620px); min-height: 320px; } }
 .leaflet-container { font-family: var(--font); -webkit-tap-highlight-color: transparent; }
 .leaflet-control-attribution { font-size: 9px !important; opacity: .75; }
 .map-credit {
@@ -528,19 +547,38 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 6px);
   background: var(--surface); border-top-left-radius: 20px; border-top-right-radius: 20px;
   border-top: 1px solid var(--border); box-shadow: 0 -18px 50px rgba(0, 0, 0, .55);
-  padding: 8px 15px calc(18px + env(safe-area-inset-bottom));
-  max-height: min(78dvh, 700px); overflow-y: auto; overflow-x: hidden;
+  padding: 4px 15px calc(14px + env(safe-area-inset-bottom));
+  max-height: min(72dvh, 640px); overflow-y: auto; overflow-x: hidden;
   overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   animation: slideUp .2s ease;
+  transition: transform .2s ease, opacity .18s ease;
 }
+/* peek(접힘): 지점명 · 점수 · 골든타임만 남기고 상세는 숨김 */
+.map-panel.is-peek {
+  max-height: 44dvh; overflow: hidden;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+.map-panel.is-peek .mp-body,
+.map-panel.is-peek .mp-coord,
+.map-panel.is-peek .mp-sub { display: none; }
+.map-panel.is-peek .map-panel-head { margin-bottom: 6px; align-items: center; }
+.map-panel.is-peek h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-panel.is-peek .mp-badges { margin-bottom: 6px; }
+.map-panel.is-peek .mp-gold { padding: 6px 9px; margin-bottom: 2px; }
+/* 지도 탭 아래 저장 목록으로 스크롤했을 때는 패널이 카드를 가리지 않게 치움 */
+.map-panel.mp-scrolled { transform: translateY(130%); opacity: 0; pointer-events: none; }
 .mp-grab {
-  width: 38px; height: 4px; border-radius: 3px; background: var(--border);
-  margin: 2px auto 10px;
+  width: 84px; height: 22px; margin: -2px auto 0;
+  display: flex; align-items: center; justify-content: center;
+  cursor: grab; touch-action: none;
 }
-/* 모바일: 패널 내용을 모두 볼 수 있게 높게, 대신 스크롤·바텀시트 */
-@media (max-width: 699px) {
-  .map-panel { max-height: 78dvh; }
+.mp-grab::after {
+  content: ""; width: 38px; height: 4px; border-radius: 3px; background: var(--border);
 }
+.mp-grab:active { cursor: grabbing; }
+.mp-head-main { min-width: 0; flex: 1; }
+.mp-head-act { display: flex; gap: 5px; flex: 0 0 auto; }
+.mp-toggle { font-size: 12px; }
 @media (min-width: 700px) {
   .map-panel { left: auto; right: 22px; bottom: 22px; width: 400px; border-radius: 20px; border: 1px solid var(--border); max-height: 76dvh; }
   .mp-grab { display: none; }
@@ -550,16 +588,17 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
 .map-panel h3 { font-size: 15.5px; }
 .map-panel .mp-coord { font-size: 12px; color: var(--cyan); font-family: var(--mono); margin-top: 2px; }
 .map-panel .mp-sub { font-size: 11.5px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+.mp-status { padding: 10px 4px 6px; }
 .mp-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .mp-gold {
   display: flex; align-items: center; gap: 9px;
-  background: linear-gradient(90deg, rgba(247, 201, 72, .16), rgba(247, 201, 72, .04));
-  border: 1px solid rgba(247, 201, 72, .38); border-radius: 12px;
+  background: linear-gradient(90deg, var(--gold-soft), transparent);
+  border: 1px solid var(--gold-line); border-radius: 12px;
   padding: 8px 10px; margin-bottom: 8px;
 }
 .mp-gold-ico { font-size: 17px; line-height: 1; }
 .mp-gold-txt { display: flex; flex-direction: column; min-width: 0; }
-.mp-gold-txt b { font-family: var(--mono); font-size: 13px; color: #f7c948; letter-spacing: -.01em; }
+.mp-gold-txt b { font-family: var(--mono); font-size: 13px; color: var(--gold); letter-spacing: -.01em; }
 .mp-gold-txt i { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 1px; }
 .mp-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 10px; }
 .mp-metric { background: var(--surface-2); border-radius: 10px; padding: 7px 8px; }

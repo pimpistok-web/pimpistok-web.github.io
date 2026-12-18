@@ -24,7 +24,8 @@
     region: "전체",
     base: "sat",
     theme: "dark",
-    fromGeocode: false
+    fromGeocode: false,
+    initialView: ""
   };
 
   /* ---------------- storage helpers ---------------- */
@@ -118,14 +119,17 @@
   }
 
   /* ---------------- tabs ---------------- */
-  function setView(v) {
+  function setView(v, opts) {
     $$(".view").forEach(function (el) { el.classList.toggle("is-active", el.id === "view-" + v); });
     $$(".tabbar .tab").forEach(function (b) { b.classList.toggle("is-active", b.dataset.view === v); });
     if (v !== "map") {
-      var mp = document.getElementById("mapPanel");
-      if (mp) mp.hidden = true;
+      if (window.HJ_MAP && window.HJ_MAP.closePanel) window.HJ_MAP.closePanel();
+      else {
+        var mp = document.getElementById("mapPanel");
+        if (mp) mp.hidden = true;
+      }
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!opts || !opts.noScroll) window.scrollTo({ top: 0, behavior: "smooth" });
     if (v === "map") {
       setTimeout(function () {
         if (window.HJ_MAP) window.HJ_MAP.refresh();
@@ -243,21 +247,29 @@
   }
 
   /* ---------------- loading ---------------- */
+  var loadSeq = 0;
   function load(showSpinner) {
-    if (state.loading) return;
+    /* 로딩 중에 다른 지점·날짜를 눌러도 요청을 버리지 않고 새로 보냅니다.
+       먼저 보낸 요청의 응답은 loadSeq가 달라 무시되므로, 새 지점 이름 아래에
+       이전 지점 수치가 섞이는 일이 없습니다. */
+    var seq = ++loadSeq;
+    var spot = state.spot;
+    var date = state.date;
     state.loading = true;
     state.error = "";
     if (showSpinner) {
       $("#seaContent").innerHTML = '<div class="status"><span class="spinner"></span> ' +
-        esc(state.spot.name) + " 바다 정보를 불러오는 중…</div>";
+        esc(spot.name) + " 바다 정보를 불러오는 중…</div>";
     }
 
-    A.load(state.spot.lat, state.spot.lon, state.date).then(function (model) {
+    A.load(spot.lat, spot.lon, date).then(function (model) {
+      if (seq !== loadSeq) return;
       state.model = model;
       state.loading = false;
       renderSea();
       if (window.HJ_MAP) window.HJ_MAP.highlight(state.spot.lat, state.spot.lon);
     }).catch(function (err) {
+      if (seq !== loadSeq) return;
       state.loading = false;
       state.error = err && err.message ? err.message : "정보를 불러오지 못했습니다.";
       $("#seaContent").innerHTML =
@@ -522,7 +534,7 @@
             '<span class="d-ico">' + w.emoji + '</span>' +
             '<span class="d-temp">' + num(d.tmin, 0) + '<span>/' + num(d.tmax, 0) + "</span></span>" +
           "</div>" +
-          '<div class="d-meta"><span>🌊' + d.wave.toFixed(1) + "m</span><span>💨" + d.wind.toFixed(0) + "m/s</span></div>" +
+          '<div class="d-meta"><span>🌊' + num(d.wave, 1) + "m</span><span>💨" + num(d.wind, 0) + "m/s</span></div>" +
           '<div class="d-meta"><span>' + (d.tide ? "조차 " + d.tide.rangeCm + "cm" : "-") + "</span><span>" + num(d.pop, 0) + "%</span></div>" +
           '<div class="d-safety ' + d.safety + '"></div>' +
         "</button>";
@@ -764,7 +776,11 @@
     var mfs = $("#mapFromSpot");
     if (mfs) mfs.onclick = function () {
       setView("map");
-      if (window.HJ_MAP) window.HJ_MAP.flyTo(state.spot.lat, state.spot.lon);
+      if (window.HJ_MAP) {
+        /* 중심만 옮기면 핀·패널이 안 뜨므로 focus로 핀과 상세 패널까지 표시 */
+        if (window.HJ_MAP.focus) window.HJ_MAP.focus(state.spot.lat, state.spot.lon, state.spot.name, { zoom: 14, sub: state.spot.area || "" });
+        else window.HJ_MAP.flyTo(state.spot.lat, state.spot.lon, 14);
+      }
     };
 
     var sb = $("#shareBtn");
@@ -791,6 +807,8 @@
   /* ---------------- search ---------------- */
   var searchTimer = null;
 
+  var SUGGEST_PREVIEW = 10;
+
   function renderSuggest(items, opts) {
     opts = opts || {};
     var box = $("#suggest");
@@ -805,10 +823,12 @@
     var ico = { "해변": "🏖", "항구": "⛵", "섬": "🏝", "마을": "🏘", "동네": "🏘", "행정": "🗺", "바다": "🌊",
       "방파제": "🌊", "선착장": "⛴", "주소": "📍", "장소": "📍" };
     var html = "";
+    var shown = items;
     if (opts.searching && !items.length) {
       html = '<div style="padding:12px;font-size:13px;color:var(--muted)"><span class="spinner"></span> ‘' + esc(opts.query || "") + "’ " + (opts.address ? "주소로 위치를 찾는 중…" : "찾는 중…") + "</div>";
     } else {
-      html = items.map(function (s, i) {
+      shown = opts.showAll ? items : items.slice(0, SUGGEST_PREVIEW);
+      html = shown.map(function (s, i) {
         return '<button type="button" data-i="' + i + '">' +
           '<span class="s-ico">' + (ico[s.kind] || (s.id ? "슬" : "📍")) + "</span>" +
           '<span style="min-width:0"><span class="s-name">' + esc(s.name) + '</span>' +
@@ -816,13 +836,18 @@
           '<br><span class="s-area">' + esc(s.area || "") +
           (s.dist !== undefined && s.dist !== null ? " · " + s.dist.toFixed(1) + "km" : "") + "</span></span></button>";
       }).join("");
+      if (items.length > SUGGEST_PREVIEW) {
+        html += opts.showAll
+          ? '<button type="button" class="s-more" data-more="less">접기</button>'
+          : '<button type="button" class="s-more" data-more="all">결과 더 보기 (' + (items.length - SUGGEST_PREVIEW) + '개 더)</button>';
+      }
       if (opts.pending) {
         html += '<div class="s-note"><span class="spinner"></span> 인터넷 지도에서 더 찾는 중…</div>';
       }
     }
 
     /* 검색 결과에서 가까운 바다 포인트 바로가기 */
-    if (items.length && window.HJ_MAP_NOTE !== false) {
+    if (items.length && window.HJ_MAP_NOTE !== false && !(opts.searching && !items.length)) {
       var top = items[0];
       var near = nearbySpots(top.lat, top.lon, 3);
       if (near.length && near[0].km > 1.5) {
@@ -839,8 +864,18 @@
 
     $$("#suggest button[data-i]").forEach(function (b) {
       b.onclick = function () {
-        var s = items[Number(b.dataset.i)];
+        var s = shown[Number(b.dataset.i)];
         chooseSearchResult(s);
+      };
+    });
+    $$("#suggest button[data-more]").forEach(function (b) {
+      b.onclick = function (e) {
+        /* 다시 그리면서 이 버튼이 DOM에서 떨어져도 바깥 클릭으로 오인해 목록을 닫지 않게 */
+        if (e && e.stopPropagation) e.stopPropagation();
+        var next = {};
+        for (var k in opts) next[k] = opts[k];
+        next.showAll = b.dataset.more === "all";
+        renderSuggest(items, next);
       };
     });
     $$("#suggest button[data-near]").forEach(function (b) {
@@ -868,6 +903,9 @@
   function chooseSearchResult(s) {
     var box = $("#suggest");
     if (box) box.hidden = true;
+    /* 선택한 뒤 늦게 도착한 원격 지오코딩 응답이 결과 목록을 다시 열지 않도록 */
+    searchSeq++;
+    clearTimeout(remoteTimer);
     var q = $("#q");
     if (q) q.value = s.name;
     selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true }, false);
@@ -909,7 +947,9 @@
     if (!window.HJ_PLACES_SEARCH) return [];
     var t = String(q || "").replace(/[\s\-·.,()]/g, "");
     var kindOnly = /^(방파제|선착장|항구|어항|포구|해변|해수욕장|섬|마을|동네)$/.test(t);
-    return window.HJ_PLACES_SEARCH.search(q, kindOnly ? 10 : 8);
+    /* 예전에는 8개에서 잘려 대포항·외옹치 같은 항구·해변이 누락됐습니다. 넉넉히 받고
+       화면에서 상위 8개 + ‘더 보기’로 나눠 보여 줍니다. */
+    return window.HJ_PLACES_SEARCH.search(q, kindOnly ? 60 : 40);
   }
 
   function dedupeResults(list) {
@@ -924,6 +964,12 @@
     });
     return out;
   }
+
+  /* 종류 우선순위: 해변·항구·방파제·선착장 > 바다·섬·곶 > 동네·행정 > 마을·읍면 */
+  var KIND_ORDER = { "해변": 0, "항구": 0, "방파제": 1, "선착장": 1, "바다": 2, "섬": 2, "곶": 2,
+    "동네": 3, "행정": 3, "마을": 4, "읍·면": 4 };
+  function kindOrder(k) { var v = KIND_ORDER[k]; return v === undefined ? 2 : v; }
+  var COASTAL_KINDS = { "해변": 1, "항구": 1, "방파제": 1, "선착장": 1 };
 
   function sortResults(list, q) {
     var t = q.trim().replace(/\s+/g, "").toLowerCase();
@@ -951,14 +997,27 @@
       if (wantKind && r.kind === wantKind) sc += 25;
       if (r.source === "spot") sc += 8;
       if (r.source === "index") sc += 6;
+      var isCoast = !!COASTAL_KINDS[r.kind];
       if (r.kind === "바다") sc += 10;
-      if (r.kind === "해변" || r.kind === "항구" || r.kind === "섬" || r.kind === "방파제" || r.kind === "선착장") sc += 6;
+      if (isCoast) sc += 12;
+      else if (r.kind === "섬" || r.kind === "곶") sc += 4;
+      /* 지역명이 결과의 소재지와 맞으면(예: ‘속초’ 검색 → 속초시 대포항) 종류를 우선해 올립니다 */
+      var areaN = String(r.area || "").replace(/\s+/g, "").toLowerCase();
+      if (t.length >= 2 && areaN.indexOf(t) !== -1) {
+        if (isCoast) sc += 30;
+        else if (r.kind === "바다") sc += 10;
+        else if (r.kind === "마을" || r.kind === "읍·면") sc += 2;
+        else sc += 6;
+      }
       /* 가까운 곳을 훨씬 우선 — 서울/경북 동음 지명이 목포·부산 결과를 누르지 않도록 */
       var km = D.haversine(base.lat, base.lon, r.lat, r.lon);
       sc -= Math.min(40, km / 4);
       r._sc = sc;
     });
-    list.sort(function (a, b) { return b._sc - a._sc; });
+    list.sort(function (a, b) {
+      return b._sc - a._sc || kindOrder(a.kind) - kindOrder(b.kind) ||
+        String(a.name).length - String(b.name).length;
+    });
     return list;
   }
 
@@ -1000,7 +1059,8 @@
     remoteTimer = setTimeout(function () {
       A.geocode(query).then(function (res) {
         if (seq !== searchSeq) return;
-        var merged = dedupeResults(res ? (res).concat(instant) : instant);
+        /* 내장 색인 결과를 먼저 두어 같은 이름·좌표의 원격 결과가 덮어쓰지 않게 */
+        var merged = dedupeResults(instant.concat(res || []));
         merged.forEach(function (r) {
           if (r.dist === undefined) r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon);
         });
@@ -1161,9 +1221,40 @@
         state.spot = { name: name || "공유 지점", area: "", lat: lat, lon: lon, id: "" };
       }
       if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) state.date = date;
+      /* PWA 홈화면 바로가기: index.html#map · #catch */
+      var hash = String(location.hash || "").replace(/^#/, "").toLowerCase();
+      if (hash === "map" || hash === "catch" || hash === "train") state.initialView = hash;
       return !!state.spot;
     } catch (e) { return false; }
   }
+
+  /* ---------------- modal history (안드로이드 뒤로가기 = 시트 닫기) ---------------- */
+  var modals = {};
+  function modalOpened(id, closeFn) {
+    if (modals[id]) { modals[id].close = closeFn; return; }
+    modals[id] = { close: closeFn, pushed: false };
+    try {
+      history.pushState({ hjModal: id }, "");
+      modals[id].pushed = true;
+    } catch (e) { /* ignore */ }
+  }
+  function modalClosed(id) {
+    var m = modals[id];
+    if (!m) return;
+    delete modals[id];
+    if (m.pushed) {
+      try { history.back(); } catch (e) { /* ignore */ }
+    }
+  }
+  window.addEventListener("popstate", function (e) {
+    var st = e.state || {};
+    Object.keys(modals).forEach(function (id) {
+      if (st.hjModal === id) return;
+      var m = modals[id];
+      delete modals[id];
+      try { m.close(true); } catch (err) { /* ignore */ }
+    });
+  });
 
   /* ---------------- init ---------------- */
   function init() {
@@ -1262,6 +1353,23 @@
       toast("모두 삭제했습니다.");
     };
 
+    /* 푸터 앵커(#guide · #rules): 다른 탭에 있어도 바다 탭으로 전환한 뒤 이동 */
+    $$(".site-foot a[href^='#']").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        var id = String(a.getAttribute("href") || "").replace(/^#/, "");
+        if (id !== "guide" && id !== "rules") return;
+        e.preventDefault();
+        var go = function () {
+          var el = document.getElementById(id);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+          try { history.replaceState(history.state, "", location.pathname + location.search); } catch (err) { /* ignore */ }
+        };
+        if (ui_isSeaVisible()) { go(); return; }
+        setView("sea", { noScroll: true });
+        setTimeout(go, 80);
+      });
+    });
+
     if (window.HJ_MAP) window.HJ_MAP.init({ state: state, onPick: setSpotFromPoint });
 
     var lastW = window.innerWidth;
@@ -1277,6 +1385,12 @@
     });
 
     load(true);
+    if (state.initialView && state.initialView !== "sea") {
+      setView(state.initialView);
+      if (state.initialView === "map") {
+        setTimeout(function () { if (window.HJ_MAP) window.HJ_MAP.refresh(); }, 0);
+      }
+    }
 
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
       /* 2026-12-16: sw.js는 이제 네트워크 우선이라, 배포 후 폰에서도 최신 파일이 열립니다. */
@@ -1302,6 +1416,7 @@
     state: state,
     getFavs: getFavs, addFav: addFav, isFav: isFav,
     setView: setView,
+    modalOpened: modalOpened, modalClosed: modalClosed,
     setSpotFromPoint: setSpotFromPoint,
     selectSpot: selectSpot,
     gps: gps,

@@ -53,14 +53,17 @@
     renderCondPreview();
     sheet.hidden = false;
     document.body.style.overflow = "hidden";
+    /* 안드로이드 뒤로가기로 시트가 먼저 닫히도록 히스토리 기록 */
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("catchSheet", closeSheet);
     setTimeout(function () { $("#cCount").focus(); }, 80);
   }
 
-  function closeSheet() {
+  function closeSheet(fromPop) {
     var sheet = $("#catchSheet");
     if (sheet) sheet.hidden = true;
     document.body.style.overflow = "";
     editingId = null;
+    if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("catchSheet");
   }
 
   function currentSpotLabel() {
@@ -308,7 +311,7 @@
     if (add) add.onclick = function () { openSheet(); };
 
     $$("[data-close]").forEach(function (b) {
-      if (b.dataset.close === "catchSheet") b.onclick = closeSheet;
+      if (b.dataset.close === "catchSheet") b.onclick = function () { closeSheet(); };
     });
     var sheet = $("#catchSheet");
     if (sheet) sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });

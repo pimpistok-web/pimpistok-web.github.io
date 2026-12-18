@@ -331,7 +331,7 @@
     });
     $$("#cctvGroups .cctv-beach-chip").forEach(function (a) {
       a.onclick = function () {
-        toast("연안포털이 열리면 해변목록에서 ‘" + a.dataset.beach + "’를 눌러 주세요.");
+        toast("연안포털이 열리면 해변목록에서 ‘" + a.dataset.beach + "’" + josa(a.dataset.beach, "을", "를") + " 눌러 주세요.");
       };
     });
   }
@@ -339,12 +339,22 @@
   /* ---------------- sheet ---------------- */
   var current = null;
 
-  function closeSheet() {
+  function closeSheet(fromPop) {
     var sheet = $("#cctvSheet");
     if (sheet) sheet.hidden = true;
     document.body.style.overflow = "";
     current = null;
     ui.region = "";
+    if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvSheet");
+  }
+
+  /* 받침 유무에 따라 을/를을 고릅니다 (‘공현진’을 · ‘송정’을 · ‘해운대’를) */
+  function josa(word, withBatchim, noBatchim) {
+    var s = String(word || "").trim();
+    if (!s) return noBatchim;
+    var code = s.charCodeAt(s.length - 1) - 0xAC00;
+    if (code < 0 || code > 11171) return noBatchim;
+    return (code % 28) !== 0 ? withBatchim : noBatchim;
   }
 
   function rowHtml(it) {
@@ -391,11 +401,13 @@
 
     sheet.hidden = false;
     document.body.style.overflow = "hidden";
+    /* 안드로이드 뒤로가기로 시트가 먼저 닫히도록 히스토리 기록 */
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvSheet", closeSheet);
   }
 
   function init() {
     $$("[data-close]").forEach(function (b) {
-      if (b.dataset.close === "cctvSheet") b.onclick = closeSheet;
+      if (b.dataset.close === "cctvSheet") b.onclick = function () { closeSheet(); };
     });
     var sheet = $("#cctvSheet");
     if (sheet) sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
