@@ -675,6 +675,11 @@
     renderMoney();
     renderHealth();
     renderSettings();
+    var am = $("#alarmModal");
+    if (am && !am.hidden) {
+      var due = dueAlarms();
+      if (due.length) renderAlarmModal(due); else hideAlarmModal();
+    }
   }
 
   /* ═════════════ 탭 ═════════════ */
