@@ -573,7 +573,9 @@ window.HJ_API = (function () {
     beach: "해변", harbour: "항구", marina: "항구", mooring: "항구", bay: "만",
     breakwater: "방파제", groyne: "방파제", pier: "선착장", jetty: "선착장", quay: "선착장",
     lighthouse: "항구",
-    island: "섬", islet: "섬", cape: "곶", point: "곶", strait: "해협",
+    island: "섬", islet: "섬", archipelago: "섬",
+    peninsula: "곶", cape: "곶", point: "곶", strait: "해협",
+    rock: "바위", bare_rock: "바위", reef: "바위", shoal: "바위", stone: "바위",
     village: "마을", hamlet: "마을", town: "읍·면", city: "시", municipality: "시·군",
     county: "군", suburb: "동네", quarter: "동네", neighbourhood: "동네", locality: "동네",
     administrative: "행정구역", province: "도", residential: "동네"
@@ -653,7 +655,9 @@ window.HJ_API = (function () {
       var OK_EXTRA = { "amenity:ferry_terminal": 1, "amenity:marina": 1, "amenity:harbour": 1,
         "man_made:pier": 1, "man_made:lighthouse": 1, "leisure:marina": 1, "leisure:harbour": 1,
         "landuse:harbour": 1, "landuse:port": 1, "landuse:industrial": 1, "natural:beach": 1,
-        "natural:bay": 1, "natural:cape": 1, "place:island": 1, "place:islet": 1 };
+        "natural:bay": 1, "natural:cape": 1, "natural:peninsula": 1, "natural:island": 1,
+        "natural:rock": 1, "natural:bare_rock": 1, "natural:reef": 1, "natural:shoal": 1,
+        "place:island": 1, "place:islet": 1, "place:archipelago": 1 };
       list.forEach(function (r) {
         var type = r.type || "";
         var cls = r.class || r.category || "";
@@ -719,7 +723,7 @@ window.HJ_API = (function () {
         var exact = nameN === qNorm;
         /* 지명다운 것: 행정구역·섬·해변·항구·등대만. 음식점·숙소·도로는 버림 */
         var placeLike = (key === "place" || key === "boundary" || key === "landuse" ||
-          (key === "natural" && /^(beach|bay|cape|island|islet|coastline)$/.test(val)) ||
+          (key === "natural" && /^(beach|bay|cape|island|islet|peninsula|coastline|rock|bare_rock|reef|shoal)$/.test(val)) ||
           (key === "amenity" && /^(ferry_terminal|marina|harbour)$/.test(val)) ||
           (key === "man_made" && /^(pier|lighthouse|breakwater)$/.test(val)) ||
           (key === "leisure" && /^(marina|harbour)$/.test(val)));
@@ -819,7 +823,8 @@ window.HJ_API = (function () {
         if (!name) return;
         if (!r.name && road && num) name = road + " " + num;
         var area = areaFromDisplay(r.display_name, r.name ? r.name : road);
-        var kind = (/[0-9]/.test(name) || looksLikeAddress(query)) ? "주소" : kindFromName(name, "장소");
+        var kind = (/[0-9]/.test(name) || looksLikeAddress(query)) ? "주소"
+          : (KIND_KR[type] || kindFromName(name, "장소"));
         out.push({
           name: name,
           area: (area ? area + " · " : "") + kind,

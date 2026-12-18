@@ -837,13 +837,14 @@
     if (suggestPress) { suggestPending = { items: items, opts: opts }; return; }
     if (!items.length && !opts.searching) {
       box.innerHTML = '<div style="padding:12px;font-size:13px;color:var(--muted)">' +
-        "‘" + esc(opts.query || "") + "’ 결과가 없습니다. 동네·항구 이름이나 도로명·지번 주소를 적어 보세요." +
-        '<br><span class="small">예: 구서동 · 송정 · 벽련항 · 부산 금정구 중앙대로 1500</span></div>';
+        "‘" + esc(opts.query || "") + "’ 결과가 없습니다. 동네·항구·섬 이름이나 도로명·지번 주소를 적어 보세요." +
+        '<br><span class="small">예: 구서동 · 송정 · 명선도 · 벽련항 · 부산 금정구 중앙대로 1500</span></div>';
       box.hidden = false;
       return;
     }
 
-    var ico = { "해변": "🏖", "항구": "⛵", "섬": "🏝", "마을": "🏘", "동네": "🏘", "행정": "🗺", "바다": "🌊",
+    var ico = { "해변": "🏖", "항구": "⛵", "섬": "🏝", "곶": "🌅", "만": "🌊", "바위": "🪨",
+      "마을": "🏘", "동네": "🏘", "행정": "🗺", "바다": "🌊",
       "방파제": "🌊", "선착장": "⛴", "주소": "📍", "장소": "📍" };
     var html = "";
     var shown = items;
@@ -1106,7 +1107,7 @@
   }
 
   /* 종류 우선순위: 해변·항구·방파제·선착장 > 바다·섬·곶 > 동네·행정 > 마을·읍면 */
-  var KIND_ORDER = { "해변": 0, "항구": 0, "방파제": 1, "선착장": 1, "바다": 2, "섬": 2, "곶": 2,
+  var KIND_ORDER = { "해변": 0, "항구": 0, "방파제": 1, "선착장": 1, "바다": 2, "섬": 2, "곶": 2, "만": 2, "바위": 2,
     "동네": 3, "행정": 3, "마을": 4, "읍·면": 4 };
   function kindOrder(k) { var v = KIND_ORDER[k]; return v === undefined ? 2 : v; }
   var COASTAL_KINDS = { "해변": 1, "항구": 1, "방파제": 1, "선착장": 1 };
