@@ -22,9 +22,17 @@
    · 국립해양조사원 「바다누리」 해무종합정보 CCTV (11개 항만)
      https://www.khoa.go.kr/oceandata/oceaninfo/map.do?oceaninfoId=seafog-total-info-<항만코드>
      2026-12-18 브라우저에서 부산항(북항) 영상 재생을 확인했습니다.
+     (v1.12.3) 페이지가 부르는 cctv-streaming.do?station=SF_xxxx 를 확인:
+       응답 HLS(.m3u8)는 Access-Control-Allow-Origin: * 이고 Referer 없이도 재생됩니다.
+       → 앱 안 뷰어에서 Hls.js로 바로 재생. 군산항(SF_0005)·부산항 신항 동측(SF_0002)은
+         해양조사원이 영상 URL을 주지 않아 안내만 보여 줍니다(2026-12-18 확인).
    · KBS 재난포털 「이 시각 현장 CCTV」 (해안·해변 16곳)
      https://d.kbs.co.kr/special/cctvShare?cctvId=<번호>
      목록: https://d.kbs.co.kr/special/cctv/list (POST area=&disaster=8)
+     (v1.12.3) 스트림은 kbscctv-cache.loomex.net .m3u8 이지만 Referer 가 d.kbs.co.kr 일
+       때만 열려(외부 페이지 403) 앱에서 직접 재생할 수 없습니다. PC(1280px) 화면용
+       페이지라 폰에서는 영상이 아주 작게 보여, KBS 공유 페이지를 1280px iframe 으로
+       불러와 영상 상자(430x308)만 잘라 앱 안 뷰어에 크게 보여 줍니다.
    · 국립공원공단 실시간 영상 (해안 3곳)
      https://knps.or.kr/common/cctv/cctv22.do (학암포) · cctv12.do (조도·지리청송해변) · cctv21.do (죽막탐방로)
      목록: https://knps.or.kr/portal/main/contents.do?menuNo=8000168
@@ -272,19 +280,21 @@
     { n:"인천 연안부두", lat:37.45414, lon:126.59862, id:"9981" },
   ];
 
-  /* 국립해양조사원 해무종합정보 CCTV — 항만코드 */
+  /* 국립해양조사원 해무종합정보 CCTV — 항만코드 + 바다누리 내부 관측소 코드(sf)
+     sf = seafog.js 가 cctv-streaming.do?station=... 에 넘기는 코드 (2026-12-18 확인)
+     noVideo = 해양조사원이 영상 URL을 주지 않는 항만 (현재 확인 기준, 눌러도 안내를 보여 줌) */
   var KHOA = [
-    { n: "군산항", code: "gunsan", lat: 35.978, lon: 126.560 },
-    { n: "대산항", code: "daesan", lat: 37.017, lon: 126.377 },
-    { n: "목포항", code: "mokpo", lat: 34.795, lon: 126.395 },
-    { n: "부산항(북항)", code: "busan", lat: 35.115, lon: 129.052 },
-    { n: "부산항(신항 동측)", code: "nbusan", lat: 35.075, lon: 128.825 },
-    { n: "부산항(신항 서측)", code: "nbusanw", lat: 35.075, lon: 128.800 },
-    { n: "여수항", code: "yeosu", lat: 34.752, lon: 127.752 },
-    { n: "울산항", code: "ulsan", lat: 35.515, lon: 129.394 },
-    { n: "인천항", code: "incheon", lat: 37.464, lon: 126.615 },
-    { n: "평택당진항", code: "ptdj", lat: 36.979, lon: 126.845 },
-    { n: "포항항", code: "pohang", lat: 36.042, lon: 129.397 }
+    { n: "군산항", code: "gunsan", sf: "SF_0005", noVideo: true, lat: 35.978, lon: 126.560 },
+    { n: "대산항", code: "daesan", sf: "SF_0006", lat: 37.017, lon: 126.377 },
+    { n: "목포항", code: "mokpo", sf: "SF_0007", lat: 34.795, lon: 126.395 },
+    { n: "부산항(북항)", code: "busan", sf: "SF_0001", lat: 35.115, lon: 129.052 },
+    { n: "부산항(신항 동측)", code: "nbusan", sf: "SF_0002", noVideo: true, lat: 35.075, lon: 128.825 },
+    { n: "부산항(신항 서측)", code: "nbusanw", sf: "SF_0012", lat: 35.075, lon: 128.800 },
+    { n: "여수항", code: "yeosu", sf: "SF_0008", lat: 34.752, lon: 127.752 },
+    { n: "울산항", code: "ulsan", sf: "SF_0010", lat: 35.515, lon: 129.394 },
+    { n: "인천항", code: "incheon", sf: "SF_0003", lat: 37.464, lon: 126.615 },
+    { n: "평택당진항", code: "ptdj", sf: "SF_0004", lat: 36.979, lon: 126.845 },
+    { n: "포항항", code: "pohang", sf: "SF_0011", lat: 36.042, lon: 129.397 }
   ];
 
   /* 국립공원공단 실시간 영상 — 해안 3곳 (id = cctv<id>.do) */
@@ -585,11 +595,11 @@
     }
     for (i = 0; i < KHOA.length; i++) {
       var kh = KHOA[i];
-      add({ src: "khoa", name: kh.n, sub: "항만 해무 관측", lat: kh.lat, lon: kh.lon, url: khoaUrl(kh.code) });
+      add({ src: "khoa", name: kh.n, sub: "항만 해무 관측", lat: kh.lat, lon: kh.lon, url: khoaUrl(kh.code), kh: kh });
     }
     for (i = 0; i < KBS.length; i++) {
       var kb = KBS[i];
-      add({ src: "kbs", name: kb.n, sub: regionOf(kb) + " 해안", lat: kb.lat, lon: kb.lon, url: kbsUrl(kb.id) });
+      add({ src: "kbs", name: kb.n, sub: regionOf(kb) + " 해안", lat: kb.lat, lon: kb.lon, url: kbsUrl(kb.id), kb: kb });
     }
     for (i = 0; i < KNPS.length; i++) {
       var kn = KNPS[i];
@@ -621,16 +631,19 @@
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
     var dist = it.km == null ? "" : (it.acc ? "~" : "") + fmtKm(it.km);
     var sub = [meta.label, it.sub, meta.mode].filter(Boolean).join(" · ");
-    var go = (it.src === "coast" || it.src === "kma") ? "바로보기 ›" : "열기 ›";
+    var go = (it.src === "coast" || it.src === "kma" || it.src === "khoa" || it.src === "kbs") ? "바로보기 ›" : "열기 ›";
     return '<a class="cctv-row" data-src="' + esc(it.src) + '"' +
       (it.kma ? ' data-kmastn="' + esc(it.kma.stn) + '"' : '') +
+      (it.kh ? ' data-khsf="' + esc(it.kh.sf) + '"' : '') +
+      (it.kb ? ' data-kbsid="' + esc(it.kb.id) + '"' : '') +
       (it.jejuName ? ' data-jeju="' + esc(it.jejuName) + '"' : '') +
       (it.beach ? ' data-beach="' + esc(it.beach.name) + '" data-coast="' + it.beach.code + '"' : '') +
       (it.listOnly ? ' data-listonly="1"' : '') +
       ' href="' + esc(it.url || "#") + '" target="_blank" rel="noopener noreferrer">' +
       '<span class="cctv-ico" aria-hidden="true">' + meta.icon + '</span>' +
       '<span class="cctv-txt"><b>' + esc(it.name) + (dist ? '<em class="cctv-dist">' + esc(dist) + '</em>' : '') +
-      (it.listOnly ? '<em class="cctv-tag">목록형</em>' : '') + '</b>' +
+      (it.listOnly ? '<em class="cctv-tag">목록형</em>' : '') +
+      (it.kh && it.kh.noVideo ? '<em class="cctv-tag">영상 미제공</em>' : '') + '</b>' +
       '<small>' + esc(sub) + '</small></span>' +
       '<span class="cctv-go">' + go + '</span></a>';
   }
@@ -695,8 +708,8 @@
       case "near": return "거리순으로 모든 제공처의 바다·방파제·항구 CCTV를 모았습니다. 연안포털 해변은 앱 안에서 4초마다 자동 갱신되는 실시간 사진으로 바로 보고, 나머지는 누르면 실시간 영상이 열립니다.";
       case "busan": return "부산광역시 부산 안전 ON 해안 CCTV입니다. 실제 화면을 확인해 바다·방파제·해수욕장·항구·어촌계만 남겼고(하천·도로·주차장 카메라 제외), 누르면 실시간 영상이 열립니다.";
       case "kma": return "기상청 해양기상기후정보포털 해양 CCTV입니다. 약 10분 간격으로 갱신되는 최근 사진을 엽니다.";
-      case "khoa": return "국립해양조사원 해무종합정보입니다. 열면 해당 항만이 선택된 지도에서 실시간 영상을 봅니다(10초 후 흐려짐).";
-      case "kbs": return "KBS 재난포털 ‘이 시각 현장 CCTV’입니다. 누르면 해당 지점의 실시간 영상이 열립니다.";
+      case "khoa": return "국립해양조사원 해무종합정보입니다. 항만을 누르면 앱 안에서 실시간 영상이 바로 재생됩니다. 군산항·부산항(신항 동측)은 해양조사원이 영상을 제공하지 않아 안내만 보여 줍니다.";
+      case "kbs": return "KBS 재난포털 ‘이 시각 현장 CCTV’입니다. KBS는 PC 화면 기준 페이지라 폰에서는 영상이 작게 보였지만, 누르면 앱 안에서 화면에 맞게 크게 보여 줍니다(KBS 정책상 30초마다 ‘보기’를 한 번 눌러 이어 봅니다).";
       case "knps": return "국립공원공단 실시간 영상(해안)입니다. 현장 통신 사정에 따라 잠시 멈출 수 있습니다.";
       case "jeju": return "제주특별자치도 재난안전대책본부 재난 CCTV입니다. 이 제공처는 한 페이지 안의 목록에서 골라야 해서, 지점을 누른 뒤 열린 페이지의 목록에서 같은 이름을 한 번 더 선택하세요.";
       case "coast": return "해양수산부 연안침식모니터링입니다. 해변을 누르면 앱 안에서 실시간 사진이 바로 열리고 4초마다 자동 갱신됩니다.";
@@ -864,7 +877,34 @@
         openKmaViewer(k);
       });
     });
+    /* 국립해양조사원 해무 CCTV: 앱 안 뷰어에서 실제 HLS 실시간 영상을 재생 */
+    $$("#cctvBody .cctv-row[data-src='khoa']").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+        e.preventDefault();
+        var sf = a.getAttribute("data-khsf");
+        var kh = khoaBySf[sf];
+        if (!kh) return;
+        openKhoaViewer(kh);
+      });
+    });
+    /* KBS 재난포털: 앱 안 뷰어에서 KBS 공유 페이지의 영상 상자만 잘라 크게 보여 줌 */
+    $$("#cctvBody .cctv-row[data-src='kbs']").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+        e.preventDefault();
+        var id = a.getAttribute("data-kbsid");
+        var kb = kbsById[id];
+        if (!kb) return;
+        openKbsViewer(kb);
+      });
+    });
   }
+
+  var khoaBySf = {};
+  KHOA.forEach(function (k) { khoaBySf[k.sf] = k; });
+  var kbsById = {};
+  KBS.forEach(function (k) { kbsById[k.id] = k; });
 
   /* 기상청 최근 사진 경로(img_file) 조회 — CORS 허용 확인(2026-12-18)
      사진이 없는 응답(9003)은 캐시하지 않아 새로고침 때 다시 확인합니다. */
@@ -917,8 +957,8 @@
     });
   }
 
-  /* ---------------- 실시간 사진 뷰어 (연안포털 4초 갱신 · 기상청 최근 사진) ---------------- */
-  var viewer = { kind: null, code: null, cam: 0, timer: null, fallback: false, token: 0, kma: null };
+  /* ---------------- 앱 안 뷰어 (연안포털 사진 · 기상청 사진 · 해양조사원 HLS · KBS 영상) ---------------- */
+  var viewer = { kind: null, code: null, cam: 0, timer: null, fallback: false, token: 0, kma: null, khoa: null, kbs: null, hls: null };
 
   function beachByCode(code) {
     for (var i = 0; i < BEACHES.length; i++) if (BEACHES[i].code === Number(code)) return BEACHES[i];
@@ -930,6 +970,28 @@
     if (!m) return;
     if (text) { m.textContent = text; m.hidden = false; }
     else m.hidden = true;
+  }
+
+  /* 뷰어 안의 사진·영상·KBS iframe 을 모두 초기 상태로 되돌립니다(다른 제공처를 열 때 섞임 방지). */
+  function resetViewerMedia() {
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.remove("is-video", "is-kbs");
+    var img = $("#cctvViewerImg");
+    if (img) { img.hidden = true; img.removeAttribute("src"); }
+    var video = $("#cctvViewerVideo");
+    if (video) {
+      video.onplaying = null;
+      video.onerror = null;
+      try { video.pause(); } catch (e) {}
+      video.removeAttribute("src");
+      try { video.load(); } catch (e) {}
+      video.hidden = true;
+    }
+    if (viewer.hls) { try { viewer.hls.destroy(); } catch (e) {} viewer.hls = null; }
+    /* KBS iframe 은 열 때마다 새로 만들고 닫을 때 통째로 지웁니다.
+       (빈 about:blank iframe 을 남기면 브라우저 방문 기록을 늘려 뒤로가기 모달 처리가 어긋남) */
+    var kbs = $("#cctvKbsEmbed");
+    if (kbs) { kbs.hidden = true; kbs.innerHTML = ""; }
   }
 
   /* 최신 사진 1장을 미리 받아와 정상일 때만 바꿔 끼웁니다(깜빡임·검은 화면 방지).
@@ -966,8 +1028,11 @@
     var v = $("#cctvViewer");
     if (!v) return;
     if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    resetViewerMedia();
     viewer.kind = "coast";
     viewer.kma = null;
+    viewer.khoa = null;
+    viewer.kbs = null;
     viewer.code = b.code;
     viewer.cam = cam == null ? 0 : cam;
     viewer.fallback = false;
@@ -1019,10 +1084,11 @@
     if (v) v.hidden = true;
     if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
     viewer.token++;
+    resetViewerMedia();
     viewer.kind = null;
     viewer.kma = null;
-    var img = $("#cctvViewerImg");
-    if (img) { img.hidden = true; img.removeAttribute("src"); }
+    viewer.khoa = null;
+    viewer.kbs = null;
     if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvViewer");
   }
 
@@ -1031,8 +1097,11 @@
     var v = $("#cctvViewer");
     if (!v || !k) return;
     if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    resetViewerMedia();
     viewer.kind = "kma";
     viewer.kma = k;
+    viewer.khoa = null;
+    viewer.kbs = null;
     viewer.code = null;
     viewer.fallback = false;
 
@@ -1049,6 +1118,185 @@
     v.hidden = false;
     if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvViewer", function (fromPop) { closeCoastViewer(fromPop); });
     loadKmaFrame(k, false);
+  }
+
+  /* ---- 국립해양조사원 해무종합정보 CCTV: 실제 HLS(.m3u8)를 앱 안에서 바로 재생 ----
+     페이지가 부르는 cctv-streaming.do?station=SF_xxxx 응답(JSON 문자열 URL)은
+     Access-Control-Allow-Origin: * 이고 m3u8·ts 도 Referer 없이 열립니다(2026-12-18 확인).
+     군산항·부산항(신항 동측)은 URL 대신 빈 응답이 와서 안내만 보여 줍니다. */
+  var KHOA_STREAM_API = "https://www.khoa.go.kr/oceandata/oceaninfo/seafog/cctv-streaming.do?station=";
+
+  function openKhoaViewer(kh) {
+    var v = $("#cctvViewer");
+    if (!v || !kh) return;
+    if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    resetViewerMedia();
+    viewer.kind = "khoa";
+    viewer.khoa = kh;
+    viewer.kbs = null;
+    viewer.kma = null;
+    viewer.code = null;
+    viewer.fallback = false;
+
+    var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub");
+    if (title) title.textContent = "🌫 " + kh.n + " 실시간 영상";
+    if (sub) sub.textContent = "항만 해무 관측 · 국립해양조사원 바다누리 · 실시간 영상";
+    var camsBox = $("#cctvViewerCams");
+    if (camsBox) { camsBox.innerHTML = ""; camsBox.hidden = true; }
+    var portal = $("#cctvViewerPortal");
+    if (portal) { portal.href = khoaUrl(kh.code); portal.textContent = "해양조사원에서 열기 ›"; }
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.add("is-video");
+    viewerMsg("실시간 영상 연결 중…");
+
+    v.hidden = false;
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvViewer", function (fromPop) { closeCoastViewer(fromPop); });
+    loadKhoaStream(kh);
+  }
+
+  function loadKhoaStream(kh) {
+    var token = ++viewer.token;
+    var video = $("#cctvViewerVideo");
+    if (!video) return;
+    if (viewer.hls) { try { viewer.hls.destroy(); } catch (e) {} viewer.hls = null; }
+    video.onplaying = null;
+    video.onerror = null;
+    try { video.pause(); } catch (e) {}
+    video.removeAttribute("src");
+    video.hidden = true;
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.add("is-video");
+    viewerMsg("실시간 영상 연결 중…");
+    if (typeof fetch !== "function") {
+      viewerMsg("이 브라우저에서는 실시간 영상을 재생할 수 없어요.\n‘해양조사원에서 열기’를 눌러 주세요.");
+      return;
+    }
+    var api = KHOA_STREAM_API + encodeURIComponent(kh.sf || "") + "&_=" + Date.now();
+    fetch(api, { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (url) {
+        if (token !== viewer.token || viewer.kind !== "khoa") return;
+        if (!url || typeof url !== "string" || !/^https?:\/\//.test(url)) { showKhoaNoVideo(kh); return; }
+        playKhoaStream(video, url, token);
+      })
+      .catch(function () {
+        if (token !== viewer.token || viewer.kind !== "khoa") return;
+        /* 영상이 없는 항만은 응답에 CORS 헤더가 없어 fetch 가 실패로 끝납니다 */
+        if (kh.noVideo) { showKhoaNoVideo(kh); return; }
+        viewerMsg("해양조사원 영상을 불러오지 못했어요.\n잠시 뒤 ‘새로고침’을 누르거나 ‘해양조사원에서 열기’로 확인해 주세요.");
+      });
+  }
+
+  function showKhoaNoVideo(kh) {
+    var video = $("#cctvViewerVideo");
+    if (video) { video.hidden = true; video.removeAttribute("src"); }
+    viewerMsg("‘" + kh.n + "’은(는) 국립해양조사원이 실시간 영상을 제공하지 않는 항만이에요.\n해양조사원 페이지에서도 영상이 나오지 않아요.\n다른 항만 영상은 해양조사원 목록에서 골라 보세요.");
+  }
+
+  function playKhoaStream(video, url, token) {
+    video.hidden = false;
+    video.muted = true;
+    video.playsInline = true;
+    video.onplaying = function () { if (token === viewer.token) viewerMsg(""); };
+    video.onerror = function () {
+      if (token !== viewer.token) return;
+      viewerMsg("실시간 영상을 재생하지 못했어요.\n잠시 뒤 ‘새로고침’을 누르거나 ‘해양조사원에서 열기’로 확인해 주세요.");
+    };
+    if (window.Hls && Hls.isSupported()) {
+      var hls = new Hls({ liveSyncDurationCount: 2, manifestLoadingTimeOut: 12000, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 3 });
+      viewer.hls = hls;
+      var failed = function () {
+        if (token !== viewer.token) return;
+        viewerMsg("실시간 영상을 재생하지 못했어요.\n잠시 뒤 ‘새로고침’을 누르거나 ‘해양조사원에서 열기’로 확인해 주세요.");
+      };
+      hls.on(Hls.Events.MANIFEST_PARSED, function () {
+        if (token !== viewer.token) return;
+        try { video.play().catch(function () {}); } catch (e) {}
+      });
+      hls.on(Hls.Events.ERROR, function (evt, data) {
+        if (token !== viewer.token || !data || !data.fatal) return;
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          try { hls.recoverMediaError(); } catch (e) { failed(); }
+        } else {
+          failed();
+        }
+      });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+    } else if (video.canPlayType && video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = url;
+      try { video.play().catch(function () {}); } catch (e) {}
+    } else {
+      video.hidden = true;
+      viewerMsg("이 브라우저에서는 실시간 HLS 영상을 재생할 수 없어요.\n‘해양조사원에서 열기’를 눌러 주세요.");
+    }
+  }
+
+  /* ---- KBS 재난포털: 공유 페이지(PC 1280px 기준)를 iframe 으로 불러와 영상 상자만 잘라 크게 보여 줌 ----
+     KBS m3u8 은 Referer 가 d.kbs.co.kr 일 때만 열려 앱에서 직접 재생할 수 없습니다.
+     1280px 레이아웃에서 #cctvPop 의 재생 상자는 왼쪽 위 (490,477) 462x364 입니다(16곳 모두 동일).
+     안쪽 좌표: LIVE 배지 (511,539,40x20) · 영상 (511,560,420x250) · 출처 글씨 (510,814~835).
+     제목·닫기(∧) 버튼은 빼고 LIVE 배지~출처까지(506,534,430x308)만 잘라 화면 너비에 맞춥니다. */
+  var KBS_SHARE = "https://d.kbs.co.kr/special/cctvShare?cctvId=";
+  var KBS_BOX = { x: 506, y: 534, w: 430, h: 308 };
+
+  function openKbsViewer(kb) {
+    var v = $("#cctvViewer");
+    if (!v || !kb) return;
+    if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    resetViewerMedia();
+    viewer.kind = "kbs";
+    viewer.kbs = kb;
+    viewer.khoa = null;
+    viewer.kma = null;
+    viewer.code = null;
+    viewer.fallback = false;
+
+    var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub");
+    if (title) title.textContent = "📺 " + kb.n + " 실시간 영상";
+    if (sub) sub.textContent = "KBS 재난포털 ‘이 시각 현장 CCTV’ · 실시간 · 30초마다 ‘보기’를 눌러야 이어집니다";
+    var camsBox = $("#cctvViewerCams");
+    if (camsBox) { camsBox.innerHTML = ""; camsBox.hidden = true; }
+    var portal = $("#cctvViewerPortal");
+    if (portal) { portal.href = kbsUrl(kb.id); portal.textContent = "KBS에서 열기 ›"; }
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.add("is-kbs");
+
+    v.hidden = false;
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvViewer", function (fromPop) { closeCoastViewer(fromPop); });
+    loadKbsFrame(kb);
+  }
+
+  function loadKbsFrame(kb) {
+    var embed = $("#cctvKbsEmbed");
+    if (!embed) return;
+    var token = ++viewer.token;
+    embed.hidden = false;
+    embed.innerHTML = "";
+    var fr = document.createElement("iframe");
+    fr.id = "cctvKbsFrame";
+    fr.title = "KBS 재난포털 실시간 CCTV";
+    fr.setAttribute("scrolling", "no");
+    fr.setAttribute("allow", "autoplay; fullscreen");
+    fr.onload = function () {
+      if (token !== viewer.token || viewer.kind !== "kbs") return;
+      layoutKbsFrame();
+      viewerMsg("");
+    };
+    fr.src = KBS_SHARE + encodeURIComponent(kb.id) + "&_=" + Date.now();
+    embed.appendChild(fr);
+    viewerMsg("KBS 영상 불러오는 중…");
+    layoutKbsFrame();
+  }
+
+  function layoutKbsFrame() {
+    if (viewer.kind !== "kbs") return;
+    var st = $("#cctvViewerStage"), fr = $("#cctvKbsFrame");
+    if (!st || !fr) return;
+    var w = st.clientWidth;
+    if (!w) return;
+    var s = w / KBS_BOX.w;
+    fr.style.transform = "scale(" + s + ") translate(-" + KBS_BOX.x + "px,-" + KBS_BOX.y + "px)";
   }
 
   function kmaNearbyList(k) {
@@ -1204,7 +1452,9 @@
     var vr = $("#cctvViewerReload");
     if (vr) vr.onclick = function () {
       if (viewer.kind === "kma" && viewer.kma) { loadKmaFrame(viewer.kma, true); return; }
-      viewer.fallback = false; viewerMsg("최신 사진 불러오는 중…"); loadCoastFrame();
+      if (viewer.kind === "khoa" && viewer.khoa) { loadKhoaStream(viewer.khoa); return; }
+      if (viewer.kind === "kbs" && viewer.kbs) { loadKbsFrame(viewer.kbs); return; }
+      if (viewer.kind === "coast") { viewer.fallback = false; viewerMsg("최신 사진 불러오는 중…"); loadCoastFrame(); }
     };
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
@@ -1244,6 +1494,7 @@
     if (!h || !isFinite(h)) return;
     root.style.setProperty("--vvh", Math.round(h) + "px");
     root.style.setProperty("--vvtop", Math.max(0, Math.round(top || 0)) + "px");
+    layoutKbsFrame();
     var sheet = $("#cctvSheet");
     if (!sheet) return;
     if (sheet.hidden) { sheet.classList.remove("kb-open"); return; }
@@ -1258,6 +1509,7 @@
     openSheet: openSheet, close: closeSheet, links: links, queryFor: queryFor,
     matchBeach: matchBeach, beaches: BEACHES, regionOf: regionOf,
     openCoast: openCoastViewer, closeCoast: closeCoastViewer, coastImgUrl: coastImgUrl,
+    openKhoa: openKhoaViewer, openKbs: openKbsViewer,
     sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, yt: YT_LIVE },
     urlFor: { busan: busanUrl, kma: kmaDetailUrl, khoa: function (c) { return khoaUrl(c); }, kbs: kbsUrl, knps: knpsUrl }
   };

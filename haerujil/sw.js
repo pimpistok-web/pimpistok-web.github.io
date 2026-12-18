@@ -236,8 +236,21 @@
    • 인근 CCTV 시트: Android 소프트 키보드가 올라와 화면이 줄어도
      검색창·제공처 칩·결과 목록이 키보드에 가리지 않도록 visualViewport 높이에
      맞춰 상단 정렬하고, 제목·검색창은 고정한 채 결과만 안에서 스크롤합니다.
+   ------------------------------------------------------------------
+   2026-12-18 (v1.12.3)
+   • 국립해양조사원 해무종합정보 CCTV 11개 항만: 지도 페이지 대신 앱 안 뷰어에서
+     실시간 영상(HLS .m3u8)을 바로 재생합니다.
+     - 해양조사원이 실제로 부르는 cctv-streaming.do?station=SF_xxxx 주소를 확인,
+       스트림이 CORS(*), Referer 없이 열리는 것을 확인해 Hls.js(앱 내 사본)로 연결.
+     - 군산항·부산항(신항 동측)은 해양조사원이 영상 URL을 주지 않아 목록에 ‘영상 미제공’
+       배지를 붙이고, 누르면 깨진 데스크톱 화면 대신 명확한 안내를 보여 줍니다.
+   • KBS 재난포털 해안 CCTV 16곳: 폰에서 PC 화면이 작게 뜨던 문제를 고쳤습니다.
+     - KBS 스트림(.m3u8)은 Referer가 d.kbs.co.kr일 때만 열려 직접 재생이 불가능해,
+       KBS 공유 페이지를 iframe으로 불러와 재생 상자만 잘라 앱 안 뷰어에 크게 표시합니다.
+     - KBS 정책상 30초마다 ‘보기’를 눌러 이어 본다는 안내를 함께 표시합니다.
+   • 새 버전을 배포하면 CACHE 이름을 올려 주세요.
    ------------------------------------------------------------------ */
-const CACHE = "haerujil-v1.12.2";
+const CACHE = "haerujil-v1.12.3";
 const CORE = [
   "./",
   "./index.html",
@@ -246,6 +259,7 @@ const CORE = [
   "./assets/style.css",
   "./assets/vendor/leaflet/leaflet.css",
   "./assets/vendor/leaflet/leaflet.js",
+  "./assets/vendor/hls/hls.min.js",
   "./assets/data.js",
   "./assets/places.js",
   "./assets/api.js",

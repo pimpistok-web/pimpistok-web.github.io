@@ -326,6 +326,8 @@
     </header>
     <div class="cctv-viewer-stage" id="cctvViewerStage">
       <img id="cctvViewerImg" alt="해변 실시간 사진" decoding="async" hidden>
+      <video id="cctvViewerVideo" playsinline muted autoplay controls hidden aria-label="실시간 CCTV 영상"></video>
+      <div class="cctv-kbs-embed" id="cctvKbsEmbed" hidden></div>
       <div class="cctv-viewer-msg" id="cctvViewerMsg">최신 사진 불러오는 중…</div>
     </div>
     <div class="chips cctv-viewer-cams" id="cctvViewerCams" hidden></div>
@@ -349,6 +351,8 @@
 <script src="assets/vendor/leaflet/leaflet.js"
         onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';s.onload=s.onerror=function(){document.dispatchEvent(new Event('hj:leaflet-ready'));};document.head.appendChild(s);})()"></script>
 <script src="assets/map.js"></script>
+<!-- hls.js 1.6.13: 해양조사원 해무 CCTV 실시간 HLS(.m3u8) 재생용 앱 내 사본 -->
+<script src="assets/vendor/hls/hls.min.js"></script>
 <script src="assets/cctv.js"></script>
 <!-- 중계 서버(CCTV Worker) 주소가 data.js의 CCTV_WORKER에 설정되면, 시트 안에 주변 실시간 CCTV 목록이 함께 뜽니다. 비어 있으면 아무 것도 하지 않습니다. -->
 <script src="assets/cctv-live.js"></script>
