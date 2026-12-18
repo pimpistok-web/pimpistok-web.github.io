@@ -60,7 +60,7 @@
       bars += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(3, bw / 2).toFixed(1) + '" fill="' + color + '">' +
         '<title>' + (d.label || (d.day + '일')) + ' · ' + fmt(v) + '원</title></rect>';
       if ((i + 1) % 5 === 0 || i === 0) {
-        bars += '<text x="' + (i * slot + slot / 2).toFixed(1) + '" y="' + (bottom + 13) + '" text-anchor="middle" class="axis-txt">' + (d.day || (i + 1)) + '</text>';
+        bars += '<text x="' + (i * slot + slot / 2).toFixed(1) + '" y="' + (bottom + 13) + '" text-anchor="middle" class="axis-txt">' + (d.axis != null ? d.axis : (d.day || (i + 1))) + '</text>';
       }
     });
     var peak = maxIdx >= 0 ? list[maxIdx] : null;
@@ -119,5 +119,61 @@
       dots + labels + '</svg>';
   }
 
-  window.MoneyCharts = { donut: donut, dailyBars: dailyBars, fuelTrend: fuelTrend, empty: empty };
+  /* ---------- 연간 대시보드: 12개월 수입·지출 막대 + 순저축 선 ---------- */
+  function annualBars(months, activeKey) {
+    var list = months || [];
+    var maxV = 0, minV = 0;
+    list.forEach(function (m) {
+      maxV = Math.max(maxV, m.income || 0, m.expense || 0);
+      minV = Math.min(minV, m.balance || 0);
+    });
+    if (maxV <= 0 && minV >= 0) return empty('올해 기록이 아직 없어요');
+    var W = 360, H = 206, top = 32, bottom = 172, left = 6, right = 6;
+    var span = (maxV - minV) || 1;
+    function yv(v) { return bottom - ((v - minV) / span) * (bottom - top); }
+    var y0 = yv(0);
+    var slot = (W - left - right) / (list.length || 12);
+    var bw = Math.max(4, Math.min(9, slot * 0.34));
+    var bars = '', labels = '', dots = '', netPts = [];
+    list.forEach(function (m, i) {
+      var cx = left + i * slot + slot / 2;
+      var inc = m.income || 0, exp = m.expense || 0, bal = m.balance || 0;
+      var isActive = activeKey && m.key === activeKey;
+      if (isActive) {
+        bars += '<rect x="' + (left + i * slot + 0.5).toFixed(1) + '" y="' + (top - 4) + '" width="' + (slot - 1).toFixed(1) + '" height="' + (bottom - top + 4) + '" rx="4" fill="var(--sel)"></rect>';
+      }
+      if (inc > 0) {
+        var yI = yv(inc);
+        bars += '<rect x="' + (cx - bw - 0.8).toFixed(1) + '" y="' + yI.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, y0 - yI).toFixed(1) + '" rx="2" fill="var(--green)" opacity=".82"><title>' + esc(m.label) + ' 수입 ' + fmt(inc) + '원</title></rect>';
+      }
+      if (exp > 0) {
+        var yE = yv(exp);
+        bars += '<rect x="' + (cx + 0.8).toFixed(1) + '" y="' + yE.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, y0 - yE).toFixed(1) + '" rx="2" fill="var(--red)" opacity=".78"><title>' + esc(m.label) + ' 지출 ' + fmt(exp) + '원</title></rect>';
+      }
+      labels += '<text x="' + cx.toFixed(1) + '" y="' + (bottom + 15) + '" text-anchor="middle" class="axis-txt' + (isActive ? ' active-month' : '') + '">' + esc(m.label.replace('월', '')) + '</text>';
+      if (inc > 0 || exp > 0) {
+        var by = yv(bal);
+        netPts.push([cx, by]);
+        dots += '<circle cx="' + cx.toFixed(1) + '" cy="' + by.toFixed(1) + '" r="3.2" fill="var(--card)" stroke="var(--violet)" stroke-width="2"><title>' + esc(m.label) + ' 순저축 ' + fmt(bal) + '원</title></circle>';
+      }
+    });
+    var poly = netPts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    var legend = '<g class="legend-g">' +
+      '<rect x="' + left + '" y="8" width="10" height="10" rx="2" fill="var(--green)" opacity=".82"></rect>' +
+      '<text x="' + (left + 14) + '" y="17" class="legend-txt">수입</text>' +
+      '<rect x="' + (left + 46) + '" y="8" width="10" height="10" rx="2" fill="var(--red)" opacity=".78"></rect>' +
+      '<text x="' + (left + 60) + '" y="17" class="legend-txt">지출</text>' +
+      '<line x1="' + (left + 92) + '" y1="13" x2="' + (left + 108) + '" y2="13" stroke="var(--violet)" stroke-width="2.5"></line>' +
+      '<circle cx="' + (left + 100) + '" cy="13" r="3.2" fill="var(--card)" stroke="var(--violet)" stroke-width="2"></circle>' +
+      '<text x="' + (left + 112) + '" y="17" class="legend-txt">순저축</text></g>';
+    return '<svg class="fuel-svg annual-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="연간 월별 수입·지출·순저축 추이 차트">' +
+      legend +
+      '<line x1="' + left + '" y1="' + y0.toFixed(1) + '" x2="' + (W - right) + '" y2="' + y0.toFixed(1) + '" stroke="var(--chart-track)" stroke-width="1.2"/>' +
+      '<line x1="' + left + '" y1="' + top + '" x2="' + (W - right) + '" y2="' + top + '" stroke="var(--chart-track)" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>' +
+      bars +
+      (poly ? '<polyline points="' + poly + '" fill="none" stroke="var(--violet)" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>' : '') +
+      dots + labels + '</svg>';
+  }
+
+  window.MoneyCharts = { donut: donut, dailyBars: dailyBars, fuelTrend: fuelTrend, annualBars: annualBars, empty: empty };
 })();

@@ -57,12 +57,39 @@
     });
   }
 
+  /* ---------- 정산 주기(월급일) 유틸 ----------
+     payday = 1 이면 달력 월(1일~말일).
+     payday = 25 이면 key 'YYYY-MM' 기간 = 전월 25일 ~ 당월 24일 (그 달에 끝나는 정산월). */
+  function clampPayday(p) {
+    p = Math.round(Number(p) || 1);
+    return Math.max(1, Math.min(28, p));
+  }
+  function periodKeyOf(dateStr, payday) {
+    payday = clampPayday(payday);
+    var mk = monthKeyOf(dateStr);
+    if (payday <= 1) return mk;
+    var day = Number(String(dateStr).slice(8, 10)) || 1;
+    return day < payday ? mk : monthAdd(mk, 1);
+  }
+  function periodRange(key, payday) {
+    payday = clampPayday(payday);
+    var p = String(key).split('-'); var y = Number(p[0]), m = Number(p[1]) - 1;
+    if (payday <= 1) {
+      return { start: ymd(new Date(y, m, 1)), end: ymd(new Date(y, m, daysInMonth(y, m))) };
+    }
+    return {
+      start: ymd(safeDate(y, m - 1, payday)),
+      end: ymd(safeDate(y, m, payday - 1))
+    };
+  }
+
   var U = {
     pad: pad, ymd: ymd, parseYmd: parseYmd, todayYmd: todayYmd, daysInMonth: daysInMonth,
     safeDate: safeDate, addDays: addDays, addMonths: addMonths, diffDays: diffDays,
     monthKeyOf: monthKeyOf, ym: ym, monthAdd: monthAdd, monthLabel: monthLabel,
     dateKo: dateKo, dateShort: dateShort, weekdayShort: weekdayShort, uid: uid,
-    num: num, won: won, fmt: fmt, compactWon: compactWon, esc: esc
+    num: num, won: won, fmt: fmt, compactWon: compactWon, esc: esc,
+    clampPayday: clampPayday, periodKeyOf: periodKeyOf, periodRange: periodRange
   };
 
   /* ---------- 카테고리 ---------- */
@@ -96,10 +123,28 @@
   };
 
   var PAYMENTS = [
-    { id: 'credit', name: '신용카드', short: '신용', icon: '💳' },
-    { id: 'debit', name: '체크카드', short: '체크', icon: '💳' },
-    { id: 'cash', name: '현금', short: '현금', icon: '💵' },
-    { id: 'account', name: '계좌', short: '계좌', icon: '🏦' }
+    { id: 'credit', name: '신용카드', short: '신용', kind: 'credit', icon: '💳' },
+    { id: 'debit', name: '체크카드', short: '체크', kind: 'debit', icon: '💳' },
+    { id: 'cash', name: '현금', short: '현금', kind: 'cash', icon: '💵' },
+    { id: 'account', name: '계좌', short: '계좌', kind: 'account', icon: '🏦' }
+  ];
+
+  var PAYMENT_KINDS = [
+    { id: 'credit', name: '신용카드', icon: '💳' },
+    { id: 'debit', name: '체크카드', icon: '💳' },
+    { id: 'account', name: '은행 계좌', icon: '🏦' },
+    { id: 'cash', name: '현금', icon: '💵' },
+    { id: 'prepaid', name: '선불·간편결제', icon: '📱' }
+  ];
+
+  /* 자동으로 고정비로 분류하는 카테고리 (반복 고정지출·할부는 별도로 자동 고정 처리) */
+  var FIXED_CATS = ['주거/통신', '교육'];
+
+  /* 소비 만족도(충동소비 체크) 태그 */
+  var MOODS = [
+    { id: 'good', name: '만족', icon: '😊' },
+    { id: 'neutral', name: '보통', icon: '😐' },
+    { id: 'regret', name: '후회', icon: '😣' }
   ];
 
   var FUEL_TYPES = {
@@ -167,13 +212,29 @@
 
   var TYPE_LABEL = { income: '수입', expense: '지출', transfer: '이체' };
 
+  function paymentKindInfo(id) {
+    for (var i = 0; i < PAYMENT_KINDS.length; i++) if (PAYMENT_KINDS[i].id === id) return PAYMENT_KINDS[i];
+    return PAYMENT_KINDS[0];
+  }
+  function moodInfo(id) {
+    for (var i = 0; i < MOODS.length; i++) if (MOODS[i].id === id) return MOODS[i];
+    return null;
+  }
+  function defaultPayments() {
+    return PAYMENTS.map(function (p) {
+      return { id: p.id, name: p.name, short: p.short, kind: p.kind, icon: p.icon, target: 0, startBalance: null };
+    });
+  }
+
   /* ---------- 기본(빈) 상태 ---------- */
   function freshState() {
     return {
-      version: 1,
+      version: 2,
       demo: false,
-      settings: { theme: 'light', alertDays: [0, 1, 3, 7] },
+      settings: { theme: 'light', alertDays: [0, 1, 3, 7], payday: 1 },
       budgets: {},
+      payments: defaultPayments(),
+      goals: [],
       transactions: [],
       templates: DEFAULT_TEMPLATES.map(function (t) { return Object.assign({ id: uid() }, t); }),
       recurring: [],
@@ -192,6 +253,7 @@
   function buildDemoData() {
     var s = freshState();
     s.demo = true;
+    s.settings.payday = 25; // 데모: 월급일 25일 정산 주기 체험
     var today = todayYmd();
     var t = parseYmd(today);
     var y = t.getFullYear(), m = t.getMonth();
@@ -200,6 +262,11 @@
     var py = prevDate.getFullYear(), pm = prevDate.getMonth();
     var todayDay = t.getDate();
     var txSeq = [];
+    var pd = s.settings.payday;
+    var curPeriodKey = periodKeyOf(today, pd);
+    var prevPeriodKey = monthAdd(curPeriodKey, -1);
+    var curRange = periodRange(curPeriodKey, pd);
+    var prevRange = periodRange(prevPeriodKey, pd);
     function dateIn(yy, mm, d) { return ymd(safeDate(yy, mm, d)); }
     function cur(d) { return dateIn(y, m, d); }
     function prev(d) { return dateIn(py, pm, d); }
@@ -214,13 +281,15 @@
       if (o.installment) tx.installment = o.installment;
       if (o.source === 'car') { tx.carKind = o.carKind; tx.refId = o.refId; }
       if (o.source === 'recurring') tx.recurringId = o.recurringId;
+      if (o.mood) tx.mood = o.mood;
+      if (o.fixed != null) tx.fixed = o.fixed;
       s.transactions.push(tx);
       txSeq.push(tx);
       return tx;
     }
 
-    /* --- 이번 달 수입 --- */
-    addTx({ type: 'income', date: cur(Math.min(10, todayDay)), time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '12월 급여' });
+    /* --- 이번 정산기간 수입 (급여는 월급일 = 정산 시작일) --- */
+    addTx({ type: 'income', date: curRange.start, time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '급여' });
     addTx({ type: 'income', date: cur(Math.min(5, todayDay)), time: '14:20', amount: 180000, category: '중고판매', payment: 'account', memo: '안 쓰는 골프채 판매' });
 
     /* --- 고정지출 정의 --- */
@@ -270,7 +339,7 @@
       });
     }
 
-    /* --- 이번 달 변동 지출 --- */
+    /* --- 이번 달 변동 지출 (무지출 챌린지용으로 7일·15일은 비워 둠) --- */
     function D(day) { return cur(Math.min(day, todayDay)); }
     // 식비 (예산 300,000)
     addTx({ date: D(1), time: '08:10', amount: 4200, category: '식비', payment: 'debit', memo: '편의점 삼각김밥·우유' });
@@ -281,43 +350,43 @@
     addTx({ date: D(9), time: '17:30', amount: 27500, category: '식비', payment: 'debit', memo: '식자재 장보기' });
     addTx({ date: D(10), time: '08:00', amount: 4800, category: '식비', payment: 'debit', memo: '편의점' });
     addTx({ date: D(12), time: '19:00', amount: 5200, category: '식비', payment: 'debit', memo: '편의점' });
-    addTx({ date: D(13), time: '20:30', amount: 18000, category: '식비', payment: 'credit', memo: '배달 음식' });
+    addTx({ date: D(13), time: '20:30', amount: 18000, category: '식비', payment: 'credit', memo: '배달 음식', mood: 'regret' });
     addTx({ date: D(14), time: '08:15', amount: 3800, category: '식비', payment: 'debit', memo: '편의점' });
     addTx({ date: D(16), time: '12:30', amount: 6900, category: '식비', payment: 'debit', memo: '편의점' });
     addTx({ date: D(17), time: '20:10', amount: 4100, category: '식비', payment: 'debit', memo: '편의점' });
     // 외식 (예산 200,000)
     addTx({ date: D(2), time: '12:10', amount: 9000, category: '외식', payment: 'credit', memo: '돼지국밥' });
     addTx({ date: D(4), time: '12:20', amount: 15000, category: '외식', payment: 'credit', memo: '회사 근처 백반' });
-    addTx({ date: D(6), time: '19:30', amount: 42000, category: '외식', payment: 'credit', memo: '가족 저녁 외식' });
-    addTx({ date: D(8), time: '20:00', amount: 23000, category: '외식', payment: 'cash', memo: '치킨 배달' });
-    addTx({ date: D(11), time: '12:15', amount: 11000, category: '외식', payment: 'credit', memo: '물냉면' });
-    addTx({ date: D(12), time: '19:10', amount: 28000, category: '외식', payment: 'credit', memo: '우동·돈가스' });
-    addTx({ date: D(13), time: '19:00', amount: 35000, category: '외식', payment: 'credit', memo: '삼겹살' });
-    addTx({ date: D(15), time: '12:30', amount: 16000, category: '외식', payment: 'credit', memo: '국수집' });
-    addTx({ date: D(16), time: '19:20', amount: 12000, category: '외식', payment: 'cash', memo: '김밥·라면' });
-    addTx({ date: D(17), time: '12:00', amount: 13000, category: '외식', payment: 'credit', memo: '덮밥' });
-    addTx({ date: D(18), time: '12:05', amount: 9500, category: '외식', payment: 'cash', memo: '점심 국수' });
-    addTx({ date: D(18), time: '18:00', amount: 18000, category: '외식', payment: 'credit', memo: '저녁 찌개' });
-    // 카페 (예산 80,000 → 초과)
+    addTx({ date: D(6), time: '19:30', amount: 42000, category: '외식', payment: 'credit', memo: '가족 저녁 외식', mood: 'good' });
+    addTx({ date: D(8), time: '20:00', amount: 23000, category: '외식', payment: 'cash', memo: '치킨 배달', mood: 'regret' });
+    addTx({ date: D(11), time: '12:15', amount: 11000, category: '외식', payment: 'credit', memo: '물냉면', mood: 'neutral' });
+    addTx({ date: D(12), time: '19:10', amount: 28000, category: '외식', payment: 'credit', memo: '우동·돈가스', mood: 'good' });
+    addTx({ date: D(13), time: '19:00', amount: 35000, category: '외식', payment: 'credit', memo: '삼겹살', mood: 'good' });
+    addTx({ date: D(14), time: '12:30', amount: 16000, category: '외식', payment: 'credit', memo: '국수집', mood: 'neutral' });
+    addTx({ date: D(16), time: '19:20', amount: 12000, category: '외식', payment: 'cash', memo: '김밥·라면', mood: 'neutral' });
+    addTx({ date: D(17), time: '12:00', amount: 13000, category: '외식', payment: 'credit', memo: '덮밥', mood: 'neutral' });
+    addTx({ date: D(18), time: '12:05', amount: 9500, category: '외식', payment: 'cash', memo: '점심 국수', mood: 'good' });
+    addTx({ date: D(18), time: '18:00', amount: 18000, category: '외식', payment: 'credit', memo: '저녁 찌개', mood: 'good' });
+    // 카페 (예산 80,000 → 초과) — 7일·15일 커피는 6일·14일로 옮겨 무지출일 확보
     [ [1, 4800, 'debit'], [2, 5000, 'credit'], [3, 4900, 'credit'], [4, 4800, 'debit'], [5, 5500, 'debit'],
-      [6, 4300, 'debit'], [7, 4500, 'credit'], [8, 4700, 'debit'], [9, 5000, 'credit'], [10, 4500, 'debit'],
-      [11, 4800, 'credit'], [12, 5300, 'credit'], [13, 4600, 'debit'], [14, 5000, 'credit'], [15, 4900, 'debit'],
-      [16, 4500, 'debit'], [17, 5200, 'credit'], [18, 5100, 'credit'] ].forEach(function (c) {
-        addTx({ date: D(c[0]), time: '10:30', amount: c[1], category: '카페', payment: c[2], memo: '커피 한 잔' });
+      [6, 4300, 'debit'], [6, 4500, 'credit'], [8, 4700, 'debit'], [9, 5000, 'credit'], [10, 4500, 'debit'],
+      [11, 4800, 'credit'], [12, 5300, 'credit'], [13, 4600, 'debit'], [14, 5000, 'credit'], [14, 4900, 'debit'],
+      [16, 4500, 'debit'], [17, 5200, 'credit'], [18, 5100, 'credit'] ].forEach(function (c, ci) {
+        addTx({ date: D(c[0]), time: '10:30', amount: c[1], category: '카페', payment: c[2], memo: '커피 한 잔', mood: ci % 6 === 0 ? 'regret' : ci % 4 === 0 ? 'neutral' : 'good' });
     });
     // 마트 (예산 200,000)
     addTx({ date: D(2), time: '18:40', amount: 86400, category: '마트', payment: 'credit', memo: '주간 장보기' });
     addTx({ date: D(10), time: '16:10', amount: 52300, category: '마트', payment: 'debit', memo: '주말 장보기' });
     addTx({ date: D(16), time: '19:50', amount: 43200, category: '마트', payment: 'credit', memo: '생필품·휴지' });
     // 쇼핑 (예산 150,000 → 할부 회차 포함 초과)
-    addTx({ date: D(9), time: '21:00', amount: 39000, category: '쇼핑', payment: 'credit', memo: '겨울 양말·내복' });
-    addTx({ date: D(14), time: '13:15', amount: 48000, category: '쇼핑', payment: 'credit', memo: '주방용품' });
+    addTx({ date: D(9), time: '21:00', amount: 39000, category: '쇼핑', payment: 'credit', memo: '겨울 양말·내복', mood: 'regret' });
+    addTx({ date: D(14), time: '13:15', amount: 48000, category: '쇼핑', payment: 'credit', memo: '주방용품', mood: 'neutral' });
     // 건강 (예산 60,000 → 초과)
-    addTx({ date: D(3), time: '11:20', amount: 12000, category: '건강', payment: 'cash', memo: '약국 감기약' });
-    addTx({ date: D(16), time: '15:00', amount: 18000, category: '건강', payment: 'credit', memo: '치과 정기검진' });
+    addTx({ date: D(3), time: '11:20', amount: 12000, category: '건강', payment: 'cash', memo: '약국 감기약', mood: 'neutral' });
+    addTx({ date: D(16), time: '15:00', amount: 18000, category: '건강', payment: 'credit', memo: '치과 정기검진', mood: 'good' });
     // 문화 (예산 100,000)
-    addTx({ date: D(6), time: '19:40', amount: 28000, category: '문화', payment: 'credit', memo: '영화 2인' });
-    addTx({ date: D(13), time: '14:30', amount: 12000, category: '문화', payment: 'debit', memo: '전시회 입장권' });
+    addTx({ date: D(6), time: '19:40', amount: 28000, category: '문화', payment: 'credit', memo: '영화 2인', mood: 'good' });
+    addTx({ date: D(13), time: '14:30', amount: 12000, category: '문화', payment: 'debit', memo: '전시회 입장권', mood: 'good' });
     // 교통 (교통카드 충전)
     addTx({ date: D(2), time: '08:20', amount: 30000, category: '교통/차량', payment: 'debit', memo: '교통카드 충전' });
 
@@ -396,9 +465,10 @@
     cons('배터리', 98000, 1008);
     cons('미션오일', 85000, 838);
 
-    /* --- 지난달 내역 --- */
-    addTx({ type: 'income', date: prev(10), time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '11월 급여' });
+    /* --- 지난 정산기간 급여 --- */
+    addTx({ type: 'income', date: prevRange.start, time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '급여' });
     addTx({ type: 'income', date: prev(15), time: '13:00', amount: 60000, category: '중고판매', payment: 'account', memo: '중고 책 판매' });
+    /* --- 지난달 내역 --- */
     addTx({ date: prev(1), time: '09:05', amount: 128000, category: '주거/통신', payment: 'account', memo: '10월 관리비' });
     addTx({ date: prev(3), time: '18:00', amount: 82000, category: '마트', payment: 'credit', memo: '주간 장보기' });
     addTx({ date: prev(4), time: '08:00', amount: 8000, category: '식비', payment: 'debit', memo: '편의점' });
@@ -424,6 +494,51 @@
     addTx({ date: prev(29), time: '15:00', amount: 30000, category: '문화', payment: 'credit', memo: '공연 관람' });
     addTx({ date: prev(30), time: '10:30', amount: 10000, category: '카페', payment: 'credit', memo: '커피' });
 
+    /* --- 과거 5개월 요약 데이터 (연간 대시보드용) --- */
+    for (var mb = 2; mb <= 6; mb++) {
+      var mk = monthAdd(curPeriodKey, -mb);
+      var rng = periodRange(mk, pd);
+      var bump = (mb * 41) % 100;
+      addTx({ type: 'income', date: rng.start, time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '급여' });
+      addTx({ date: rng.start, time: '09:05', amount: 650000, category: '주거/통신', payment: 'account', memo: '월세', source: 'manual' });
+      addTx({ date: addDays(rng.start, 3), time: '18:40', amount: 280000 + bump * 900, category: '마트', payment: 'credit', memo: '주간 장보기', mood: 'neutral' });
+      addTx({ date: addDays(rng.start, 6), time: '19:30', amount: 210000 + bump * 700, category: '외식', payment: 'credit', memo: '외식', mood: 'good' });
+      addTx({ date: addDays(rng.start, 9), time: '10:30', amount: 62000 + bump * 300, category: '카페', payment: 'debit', memo: '커피', mood: 'neutral' });
+      addTx({ date: addDays(rng.start, 12), time: '16:10', amount: 145000 + bump * 600, category: '식비', payment: 'debit', memo: '식자재 장보기', mood: 'good' });
+      addTx({ date: addDays(rng.start, 15), time: '20:00', amount: 96000 + bump * 500, category: '쇼핑', payment: 'credit', memo: '생활용품', mood: mb % 2 ? 'regret' : 'good' });
+      addTx({ date: addDays(rng.start, 18), time: '11:00', amount: 45000, category: '주거/통신', payment: 'account', memo: '관리비', source: 'manual' });
+      if (mb <= 4) addTx({ date: addDays(rng.start, 21), time: '12:10', amount: 60000 + bump * 400, category: '문화', payment: 'credit', memo: '여가', mood: 'good' });
+      if (mb >= 3) addTx({ type: 'income', date: addDays(rng.start, 5), time: '14:20', amount: 80000 + bump * 1000, category: '부수입', payment: 'account', memo: '부수입' });
+    }
+    /* --- 이번 정산기간 목표 저축 이체 --- */
+    /* (목표 저축 카드의 「＋ 적립」으로 이체 기록을 만들 수 있어요. 데모에는 이체 내역을 섞지 않습니다.) */
+
+    /* --- 목표 저축 --- */
+    s.goals = [
+      { id: 'goal-' + uid(), name: '비상금', icon: '🛟', target: 3000000, saved: 1850000, deadline: addDays(today, 180), memo: '월 30만원씩 6개월 더' },
+      { id: 'goal-' + uid(), name: '여행 자금', icon: '✈️', target: 1500000, saved: 620000, deadline: addDays(today, 90), memo: '봄 여행' },
+      { id: 'goal-' + uid(), name: '차량유지비', icon: '🚗', target: 600000, saved: 480000, deadline: addDays(today, 365), memo: '보험·정비 대비' }
+    ];
+
+    /* --- 결제수단 실적 목표 · 기준 잔액 (현재 잔액이 그럴듯해 보이도록 역산) --- */
+    s.payments = s.payments.map(function (p) {
+      if (p.id === 'credit') return Object.assign(p, { target: 1000000 });
+      if (p.id === 'debit') return Object.assign(p, { target: 200000 });
+      return p;
+    });
+    var wantBal = { debit: 640000, cash: 180000 };
+    s.payments.forEach(function (p) {
+      if (p.id === 'account') { p.startBalance = 500000; return; }
+      if (wantBal[p.id] == null) return;
+      var net = 0;
+      s.transactions.forEach(function (tx) {
+        if (tx.payment !== p.id) return;
+        if (tx.type === 'income') net += Number(tx.amount) || 0;
+        else if (tx.type === 'expense') net -= Number(tx.amount) || 0;
+      });
+      p.startBalance = wantBal[p.id] - net;
+    });
+
     /* --- 예산 --- */
     s.budgets = {
       '식비': 300000, '외식': 200000, '카페': 80000, '마트': 200000, '교통/차량': 350000,
@@ -448,11 +563,13 @@
   }
 
   window.MoneyData = {
-    U: U, CATEGORIES: CATEGORIES, PAYMENTS: PAYMENTS, FUEL_TYPES: FUEL_TYPES,
+    U: U, CATEGORIES: CATEGORIES, PAYMENTS: PAYMENTS, PAYMENT_KINDS: PAYMENT_KINDS,
+    FIXED_CATS: FIXED_CATS, MOODS: MOODS, FUEL_TYPES: FUEL_TYPES,
     SERVICE_KINDS: SERVICE_KINDS, RECURRING_TYPES: RECURRING_TYPES,
     DEFAULT_CONSUMABLES: DEFAULT_CONSUMABLES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES,
     TYPE_LABEL: TYPE_LABEL,
     catInfo: catInfo, payInfo: payInfo, fuelInfo: fuelInfo,
+    paymentKindInfo: paymentKindInfo, moodInfo: moodInfo, defaultPayments: defaultPayments,
     serviceKindInfo: serviceKindInfo, recurringTypeInfo: recurringTypeInfo,
     freshState: freshState, buildDemoData: buildDemoData
   };

@@ -74,10 +74,12 @@
           <button type="button" id="smsEntryHomeBtn" class="btn btn-soft sms-entry-btn" data-action="open-sms"><span class="sms-entry-ico">💬</span><span>문자 붙여넣기 <b>카드·은행 결제 자동 인식</b></span></button>
         </div>
         <div id="homeHero"></div>
+        <div id="homeBadges"></div>
         <div id="homeTemplates" class="tpl-home"></div>
         <div class="home-grid">
           <div id="homeAlerts" class="h-col"></div>
           <div id="homeBudget" class="h-col"></div>
+          <div id="homeGoals" class="h-col"></div>
           <div id="homeCar" class="h-col"></div>
           <div id="homeRecent" class="h-col"></div>
         </div>
@@ -105,6 +107,7 @@
             <div id="dayPanel" class="card day-panel"></div>
             <div id="budgetCard" class="card"></div>
             <div id="forecastCard" class="card"></div>
+            <div id="paymentsCard" class="card"></div>
           </div>
         </div>
         <div id="recurringCard" class="card"></div>
@@ -132,12 +135,17 @@
           <div class="card" id="reportCatCard"></div>
           <div class="card" id="reportDailyCard"></div>
           <div class="card" id="reportFuelCard"></div>
+          <div class="card" id="reportFixedCard"></div>
+          <div class="card" id="reportMoodCard"></div>
+          <div class="card report-wide" id="reportAnnualCard"></div>
         </div>
       </section>
 
       <!-- ══════════════ ⚙️ 설정 · 백업 ══════════════ -->
       <section id="view-settings" class="view" aria-label="설정과 백업">
         <div id="settingsTheme" class="card"></div>
+        <div id="settingsPeriod" class="card"></div>
+        <div id="settingsPayments" class="card"></div>
         <div id="settingsAlerts" class="card"></div>
         <div id="settingsTemplates" class="card"></div>
         <div id="settingsData" class="card"></div>
@@ -220,6 +228,22 @@
 
         <div class="mini-label">결제수단</div>
         <div id="sheetPays" class="pay-grid" role="group" aria-label="결제수단 선택"></div>
+
+        <div id="sheetFixedRow" class="chip-field">
+          <span class="mini-label" style="margin:0">비용 성격</span>
+          <div class="chip-row" id="sheetFixedChips" role="group" aria-label="고정비 변동비 선택">
+            <button type="button" class="chip-toggle" data-fixed="variable">📉 변동비</button>
+            <button type="button" class="chip-toggle" data-fixed="fixed">📌 고정비</button>
+          </div>
+        </div>
+        <div id="sheetMoodRow" class="chip-field">
+          <span class="mini-label" style="margin:0">소비 만족도 <small>(선택)</small></span>
+          <div class="chip-row" id="sheetMoodChips" role="group" aria-label="소비 만족도 선택">
+            <button type="button" class="chip-toggle" data-mood="good">😊 만족</button>
+            <button type="button" class="chip-toggle" data-mood="neutral">😐 보통</button>
+            <button type="button" class="chip-toggle" data-mood="regret">😣 후회</button>
+          </div>
+        </div>
 
         <div class="row-2">
           <div>
