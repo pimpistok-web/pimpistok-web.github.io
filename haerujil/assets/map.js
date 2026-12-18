@@ -13,7 +13,10 @@
   var map = null;
   var layers = { sat: null, osm: null };
   var spotLayer = null;
-  var picked = null;      // 마지막으로 찍은 지점 marker
+  var pickMarker = null;  // 마지막으로 찍은 '조회 지점' 핀 marker (하늘색)
+  var meLayer = null;     // '내 위치' GPS 레이어 (빨간 펄스 마커 + 은은한 반경 링)
+  var meAt = null;        // 마지막 GPS 좌표
+  var pendingMe = null;   // 지도가 아직 없을 때 받아 둔 내 위치
   var selected = null;    // 현재 선택 스팟 marker
   var hover = null;
   var opts = null;
@@ -92,6 +95,7 @@
     (st.base === "osm" ? layers.osm : layers.sat).addTo(map);
 
     buildSpotLayer();
+    applyMe();
 
     map.on("click", function (e) {
       pickPoint(e.latlng.lat, e.latlng.lng);
@@ -189,8 +193,8 @@
       if (!navigator.geolocation) { HJ.toast("위치를 쓸 수 없습니다.", true); return; }
       HJ.toast("현재 위치 확인 중…");
       navigator.geolocation.getCurrentPosition(function (pos) {
+        setMe(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
         flyTo(pos.coords.latitude, pos.coords.longitude, 15);
-        pickPoint(pos.coords.latitude, pos.coords.longitude);
       }, function () {
         HJ.toast("위치 권한이 거부되었습니다. 지도에서 원하는 위치를 눌러 주세요.", true);
       }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
@@ -211,12 +215,14 @@
     if (spotLayer) map.removeLayer(spotLayer);
     spotLayer = L.layerGroup();
 
+    /* 추천 포인트: 내 위치(빨강)·조회 지점(하늘 핀)과 겹치지 않는 차분한 연파랑/화이트 점 */
     D.SPOTS.forEach(function (s) {
       var c = L.circleMarker([s.lat, s.lon], {
-        radius: 4.5,
-        color: "#22d3ee",
-        weight: 1.4,
-        fillColor: "#22d3ee",
+        radius: 4.2,
+        color: "#e2e8f0",
+        weight: 1.3,
+        opacity: 0.9,
+        fillColor: "#93c5fd",
         fillOpacity: 0.55
       });
       c.bindTooltip(s.name + " · " + s.area, { direction: "top", opacity: 0.9 });
@@ -242,16 +248,58 @@
     });
   }
 
+  /* 조회 지점 핀: 선명한 하늘색 물방울 핀(흰 테두리) — 내 위치(빨강 펄스)와 확실히 대비 */
   function pickedIcon() {
     return L.divIcon({
       className: "pin-pick",
-      html: '<div style="position:relative;width:26px;height:34px">' +
-        '<div style="position:absolute;left:3px;top:0;width:20px;height:20px;border-radius:50% 50% 50% 0;' +
-        'transform:rotate(-45deg);background:#22d3ee;border:3px solid #04222f;box-shadow:0 3px 10px rgba(0,0,0,.5)"></div>' +
-        "</div>",
-      iconSize: [26, 34],
-      iconAnchor: [13, 32]
+      html: '<div class="pick-pin"><span class="pick-core"></span></div>',
+      iconSize: [28, 32],
+      iconAnchor: [14, 27]
     });
+  }
+
+  /* 내 위치 마커: 선명한 코랄 레드 원형 펄스(흰 테두리) + 은은한 반경 링 */
+  function meIcon() {
+    return L.divIcon({
+      className: "pin-me",
+      html: '<span class="me-pulse"></span><span class="me-dot"></span>',
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    });
+  }
+
+  function applyMe() {
+    if (!map || !pendingMe) return;
+    var p = pendingMe;
+    pendingMe = null;
+    if (meLayer) map.removeLayer(meLayer);
+    meLayer = L.layerGroup();
+    /* GPS 정확도 반경 — 너무 작거나 크지 않게 보정해 은은한 반경 링으로 표시 */
+    var acc = Number(p.accuracy) || 0;
+    var ringMeters = Math.max(35, Math.min(acc || 50, 400));
+    var ring = L.circle([p.lat, p.lon], {
+      radius: ringMeters,
+      color: "#ff4d4f",
+      weight: 1.2,
+      opacity: 0.6,
+      fillColor: "#ef4444",
+      fillOpacity: 0.12,
+      interactive: false
+    });
+    var marker = L.marker([p.lat, p.lon], { icon: meIcon(), zIndexOffset: 550 });
+    marker.bindTooltip("내 위치", { direction: "top", offset: [0, -14] });
+    meLayer.addLayer(ring);
+    meLayer.addLayer(marker);
+    meLayer.addTo(map);
+  }
+
+  /* GPS로 확인한 내 위치를 지도에 표시(빨간 펄스 마커 + 반경 링) */
+  function setMe(lat, lon, accuracy) {
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    pendingMe = { lat: lat, lon: lon, accuracy: accuracy || 0 };
+    meAt = { lat: lat, lon: lon };
+    if (!ensure() || !map) return;
+    applyMe();
   }
 
   function placeSelected(lat, lon, animate) {
@@ -263,14 +311,16 @@
   }
 
   var pickedAt = null;   /* 마지막으로 찍은 지점 좌표 — 같은 곳을 highlight()가 또 그리지 않도록 */
+  var pickedSeq = 0;     /* 빠르게 여러 지점을 찍어도 늦게 온 주소·예보가 덮어쓰지 않게 */
 
   function pickPoint(lat, lon, title, distKm, sub) {
     if (!ensure() || !map) return;
-    if (picked) map.removeLayer(picked);
+    var seq = ++pickedSeq;
+    if (pickMarker) map.removeLayer(pickMarker);
     pickedAt = { lat: lat, lon: lon };
     var coordTxt = lat.toFixed(5) + ", " + lon.toFixed(5);
-    picked = L.marker([lat, lon], { icon: pickedIcon(), zIndexOffset: 600 }).addTo(map);
-    picked.bindTooltip((title || "선택한 위치") + " · " + coordTxt, { direction: "top", offset: [0, -28] });
+    pickMarker = L.marker([lat, lon], { icon: pickedIcon(), zIndexOffset: 600 }).addTo(map);
+    pickMarker.bindTooltip((title || "선택한 위치") + " · " + coordTxt, { direction: "top", offset: [0, -28] });
 
     var near = D.nearestSpot(lat, lon);
     var nearTxt = (near && isFinite(near.km))
@@ -287,35 +337,46 @@
     var ctx = {
       lat: lat, lon: lon, coords: coordTxt, title: title || "",
       name: title || "선택한 위치", coordsLine: coordTxt, sub: sub || "",
+      addr: "", addrPending: true,
       nearTxt: nearTxt, loading: true, model: null, error: ""
     };
 
+    /* 응답 전에는 좌표부터 먼저 보여 주고, 역지오코딩이 오면 주소를 채웁니다 */
     showPanel(ctx);
     setTimeout(function () { revealPoint(lat, lon); }, 30);
     setTimeout(function () { revealPoint(lat, lon); }, 600);   /* 지도가 열리며 크기를 잡은 뒤 한 번 더 */
 
-    /* 역지오코딩으로 "부산광역시 기장군" 같은 한국어 지명을 붙입니다 */
+    /* 역지오코딩: "부산광역시 해운대구 우1동 해운대해변로" 같은 실제 주소를 붙입니다 */
     A.reverseGeocode(lat, lon).then(function (r) {
-      if (!r) return;
-      if (!ctx.title) {
-        if (r.area) ctx.name = r.area;
-        else if (r.name) ctx.name = r.name;
-        var extra = r.name && r.name !== ctx.name ? r.name : "";
-        ctx.coordsLine = (extra ? extra + " · " : "") + coordTxt;
+      if (seq !== pickedSeq) return;
+      ctx.addrPending = false;
+      if (r && r.address) {
+        ctx.addr = r.address;
+        if (!ctx.title) {
+          var nm = (r.name && r.area && r.name !== r.area) ? (r.area + " " + r.name) : (r.area || r.name || "");
+          if (nm) ctx.name = nm;
+        }
+      } else if (!ctx.title) {
+        /* 바다 한가운데 등 주소가 없는 해상 좌표 — "근처 해역 / 좌표" 유지 */
+        ctx.name = "근처 해역";
+        ctx.addr = "";
       }
-      showPanel(ctx);
+      if (seq !== pickedSeq) return;
+      showPanel(ctx, true);
     });
 
     A.load(lat, lon, opts.state.date).then(function (m) {
+      if (seq !== pickedSeq) return;
       ctx.model = m;
       ctx.loading = false;
-      showPanel(ctx);
+      showPanel(ctx, true);
       setTimeout(function () { revealPoint(lat, lon); }, 30);
       setTimeout(function () { revealPoint(lat, lon); }, 600);
     }).catch(function () {
+      if (seq !== pickedSeq) return;
       ctx.loading = false;
       ctx.error = "이 위치의 예보를 불러오지 못했습니다.";
-      showPanel(ctx);
+      showPanel(ctx, true);
     });
   }
 
@@ -454,6 +515,7 @@
     return '<div class="mp-grab" id="mpGrab" role="button" tabindex="0" aria-label="상세 패널 접기·펼치기"></div>' +
       '<div class="map-panel-head"><div class="mp-head-main">' +
       '<h3>📍 ' + HJ.esc(ctx.name) + "</h3>" +
+      (ctx.addr ? '<div class="mp-addr">📮 ' + HJ.esc(ctx.addr) + "</div>" : "") +
       (ctx.sub ? '<div class="mp-sub" style="color:var(--cyan)">' + HJ.esc(ctx.sub) + "</div>" : "") +
       '<div class="mp-coord">' + HJ.esc(ctx.coordsLine || ctx.coords) + "</div>" +
       (ctx.nearTxt ? '<div class="mp-sub">' + HJ.esc(ctx.nearTxt) + "</div>" : "") +
@@ -639,6 +701,11 @@
 
   function highlight(lat, lon) {
     if (!ensure() || !map) return;
+    /* 내 위치(GPS)와 같은 자리면 노란 '현재 지점' 원을 겹쳐 그리지 않음 — 빨간 펄스 마커만 보이게 */
+    if (meAt && Math.abs(meAt.lat - lat) < 0.0006 && Math.abs(meAt.lon - lon) < 0.0006) {
+      if (selected) { map.removeLayer(selected); selected = null; }
+      return;
+    }
     /* 검색 지점 핀이 이미 같은 자리에 있으면 노란 원을 겹쳐 그리지 않음 */
     if (pickedAt && Math.abs(pickedAt.lat - lat) < 0.0004 && Math.abs(pickedAt.lon - lon) < 0.0004) return;
     placeSelected(lat, lon, false);
@@ -653,6 +720,7 @@
         map.invalidateSize({ animate: false });
         applyPendingView(false);
         applyPendingFocus();
+        applyMe();
         if (tries < 3) setTimeout(tick, 160);
       } else if (tries < 20) {
         setTimeout(tick, 120);
@@ -666,7 +734,7 @@
     if (!map) return null;
     var c = map.getCenter();
     var p = $("#mapPanel");
-    return { lat: c.lat, lng: c.lng, zoom: map.getZoom(), pinned: !!picked,
+    return { lat: c.lat, lng: c.lng, zoom: map.getZoom(), pinned: !!pickMarker, me: !!meLayer,
       panelOpen: !p.hidden, panelMode: panelExpanded ? "open" : "peek",
       panelScrolled: p.classList.contains("mp-scrolled") };
   }
@@ -687,6 +755,8 @@
     setBase: setBase,
     flyTo: flyTo,
     focus: focus,
+    setMe: setMe,
+    meAt: function () { return meAt ? { lat: meAt.lat, lon: meAt.lon } : null; },
     highlight: highlight,
     refresh: refresh,
     syncFavs: syncFavs,

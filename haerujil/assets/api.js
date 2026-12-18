@@ -948,7 +948,7 @@ window.HJ_API = (function () {
   function reverseGeocode(lat, lon) {
     var u = url("https://nominatim.openstreetmap.org/reverse", {
       lat: Number(lat).toFixed(6), lon: Number(lon).toFixed(6),
-      format: "jsonv2", "accept-language": "ko", zoom: 16, addressdetails: 1
+      format: "jsonv2", "accept-language": "ko", zoom: 18, addressdetails: 1
     });
     return getJSON(u).then(function (r) {
       if (!r || r.error) return null;
@@ -956,16 +956,45 @@ window.HJ_API = (function () {
       var name = a.village || a.hamlet || a.neighbourhood || a.quarter || a.suburb ||
         a.town || a.city_district || a.borough || r.name || "";
 
-      /* display_name에서 "대한민국"·우편번호를 빼고 시·도 → 시·군·구 순으로 2단계만 */
-      var parts = String(r.display_name || "").split(",").map(function (s) { return s.trim(); })
-        .filter(function (p) { return p && !/^\d{4,6}$/.test(p) && !/대한민국|South Korea|Korea/.test(p); });
-      parts.reverse();
-      var admin = parts.filter(function (p) { return p !== name; }).slice(0, 2).join(" ");
-      if (!admin) {
-        admin = [a.province || a.state, a.city || a.town || a.municipality || a.county]
-          .filter(Boolean).filter(function (p, i, arr) { return arr.indexOf(p) === i; }).join(" ");
+      /* 시·도 → 시·군·구 → 읍·면·동(·리) → 도로명(+건물번호) 순으로 자연스러운 한국어 주소 */
+      var city = String(a.city || "").trim();
+      var metro = /(특별시|광역시|특별자치시)$/.test(city);
+      var sido = String(a.province || a.state || a.do || "").trim();
+      if (!sido && (metro || !city)) sido = city;
+      var borough = String(a.borough || a.municipality || a.county || "").trim();
+      var cityDistrict = String(a.city_district || "").trim();
+      if (!borough && /(구|군|시)$/.test(cityDistrict)) borough = cityDistrict;
+      var sigungu = borough || (!metro && city && city !== sido ? city : "");
+      var admin = [sido, sigungu].filter(function (p, i, arr) { return p && arr.indexOf(p) === i; }).join(" ");
+
+      var addrParts = [];
+      function add(p) {
+        p = String(p || "").trim();
+        if (p && addrParts.indexOf(p) === -1) addrParts.push(p);
       }
-      return { name: name, area: admin, full: r.display_name || "" };
+      add(sido); add(sigungu);
+      add(a.town);
+      add(a.suburb);
+      add(a.neighbourhood);
+      var dongLevel = 0;
+      if (cityDistrict && cityDistrict !== borough && /(동|가|리)$/.test(cityDistrict)) { add(cityDistrict); dongLevel++; }
+      if (a.suburb) dongLevel++;
+      if (a.quarter) { add(a.quarter); dongLevel++; }
+      if (a.hamlet) add(a.hamlet);
+      if (a.village && !dongLevel) add(a.village);          /* 동·가가 있으면 법정리名 중복 방지 */
+      var roadPart = [a.road || "", a.house_number || ""].filter(Boolean).join(" ").trim();
+      if (roadPart) add(roadPart);
+      var address = addrParts.join(" ");
+
+      /* 주소 필드가 비어 있으면 display_name에서 "대한민국"·우편번호·지점名을 빼고 시·도 → 도로 순으로 */
+      if (!sido && !sigungu) {
+        var parts = String(r.display_name || "").split(",").map(function (s) { return s.trim(); })
+          .filter(function (p) { return p && !/^\d{4,6}$/.test(p) && !/대한민국|South Korea|Korea/.test(p) && p !== (r.name || ""); });
+        parts.reverse();
+        if (parts.length) address = parts.join(" ");
+      }
+
+      return { name: name, area: admin, address: address, road: roadPart, place: r.name || "", full: r.display_name || "" };
     }).catch(function () { return null; });
   }
 

@@ -1148,6 +1148,7 @@
       var acc = pos.coords.accuracy ? Math.round(pos.coords.accuracy) + "m" : "";
 
       /* 1) 내 좌표 그대로 즉시 조회 — 가까운 프리셋 스팟으로 바꾸지 않습니다. */
+      if (window.HJ_MAP && window.HJ_MAP.setMe) window.HJ_MAP.setMe(lat, lon, pos.coords.accuracy);
       selectSpot({
         name: "내 위치",
         area: "GPS " + coords + (acc ? " · ±" + acc : ""),

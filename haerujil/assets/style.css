@@ -528,9 +528,55 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
 .map-legend em { font-style: normal; color: var(--muted); opacity: .8; }
 .map-legend .lg-dot {
   width: 9px; height: 9px; border-radius: 50%;
-  background: rgba(34, 211, 238, .55); border: 1.5px solid #22d3ee; display: inline-block;
+  background: rgba(147, 197, 253, .55); border: 1.5px solid #e2e8f0; display: inline-block;
 }
-.map-legend .lg-pin { font-size: 11px; line-height: 1; }
+.map-legend .lg-me {
+  width: 11px; height: 11px; border-radius: 50%;
+  background: #ef4444; border: 2px solid #fff; display: inline-block;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, .35);
+}
+.map-legend .lg-pin {
+  width: 9px; height: 9px; border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg); background: #38bdf8; border: 1.5px solid #fff;
+  display: inline-block; box-shadow: 0 0 0 1px rgba(4, 34, 47, .5);
+  margin: 0 2px 2px 1px;
+}
+/* ---------------- 지도 마커 ----------------
+   내 위치(빨간 펄스·흰 테두리) · 조회 지점(하늘색 물방울 핀) · 현재 지점(노랑) */
+.pin-me, .pin-pick, .pin-fav { background: transparent; border: 0; }
+.pin-me, .pin-pick { overflow: visible; }
+@keyframes hj-me-pulse {
+  0% { transform: scale(.55); opacity: .8; }
+  70% { opacity: .22; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+.pin-me .me-dot {
+  position: absolute; left: 50%; top: 50%; width: 20px; height: 20px;
+  margin: -10px 0 0 -10px; border-radius: 50%;
+  background: #ef4444; border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, .45), 0 2px 8px rgba(0, 0, 0, .6);
+  z-index: 1;
+}
+.pin-me .me-pulse {
+  position: absolute; left: 50%; top: 50%; width: 24px; height: 24px;
+  margin: -12px 0 0 -12px; border-radius: 50%;
+  background: rgba(239, 68, 68, .55);
+  animation: hj-me-pulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-me .me-pulse { animation: none; opacity: .4; transform: scale(.85); }
+}
+.pin-pick .pick-pin {
+  position: absolute; left: 4px; top: 2px; width: 20px; height: 20px;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: #38bdf8; border: 3px solid #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .55), 0 0 0 1.5px rgba(4, 34, 47, .55);
+}
+.pin-pick .pick-core {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+  margin: -3px 0 0 -3px; border-radius: 50%; background: #04222f;
+}
 .map-hint {
   position: absolute; left: 54px; right: 10px; top: 10px; z-index: 500;
   background: rgba(5, 18, 30, .82); color: #dbeafe; backdrop-filter: blur(6px);
@@ -559,10 +605,11 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
   padding-bottom: calc(10px + env(safe-area-inset-bottom));
 }
 .map-panel.is-peek .mp-body,
-.map-panel.is-peek .mp-coord,
 .map-panel.is-peek .mp-sub { display: none; }
 .map-panel.is-peek .map-panel-head { margin-bottom: 6px; align-items: center; }
 .map-panel.is-peek h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-panel.is-peek .mp-addr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-panel.is-peek .mp-coord { font-size: 11px; margin-top: 1px; }
 .map-panel.is-peek .mp-badges { margin-bottom: 6px; }
 .map-panel.is-peek .mp-gold { padding: 6px 9px; margin-bottom: 2px; }
 /* 지도 탭 아래 저장 목록으로 스크롤했을 때는 패널이 카드를 가리지 않게 치움 */
@@ -586,6 +633,7 @@ html[data-theme="light"] .season-badge.season-summer { color: #b45309; }
 @keyframes slideUp { from { transform: translateY(28px); opacity: .6; } }
 .map-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .map-panel h3 { font-size: 15.5px; }
+.map-panel .mp-addr { font-size: 12px; color: var(--text-2); line-height: 1.35; margin-top: 3px; }
 .map-panel .mp-coord { font-size: 12px; color: var(--cyan); font-family: var(--mono); margin-top: 2px; }
 .map-panel .mp-sub { font-size: 11.5px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
 .mp-status { padding: 10px 4px 6px; }
