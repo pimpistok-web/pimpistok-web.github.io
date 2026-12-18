@@ -7476,7 +7476,13 @@ window.HJ_PLACES_SEARCH = (function () {
     if (n.length < 2 || q.length < 2) return 0;
     if (n.indexOf(q) === 0) return 78 - Math.min(10, n.length - q.length);
     if (n.indexOf(q) !== -1) return 55 - Math.min(15, n.length - q.length);
-    if (q.indexOf(n) === 0) return 40;
+    /* 검색어가 지명으로 시작할 때의 부분 일치 — 뒤에 남는 말이 바다·지명 접미사일 때만
+       인정합니다. "부산역"이 "부산항"으로, "부산광역시 …"가 "부산항"으로 잘못 잡히지 않게 */
+    if (q.indexOf(n) === 0) {
+      var rest = q.slice(n.length);
+      if (/^(항|항구|포|포구|해변|해수욕장|방파제|선착장|등대|갯바위|마을|리|동|읍|면|바다)$/.test(rest)) return 40;
+      return 0;
+    }
     return 0;
   }
 

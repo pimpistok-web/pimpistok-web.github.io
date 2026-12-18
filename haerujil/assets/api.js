@@ -717,6 +717,114 @@ window.HJ_API = (function () {
     }).catch(function () { return []; });
   }
 
+  /* ---- 일반 도로명·지번 주소·장소명 폴백 (2026-12-18) ---- */
+  /* 번지·호수 같은 숫자가 들어 있으면 주소로 봅니다 (예: 부산 금정구 중앙대로 1500) */
+  function looksLikeAddress(q) {
+    var s = String(q || "").trim();
+    if (!s) return false;
+    if (/[0-9]/.test(s)) return true;
+    return /(?:번지|호|층|블록|단지)$/.test(s);
+  }
+
+  /* 주소 끝의 번호를 떼어 도로·동네 이름으로 다시 찾기 위한 후보 */
+  function stripTrailingNumber(q) {
+    return String(q || "").replace(/\s*(?:지하\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*호)?$/, "").trim();
+  }
+
+  /* Nominatim display_name("도로, 동, 구, 시, 우편번호, 대한민국")에서 시·도 → 시·군·구 두 단계만 */
+  function areaFromDisplay(displayName, exclude) {
+    var parts = String(displayName || "").split(",").map(function (s) { return s.trim(); })
+      .filter(function (p) { return p && !/^\d{4,6}$/.test(p) && !/대한민국|South Korea|Korea/.test(p); });
+    parts.reverse();
+    var out = [];
+    for (var i = 0; i < parts.length && out.length < 2; i++) {
+      var p = parts[i];
+      if (p === exclude) continue;
+      if (/(특별시|광역시|특별자치시|특별자치도|도|시|군|구|읍|면|동|리|가)$/.test(p)) out.push(p);
+    }
+    if (!out.length) return parts.slice(0, 2).join(" ");
+    return out.join(" ");
+  }
+
+  /* 이름이 검색어와 꼭 같지 않아도 받아 주는 Nominatim (도로명·지번 주소·장소명) */
+  function nominatimLooseSearch(query) {
+    var u = url("https://nominatim.openstreetmap.org/search", {
+      q: query, format: "jsonv2", countrycodes: "kr", "accept-language": "ko",
+      limit: 8, addressdetails: 1, dedupe: 1
+    });
+    return getJSON(u, 9000).then(function (list) {
+      if (!Array.isArray(list)) return [];
+      var out = [];
+      list.forEach(function (r) {
+        var type = r.type || "";
+        if (JUNK_TYPES[type] && type !== "station") return;   /* 버스정류장·식당 등은 건너뜀 */
+        var a = r.address || {};
+        var road = a.road || a.pedestrian || a.footway || "";
+        var num = a.house_number || "";
+        var name = r.name || road || "";
+        if (!name) {
+          var first = String(r.display_name || "").split(",")[0] || "";
+          name = first.trim();
+        }
+        if (!name) return;
+        if (!r.name && road && num) name = road + " " + num;
+        var area = areaFromDisplay(r.display_name, r.name ? r.name : road);
+        var kind = (/[0-9]/.test(name) || looksLikeAddress(query)) ? "주소" : kindFromName(name, "장소");
+        out.push({
+          name: name,
+          area: (area ? area + " · " : "") + kind,
+          kind: kind,
+          cls: r.class || r.category || "",
+          type: type,
+          lat: Number(r.lat),
+          lon: Number(r.lon),
+          source: "address"
+        });
+      });
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  /* Photon에서 이름만 맞으면 종류를 가리지 않고 받는 마지막 폴백 (예: 부산역, 부산시민공원) */
+  function photonLoose(query) {
+    var u = url("https://photon.komoot.io/api/", { q: query, limit: 8, lat: 35.8, lon: 128.0 });
+    return getJSON(u, 7000).then(function (d) {
+      var feats = (d && d.features) || [];
+      var qNorm = normKo(query);
+      if (!qNorm) return [];
+      var out = [];
+      feats.forEach(function (f) {
+        var p = f.properties || {};
+        if (p.countrycode !== "KR") return;
+        var name = p.name || "";
+        if (!name) return;
+        var nameN = normKo(name);
+        if (!nameN) return;
+        if (nameN.indexOf(qNorm) === -1 && qNorm.indexOf(nameN) === -1) return;
+        if (p.osm_key === "highway" && p.osm_value === "bus_stop") return;
+        var c = f.geometry && f.geometry.coordinates;
+        if (!c || c.length < 2) return;
+        var kind = KIND_KR[p.osm_value] || kindFromName(name, "장소");
+        var parts = [p.city, p.county, p.district, p.state].filter(function (x) {
+          return x && /[가-힣]/.test(x);
+        });
+        var seen = [];
+        parts.forEach(function (x) { if (seen.indexOf(x) === -1) seen.push(x); });
+        out.push({
+          name: name,
+          area: (seen.length ? seen.slice(0, 2).join(" ") + " · " : "") + kind,
+          kind: kind,
+          cls: p.osm_key || "",
+          type: p.osm_value || "",
+          lat: c[1],
+          lon: c[0],
+          source: "photon"
+        });
+      });
+      return out;
+    }).catch(function () { return []; });
+  }
+
   /*
     검색 순서
     1) 검색어 그대로 Nominatim (동네·해변·항구·섬)
@@ -724,8 +832,10 @@ window.HJ_API = (function () {
     3) 그래도 없으면 Photon(원래 검색어) → Open-Meteo
     '축산항'처럼 작은 포구는 OSM에 항구 도형 없이 정류장·도로 이름만 있어도
     이름이 정확히 같으면 좌표를 씁니다.
+    번지·도로명 주소(숫자 포함)는 처음부터 넓게 받는 Nominatim 주소 검색을 먼저 씁니다.
+    일반 장소명도 이름 매칭 검색이 모두 빈손이면 넓게 받는 검색으로 한 번 더 찾습니다.
   */
-  function geocode(query) {
+  function geocodeName(query) {
     var cands = searchCandidates(query);
     var found = [];
 
@@ -751,6 +861,35 @@ window.HJ_API = (function () {
         return openMeteoGeocode(alt).then(function (m2) {
           return m2.map(function (r) { r.kind = kindFromName(r.name, r.kind); return r; });
         });
+      });
+    });
+  }
+
+  function geocode(query) {
+    var q = String(query || "").trim();
+    if (!q) return Promise.resolve([]);
+
+    if (looksLikeAddress(q)) {
+      return nominatimLooseSearch(q).then(function (a) {
+        if (a.length) return a;
+        var stripped = stripTrailingNumber(q);
+        return (stripped && stripped !== q ? nominatimLooseSearch(stripped) : Promise.resolve([])).then(function (b) {
+          if (b.length) return b;
+          return photonLoose(q).then(function (c) {
+            if (c.length) return c;
+            return geocodeName(q).then(function (n) {
+              return n.length ? n : openMeteoGeocode(q);
+            });
+          });
+        });
+      });
+    }
+
+    return geocodeName(q).then(function (a) {
+      if (a.length) return a;
+      return nominatimLooseSearch(q).then(function (b) {
+        if (b.length) return b;
+        return photonLoose(q);
       });
     });
   }
@@ -795,6 +934,7 @@ window.HJ_API = (function () {
     tideClass: tideClass,
     load: load,
     geocode: geocode,
+    looksLikeAddress: looksLikeAddress,
     reverseGeocode: reverseGeocode,
     fmtHM: fmtHM,
     buildModel: buildModel

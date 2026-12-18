@@ -796,17 +796,17 @@
     var box = $("#suggest");
     if (!items.length && !opts.searching) {
       box.innerHTML = '<div style="padding:12px;font-size:13px;color:var(--muted)">' +
-        "‘" + esc(opts.query || "") + "’ 결과가 없습니다. 동네 이름만 적어도 되고, 띄어쓰기를 바꿔 보세요." +
-        '<br><span class="small">예: 구서동 · 송정 · 대변 · 칠포 · 해운대</span></div>';
+        "‘" + esc(opts.query || "") + "’ 결과가 없습니다. 동네·항구 이름이나 도로명·지번 주소를 적어 보세요." +
+        '<br><span class="small">예: 구서동 · 송정 · 벽련항 · 부산 금정구 중앙대로 1500</span></div>';
       box.hidden = false;
       return;
     }
 
     var ico = { "해변": "🏖", "항구": "⛵", "섬": "🏝", "마을": "🏘", "동네": "🏘", "행정": "🗺", "바다": "🌊",
-      "방파제": "🌊", "선착장": "⛴" };
+      "방파제": "🌊", "선착장": "⛴", "주소": "📍", "장소": "📍" };
     var html = "";
     if (opts.searching && !items.length) {
-      html = '<div style="padding:12px;font-size:13px;color:var(--muted)"><span class="spinner"></span> ‘' + esc(opts.query || "") + "’ 찾는 중…</div>";
+      html = '<div style="padding:12px;font-size:13px;color:var(--muted)"><span class="spinner"></span> ‘' + esc(opts.query || "") + "’ " + (opts.address ? "주소로 위치를 찾는 중…" : "찾는 중…") + "</div>";
     } else {
       html = items.map(function (s, i) {
         return '<button type="button" data-i="' + i + '">' +
@@ -858,14 +858,24 @@
     }).sort(function (a, b) { return a.km - b.km; }).slice(0, n || 3);
   }
 
-  /* 검색 결과 선택: 바다 정보 갱신 + 지도도 그 위치로 */
+  /* 검색 결과 선택: 바다 정보 갱신 + 지도에도 그 위치를 기억(핀·상세창까지) */
+  function searchZoom(s) {
+    if (s.source === "address") return 15;
+    if (s.kind === "바다" || s.kind === "항구" || s.kind === "해변" || s.kind === "방파제" || s.kind === "선착장") return 14;
+    return 13;
+  }
+
   function chooseSearchResult(s) {
     var box = $("#suggest");
     if (box) box.hidden = true;
     var q = $("#q");
     if (q) q.value = s.name;
     selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true }, false);
-    if (window.HJ_MAP) window.HJ_MAP.flyTo(s.lat, s.lon, s.kind === "바다" ? 14 : 13);
+    var z = searchZoom(s);
+    if (window.HJ_MAP) {
+      if (window.HJ_MAP.focus) window.HJ_MAP.focus(s.lat, s.lon, s.name, { zoom: z, sub: s.area || "" });
+      else window.HJ_MAP.flyTo(s.lat, s.lon, z);
+    }
   }
 
   /* 프리셋 스팟의 짧은 지역명을 정식 주소로 ("부산 기장" → "부산광역시 기장군") */
@@ -953,11 +963,33 @@
   }
 
   var searchSeq = 0, remoteTimer = null;
+  function isAddressQuery(q) {
+    return A.looksLikeAddress ? A.looksLikeAddress(q) : /[0-9]/.test(String(q || ""));
+  }
 
   function doSearch(q) {
     var query = q.trim();
     if (!query) return;
     var seq = ++searchSeq;
+
+    /* 도로명·지번 주소(숫자 포함)는 내장 색인의 이름 맞추기보다 실제 주소 지오코딩을 먼저 */
+    if (isAddressQuery(query)) {
+      renderSuggest([], { query: query, searching: true, address: true });
+      clearTimeout(remoteTimer);
+      remoteTimer = setTimeout(function () {
+        A.geocode(query).then(function (res) {
+          if (seq !== searchSeq) return;
+          var hits = dedupeResults(res || []);
+          if (!hits.length) hits = dedupeResults(localMatches(query).concat(indexMatches(query)));
+          hits.forEach(function (r) {
+            r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon);
+          });
+          sortResults(hits, query);
+          renderSuggest(hits, { query: query });
+        });
+      }, 0);
+      return;
+    }
 
     var instant = dedupeResults(localMatches(query).concat(indexMatches(query)));
     instant.forEach(function (r) { r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon); });
@@ -968,7 +1000,7 @@
     remoteTimer = setTimeout(function () {
       A.geocode(query).then(function (res) {
         if (seq !== searchSeq) return;
-        var merged = dedupeResults(instant.concat(res || []));
+        var merged = dedupeResults(res ? (res).concat(instant) : instant);
         merged.forEach(function (r) {
           if (r.dist === undefined) r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon);
         });
@@ -976,6 +1008,46 @@
         renderSuggest(merged, { query: query });
       });
     }, instant.length ? 450 : 0);
+  }
+
+  /* 「지도」 탭을 누른 순간, 검색창에 적어 둔 글자가 아직 선택되지 않았으면
+     그 글자로 위치를 찾아 지도에 바로 잡아 줍니다. (입력만 하고 지도 탭을 누른 경우) */
+  var mapSyncSeq = 0;
+  function syncSearchBeforeMap() {
+    var qEl = $("#q");
+    if (!qEl) return;
+    var q = qEl.value.trim();
+    if (!q) return;
+    if (q === state.spot.name) return;      /* 이미 선택한 검색 결과 */
+    clearTimeout(searchTimer);
+    clearTimeout(remoteTimer);
+    var box = $("#suggest");
+    if (box) box.hidden = true;
+    searchSeq++;                             /* 늦게 도착한 검색 목록이 다시 뜨지 않게 */
+    var mySeq = ++mapSyncSeq;
+
+    var isAddr = isAddressQuery(q);
+    if (!isAddr) {
+      var instant = dedupeResults(localMatches(q).concat(indexMatches(q)));
+      if (instant.length) {
+        sortResults(instant, q);
+        chooseSearchResult(instant[0]);
+        return;
+      }
+    }
+    toast("‘" + q + "’ 위치를 찾는 중…");
+    A.geocode(q).then(function (res) {
+      if (mySeq !== mapSyncSeq) return;
+      var hits = dedupeResults(res || []);
+      if (!hits.length) hits = dedupeResults(localMatches(q).concat(indexMatches(q)));
+      if (!hits.length) {
+        toast("‘" + q + "’ 위치를 찾지 못했습니다. 동네나 항구 이름으로 검색해 보세요.", true);
+        return;
+      }
+      sortResults(hits, q);
+      chooseSearchResult(hits[0]);
+      toast("‘" + hits[0].name + "’ 위치를 지도에 표시합니다.");
+    });
   }
 
   function ui_isSeaVisible() {
@@ -1115,7 +1187,10 @@
     };
 
     $$(".tabbar .tab").forEach(function (b) {
-      b.onclick = function () { setView(b.dataset.view); };
+      b.onclick = function () {
+        if (b.dataset.view === "map") syncSearchBeforeMap();
+        setView(b.dataset.view);
+      };
     });
 
     renderRegionChips();
@@ -1154,6 +1229,7 @@
       e.preventDefault();
       var q = $("#q").value.trim();
       if (!q) return;
+      if (isAddressQuery(q)) { doSearch(q); return; }
       var instant = dedupeResults(localMatches(q).concat(indexMatches(q)));
       if (instant.length === 1) {
         $("#suggest").hidden = true;
