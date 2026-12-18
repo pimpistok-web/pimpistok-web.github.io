@@ -1,5 +1,5 @@
 /* 스마트 가계부 · 차계부 올인원 — Service Worker (오프라인 PWA, network-first) */
-const CACHE = 'money-app-v1.0.0';
+const CACHE = 'money-app-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './assets/style.css',
   './assets/data.js',
   './assets/charts.js',
+  './assets/sms-parser.js',
   './assets/app.js',
   './assets/icons/favicon-32.png',
   './assets/icons/favicon-64.png',

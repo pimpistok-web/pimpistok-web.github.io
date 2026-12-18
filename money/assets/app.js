@@ -24,6 +24,7 @@
   var toastTimer = null;
   var toastFn = null;
   var confirmCb = null;
+  var smsState = { items: [], raw: '', timer: null };
 
   /* ============================================================
      상태 저장 / 로드
@@ -366,7 +367,7 @@
     var parts = [];
     if (withDate) parts.push(U.dateShort(tx.date));
     parts.push(tx.category);
-    if (tx.type === 'expense' && tx.payment) parts.push(D.payInfo(tx.payment).name);
+    if (tx.type === 'expense' && tx.payment) parts.push(tx.payLabel || D.payInfo(tx.payment).name);
     if (tx.installment) parts.push(tx.installment.months + '개월 할부 ' + tx.installment.index + '/' + tx.installment.months);
     if (tx.time && !withDate) parts.push(tx.time);
     return parts.join(' · ');
@@ -852,14 +853,15 @@
       return html;
     }
     html += enriched.map(function (l) {
-      var eff = l.kmPerL ? '<span class="fuel-chip eff">실연비 ' + l.kmPerL.toFixed(1) + ' ' + effUnit() + '</span>' : '<span class="fuel-chip">첫 기록</span>';
+      var hasVol = Number(l.liters || 0) > 0;
+      var eff = l.kmPerL ? '<span class="fuel-chip eff">실연비 ' + l.kmPerL.toFixed(1) + ' ' + effUnit() + '</span>' : (hasVol ? '<span class="fuel-chip">첫 기록</span>' : '<span class="fuel-chip">주유량 미입력</span>');
       var cpk = l.costPerKm ? '<span class="fuel-chip cost">' + Math.round(l.costPerKm) + '원/km</span>' : '';
       var delta = l.deltaKm > 0 ? '<span class="fuel-chip">+' + U.fmt(l.deltaKm) + 'km</span>' : '';
       return '<div class="fuel-card" data-fuel-id="' + l.id + '">' +
         '<div class="fuel-top"><div class="fuel-date">' + U.dateKo(l.date) + (l.memo ? ' · ' + esc(l.memo) : '') + '</div><div class="fuel-amount">' + U.won(l.amount) + '</div></div>' +
         '<div class="fuel-chips"><span class="fuel-chip">누적 ' + U.fmt(l.odometer) + 'km</span>' + delta +
-          '<span class="fuel-chip">' + Number(l.liters || 0).toFixed(1) + ft.unit + '</span>' +
-          '<span class="fuel-chip">' + U.fmt(l.unitPrice || 0) + ft.priceUnit + '</span>' + eff + cpk + '</div>' +
+          (hasVol ? '<span class="fuel-chip">' + Number(l.liters || 0).toFixed(1) + ft.unit + '</span>' : '') +
+          (Number(l.unitPrice || 0) > 0 ? '<span class="fuel-chip">' + U.fmt(l.unitPrice || 0) + ft.priceUnit + '</span>' : '') + eff + cpk + '</div>' +
         '<div class="fuel-foot"><span class="badge car">🚗 가계부 교통/차량에 자동 기록됨</span>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="del-fuel" data-id="' + l.id + '">🗑 삭제</button></div></div>';
     }).join('');
@@ -1099,7 +1101,8 @@
 
     document.getElementById('settingsAbout').innerHTML =
       '<div class="card-head"><div class="card-title">ℹ️ 정보</div></div>' +
-      '<b>스마트 가계부 · 차계부 올인원</b> v1.0.0<br>' +
+      '<b>스마트 가계부 · 차계부 올인원</b> v1.1.0<br>' +
+      '💬 카드·은행 결제 문자를 붙여넣으면 금액·날짜·할부·카테고리를 자동으로 인식해요.<br>' +
       '모든 기록은 이 기기 브라우저의 <b>localStorage</b>에만 저장되고 외부 서버로 전송되지 않습니다. 오프라인(PWA)에서도 열려요.<br>' +
       '앱처럼 쓰려면: 안드로이드 크롬 <b>⋮ → 홈 화면에 추가</b> · 아이폰 사파리 <b>공유 → 홈 화면에 추가</b>';
   }
@@ -1993,6 +1996,275 @@
   }
 
   /* ============================================================
+     💬 결제 문자 붙여넣기 자동 인식
+     ============================================================ */
+  var SMS_EXAMPLE = [
+    '[Web발신] 신한카드(1234) 승인 김*성 18,500원 일시불 12/18 19:20 스타벅스 광복점',
+    '삼성카드 승인 125,000원 3개월 12/18 14:10 SK에너지 주유소',
+    '[KB국민카드] 12/18 12:30 32,000원 롯데마트 광복점 승인',
+    '[입출금] 입금 3,200,000원 급여',
+    '[입출금] 출금 55,000원 통신비',
+    '[신한카드] 승인취소 18,500원 12/18 19:22 스타벅스 광복점'
+  ].join('\n');
+
+  function isSmsOpen() {
+    var ov = document.getElementById('smsOverlay');
+    return !!ov && !ov.classList.contains('hidden');
+  }
+  function openSmsModal() {
+    closeSheet();
+    clearTimeout(smsState.timer);
+    smsState.items = [];
+    smsState.raw = '';
+    var ti = document.getElementById('smsInput');
+    if (ti) ti.value = '';
+    renderSmsResult();
+    document.getElementById('smsOverlay').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSmsModal() {
+    var ov = document.getElementById('smsOverlay');
+    if (ov) ov.classList.add('hidden');
+    clearTimeout(smsState.timer);
+    if (!ui.sheet && !isModalOpen()) document.body.style.overflow = '';
+  }
+  function autoSmsCategory(memo, type) {
+    var cat = (window.SmsParser && window.SmsParser.suggestCategory) ? window.SmsParser.suggestCategory(memo, type, '') : '';
+    var list = D.CATEGORIES[type] || D.CATEGORIES.expense;
+    for (var i = 0; i < list.length; i++) if (list[i].name === cat) return cat;
+    return list[0].name;
+  }
+  function parseSmsInput() {
+    clearTimeout(smsState.timer);
+    var ti = document.getElementById('smsInput');
+    var text = ti ? ti.value : '';
+    smsState.raw = text;
+    var parsed = (window.SmsParser && text.trim()) ? window.SmsParser.parse(text, { now: new Date() }) : [];
+    smsState.items = parsed.map(function (p, i) {
+      var list = D.CATEGORIES[p.type] || D.CATEGORIES.expense;
+      var cat = p.category;
+      if (!list.some(function (c) { return c.name === cat; })) cat = list[0].name;
+      return {
+        idx: i, raw: p.raw, cancelled: !!p.cancelled, type: p.type, amount: p.amount, date: p.date, time: p.time,
+        category: cat, payment: p.payment, payLabel: p.payLabel || '', installment: p.installment || 1,
+        memo: p.memo || '', fuel: !!p.fuel, fuelReg: false, checked: !p.cancelled,
+        origPayment: p.payment, origCategory: cat
+      };
+    });
+    renderSmsResult();
+  }
+  function scheduleSmsParse() {
+    clearTimeout(smsState.timer);
+    smsState.timer = setTimeout(parseSmsInput, 320);
+  }
+  function smsCardHTML(it, i) {
+    var ci = D.catInfo(it.type, it.category);
+    var cats = (D.CATEGORIES[it.type] || []).map(function (c) {
+      return '<option value="' + esc(c.name) + '"' + (c.name === it.category ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>';
+    }).join('');
+    var pays = D.PAYMENTS.map(function (p) {
+      return '<option value="' + p.id + '"' + (p.id === it.payment ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('');
+    var instOpts = '<option value="1"' + (Number(it.installment) <= 1 ? ' selected' : '') + '>일시불</option>';
+    for (var m = 2; m <= 24; m++) {
+      instOpts += '<option value="' + m + '"' + (Number(it.installment) === m ? ' selected' : '') + '>' + m + '개월 할부</option>';
+    }
+    var instOn = it.type === 'expense' && it.payment === 'credit';
+    var tags = '';
+    if (it.payLabel) tags += '<span class="badge blue">💳 ' + esc(it.payLabel) + '</span>';
+    if (it.cancelled) tags += '<span class="badge due">취소 문자 · 자동 제외</span>';
+    else tags += '<span class="badge ok">' + ci.icon + ' ' + esc(it.category) + ' 자동 추천</span>';
+    if (it.installment > 1) tags += '<span class="badge violet">💳 ' + it.installment + '개월 할부</span>';
+    if (it.fuel) tags += '<span class="badge warn">⛽ 주유</span>';
+    return '<div class="sms-card' + (it.checked ? '' : ' off') + '" data-sms-idx="' + i + '">' +
+      '<div class="sms-card-head">' +
+        '<label class="sms-check"><input type="checkbox" data-sms-idx="' + i + '" data-sms-field="checked"' + (it.checked ? ' checked' : '') + ' aria-label="이 내역 선택"></label>' +
+        '<span class="sms-cat-ico">' + ci.icon + '</span>' +
+        '<input class="input sms-memo" type="text" data-sms-idx="' + i + '" data-sms-field="memo" value="' + esc(it.memo) + '" maxlength="60" aria-label="가맹점·메모">' +
+        '<button type="button" class="mini-btn" data-action="sms-remove" data-idx="' + i + '" aria-label="이 항목 빼기">✕</button>' +
+      '</div>' +
+      '<div class="sms-tags">' + tags + '</div>' +
+      '<div class="sms-grid">' +
+        '<label class="sms-field"><span>구분</span><select class="input" data-sms-idx="' + i + '" data-sms-field="type">' +
+          '<option value="expense"' + (it.type === 'expense' ? ' selected' : '') + '>💸 지출</option>' +
+          '<option value="income"' + (it.type === 'income' ? ' selected' : '') + '>💰 수입</option></select></label>' +
+        '<label class="sms-field"><span>금액(원)</span><input class="input" type="text" inputmode="numeric" data-sms-idx="' + i + '" data-sms-field="amount" value="' + U.fmt(it.amount) + '" aria-label="금액"></label>' +
+        '<label class="sms-field"><span>카테고리</span><select class="input" data-sms-idx="' + i + '" data-sms-field="category">' + cats + '</select></label>' +
+        '<label class="sms-field"><span>결제수단</span><select class="input" data-sms-idx="' + i + '" data-sms-field="payment"' + (it.type === 'income' ? ' disabled' : '') + '>' + pays + '</select></label>' +
+        '<label class="sms-field"><span>날짜</span><input class="input" type="date" data-sms-idx="' + i + '" data-sms-field="date" value="' + esc(it.date) + '"></label>' +
+        '<label class="sms-field"><span>시간</span><input class="input" type="time" data-sms-idx="' + i + '" data-sms-field="time" value="' + esc(it.time || '') + '"></label>' +
+        '<label class="sms-field"><span>할부</span><select class="input" data-sms-idx="' + i + '" data-sms-field="installment"' + (instOn ? '' : ' disabled') + '>' + instOpts + '</select></label>' +
+      '</div>' +
+      (it.fuel && it.type === 'expense' ? '<label class="sms-fuel"><input type="checkbox" data-sms-idx="' + i + '" data-sms-field="fuelReg"' + (it.fuelReg ? ' checked' : '') + '><span>⛽ 차계부 주유로도 등록 <small>· ' + (Number(it.installment) > 1 ? '할부 대신 단일 주유 기록으로 등록' : '누적 km는 차계부 현재값') + '</small></span></label>' : '') +
+      '<div class="sms-raw">원문: ' + esc(it.raw) + '</div>' +
+    '</div>';
+  }
+  function renderSmsResult() {
+    var box = document.getElementById('smsResult');
+    if (!box) return;
+    if (!smsState.raw || !String(smsState.raw).trim()) {
+      box.innerHTML = '<div class="empty" style="padding:16px 8px"><span class="em-ico">💬</span>카드·은행 결제 문자를 여러 개 한 번에 붙여넣어 보세요.<br>금액·날짜·할부·카테고리를 자동으로 정리해 드려요.</div>';
+      updateSmsSummary();
+      return;
+    }
+    if (!smsState.items.length) {
+      box.innerHTML = '<div class="empty" style="padding:16px 8px"><span class="em-ico">🔍</span>결제 문자를 찾지 못했어요.<br>금액(예: 18,500원)과 승인·출금·입금 같은 문구가 있는 문자를 붙여넣어 주세요.</div>';
+      updateSmsSummary();
+      return;
+    }
+    var html = '<div class="sms-summary" id="smsSummary"></div>';
+    html += smsState.items.map(function (it, i) { return smsCardHTML(it, i); }).join('');
+    box.innerHTML = html;
+    updateSmsSummary();
+  }
+  function updateSmsSummary() {
+    var sum = document.getElementById('smsSummary');
+    var btn = document.getElementById('smsSaveBtn');
+    var items = smsState.items;
+    var picked = items.filter(function (x) { return x.checked; });
+    var exp = 0, inc = 0, cancelled = 0;
+    picked.forEach(function (x) {
+      if (x.type === 'income') inc += U.num(x.amount); else exp += U.num(x.amount);
+    });
+    items.forEach(function (x) { if (x.cancelled) cancelled++; });
+    if (sum) {
+      var allOn = items.length > 0 && items.every(function (x) { return x.checked; });
+      sum.innerHTML = '<span>인식 <b>' + items.length + '건</b> · 선택 <b>' + picked.length + '건</b>' +
+        (exp ? ' · 지출 <b style="color:var(--red)">' + U.fmt(exp) + '원</b>' : '') +
+        (inc ? ' · 수입 <b style="color:var(--green)">' + U.fmt(inc) + '원</b>' : '') +
+        (cancelled ? ' · 취소 ' + cancelled + '건 자동 제외' : '') + '</span>' +
+        (items.length ? '<button type="button" class="mini-btn" style="color:var(--primary);font-weight:700;font-size:11.5px" data-action="sms-toggle-all">' + (allOn ? '전체 해제' : '전체 선택') + '</button>' : '');
+    }
+    if (btn) {
+      btn.disabled = picked.length === 0;
+      btn.textContent = '선택한 ' + picked.length + '건 한 번에 등록';
+    }
+  }
+  function onSmsFieldInput(t) {
+    var it = smsState.items[Number(t.dataset.smsIdx)];
+    if (!it) return;
+    var f = t.dataset.smsField;
+    if (f === 'amount') it.amount = U.num(t.value);
+    else if (f === 'memo') it.memo = t.value;
+    updateSmsSummary();
+  }
+  function onSmsFieldChange(t) {
+    var it = smsState.items[Number(t.dataset.smsIdx)];
+    if (!it) return;
+    var f = t.dataset.smsField;
+    if (f === 'checked') {
+      it.checked = !!t.checked;
+      var card = t.closest('.sms-card');
+      if (card) card.classList.toggle('off', !it.checked);
+      updateSmsSummary(); return;
+    }
+    if (f === 'amount') { it.amount = U.num(t.value); t.value = it.amount ? U.fmt(it.amount) : ''; updateSmsSummary(); return; }
+    if (f === 'memo') { it.memo = t.value; return; }
+    if (f === 'type') {
+      it.type = t.value === 'income' ? 'income' : 'expense';
+      if (it.type === 'income') { it.payment = 'account'; it.installment = 1; }
+      else { it.payment = (it.origPayment && it.origPayment !== 'account') ? it.origPayment : 'credit'; }
+      it.category = autoSmsCategory(it.memo, it.type);
+      renderSmsResult(); return;
+    }
+    if (f === 'category') { it.category = t.value; renderSmsResult(); return; }
+    if (f === 'payment') {
+      it.payment = t.value;
+      if (it.payment !== 'credit') it.installment = 1;
+      renderSmsResult(); return;
+    }
+    if (f === 'installment') { it.installment = Math.max(1, Math.min(24, Number(t.value) || 1)); return; }
+    if (f === 'date') { it.date = t.value; return; }
+    if (f === 'time') { it.time = t.value; return; }
+    if (f === 'fuelReg') { it.fuelReg = !!t.checked; return; }
+  }
+  function smsPasteClipboard() {
+    var ti = document.getElementById('smsInput');
+    function apply(t) {
+      if (!t || !String(t).trim()) { showToast('클립보드에 문자가 없어요'); return; }
+      if (ti) ti.value = String(t);
+      parseSmsInput();
+      showToast('클립보드의 문자를 붙여넣었어요');
+    }
+    function manual() {
+      if (ti) ti.focus();
+      showToast('클립보드 접근이 막혀 있어요 · 입력칸을 길게 눌러 붙여넣어 주세요');
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(apply).catch(manual);
+      } else manual();
+    } catch (e) { manual(); }
+  }
+  function smsBuildTransactions(it) {
+    var out = [];
+    var amt = Math.round(U.num(it.amount));
+    if (!(amt > 0) || !it.date || !it.category) return out;
+    var time = it.time || nowHM();
+    var payLabel = it.payLabel || '';
+    if (it.type === 'expense' && it.fuel && it.fuelReg) {
+      var logId = 'fuel-' + U.uid();
+      var txId = U.uid();
+      var station = it.memo || '주유';
+      state.car.fuelLogs.push({
+        id: logId, date: it.date, odometer: Number(state.car.odometer) || 0, amount: amt,
+        unitPrice: 0, liters: 0, fullTank: true, memo: station, txId: txId
+      });
+      out.push({
+        id: txId, type: 'expense', date: it.date, time: time, amount: amt, category: '교통/차량', payment: it.payment,
+        memo: '주유 · ' + station, source: 'car', carKind: 'fuel', refId: logId, payLabel: payLabel
+      });
+      return out;
+    }
+    var isInst = it.type === 'expense' && it.payment === 'credit' && Number(it.installment) > 1;
+    if (isInst) {
+      var inst = Math.max(2, Math.min(24, Number(it.installment)));
+      var groupId = 'inst-' + U.uid();
+      var base = Math.floor(amt / inst);
+      var rem = amt - base * inst;
+      for (var i = 0; i < inst; i++) {
+        out.push({
+          id: U.uid(), type: 'expense', date: U.addMonths(it.date, i), time: time,
+          amount: base + (i === inst - 1 ? rem : 0), category: it.category, payment: it.payment,
+          memo: it.memo, source: 'manual', payLabel: payLabel,
+          installment: { groupId: groupId, months: inst, index: i + 1, total: amt }
+        });
+      }
+    } else {
+      out.push({
+        id: U.uid(), type: it.type, date: it.date, time: time, amount: amt, category: it.category,
+        payment: it.type === 'expense' ? it.payment : 'account', memo: it.memo, source: 'manual', payLabel: payLabel
+      });
+    }
+    return out;
+  }
+  function saveSmsItems() {
+    if (!smsState.items.length) { showToast('먼저 문자를 붙여넣거나 예시 문자로 테스트해 주세요'); return; }
+    var picked = smsState.items.filter(function (x) { return x.checked; });
+    if (!picked.length) { showToast('등록할 내역을 선택해 주세요'); return; }
+    var invalid = picked.filter(function (x) { return !(U.num(x.amount) > 0) || !x.date || !x.category; });
+    if (invalid.length) { showToast('금액·날짜·카테고리를 확인해 주세요'); return; }
+    snapshot();
+    var count = 0, fuelCount = 0, lastDate = '';
+    picked.forEach(function (it) {
+      var txs = smsBuildTransactions(it);
+      txs.forEach(function (tx) {
+        state.transactions.push(tx);
+        count++;
+      });
+      if (it.date && (!lastDate || it.date > lastDate)) lastDate = it.date;
+      if (it.type === 'expense' && it.fuel && it.fuelReg) fuelCount++;
+    });
+    if (!count) { showToast('등록할 내역이 없어요'); return; }
+    saveState();
+    closeSmsModal();
+    if (lastDate) { ui.month = U.monthKeyOf(lastDate); ui.selectedDate = lastDate; }
+    renderAll();
+    var msg = picked.length + '건 등록 완료' + (count > picked.length ? ' · 할부 포함 ' + count + '건 기록' : '') + (fuelCount ? ' · 주유 ' + fuelCount + '건 차계부 연동' : '');
+    showToast(msg, '되돌리기', undoLast, 4200);
+  }
+
+  /* ============================================================
      이벤트 처리
      ============================================================ */
   function handleAction(action, el, ev) {
@@ -2173,6 +2445,33 @@
       }
       case 'go-car': switchView('car'); break;
       case 'go-ledger': switchView('ledger'); break;
+      case 'open-sms': openSmsModal(); break;
+      case 'sms-close': closeSmsModal(); break;
+      case 'sms-parse': parseSmsInput(); break;
+      case 'sms-example': {
+        var smsTi = document.getElementById('smsInput');
+        if (smsTi) smsTi.value = SMS_EXAMPLE;
+        parseSmsInput();
+        showToast('예시 문자로 분석했어요 · 항목을 고친 뒤 한 번에 등록해 보세요');
+        break;
+      }
+      case 'sms-paste': smsPasteClipboard(); break;
+      case 'sms-save': saveSmsItems(); break;
+      case 'sms-toggle-all': {
+        var smsAllOn = smsState.items.length > 0 && smsState.items.every(function (x) { return x.checked; });
+        smsState.items.forEach(function (x) { x.checked = !smsAllOn; });
+        renderSmsResult();
+        break;
+      }
+      case 'sms-remove': {
+        var smsIdx = Number(el.dataset.idx);
+        if (!isNaN(smsIdx) && smsState.items[smsIdx]) {
+          smsState.items.splice(smsIdx, 1);
+          smsState.items.forEach(function (x, j) { x.idx = j; });
+          renderSmsResult();
+        }
+        break;
+      }
     }
   }
 
@@ -2220,6 +2519,7 @@
       }
       // 시트/모달 바깥(배경) 클릭 닫기
       if (e.target && e.target.id === 'sheetOverlay') { closeSheet(); return; }
+      if (e.target && e.target.id === 'smsOverlay') { closeSmsModal(); return; }
       if (e.target && e.target.id === 'modalOverlay') {
         if (e.target.dataset.dismissible !== '0') { closeModal(); return; }
       }
@@ -2234,6 +2534,10 @@
         sheetSetAmountDigits(t.value);
       } else if (t.id === 'sheetMemo' && ui.sheet) {
         ui.sheet.memo = t.value;
+      } else if (t.id === 'smsInput') {
+        scheduleSmsParse();
+      } else if (t.dataset && t.dataset.smsField) {
+        onSmsFieldInput(t);
       } else if (t.id === 'fAmount' || t.id === 'fUnit' || t.id === 'fLiters' || t.id === 'fOdo' || t.id === 'fDate') {
         if (t.id !== 'fOdo' && t.id !== 'fDate') recalcFuel(t.id); else updateFuelPreview();
       }
@@ -2251,6 +2555,7 @@
       }
       else if (t.id === 'sKind') updateServiceConsWrap();
       else if (t.id === 'restoreFile') handleRestoreFile(t.files && t.files[0]);
+      else if (t.dataset && t.dataset.smsField) onSmsFieldChange(t);
     });
 
     document.getElementById('toastAction').addEventListener('click', function () {
@@ -2263,7 +2568,8 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
-        if (isModalOpen()) closeModal();
+        if (isSmsOpen()) closeSmsModal();
+        else if (isModalOpen()) closeModal();
         else if (ui.sheet) closeSheet();
       }
     });
@@ -2316,12 +2622,14 @@
       getAlerts: getAlerts,
       setView: switchView,
       openQuick: openQuick,
+      openSms: openSmsModal,
       renderAll: renderAll,
+      sms: { getItems: function () { return smsState.items; }, parse: parseSmsInput },
       calc: {
         monthTotals: monthTotals, budgetStats: budgetStats, forecastStats: forecastStats,
         fuelStats: fuelStats, carMonthStats: carMonthStats, consumableStats: consumableStats, recurringDue: recurringDue
       },
-      version: '1.0.0'
+      version: '1.1.0'
     };
   }
 
