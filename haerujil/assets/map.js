@@ -468,7 +468,7 @@
     if (!panel) return;
     var wasHidden = panel.hidden;
     panel.hidden = false;
-    panel.classList.remove("mp-scrolled");
+    if (wasHidden) panel.classList.remove("mp-scrolled");
 
     var head = panelHeadHtml(ctx);
 
@@ -607,6 +607,7 @@
 
   function flyTo(lat, lon, zoom) {
     pendingView = { lat: lat, lon: lon, zoom: zoom || 12 };
+    pendingFocus = null;      /* 에전 검색에서 남은 핀·패널 예약은 지우고 중심만 옮김 */
     if (!ensure() || !map) return;      /* 숨겨져 있어도 위치는 기억해 두었다가 refresh()에서 적용 */
     applyPendingView();
   }

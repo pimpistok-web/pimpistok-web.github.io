@@ -221,6 +221,9 @@
     state.spot = spot;
     state.fromGeocode = !!spot.fromGeocode;
     setJSON(LS.last, spot);
+    /* 검색창에 예전 검색어가 남아 지도 탭을 누를 때 그 위치로 다시 튀지 않게 */
+    var qEl = $("#q");
+    if (qEl && qEl.value.trim() !== String(spot.name || "")) qEl.value = spot.name || "";
     renderSpotChips();
     load(true);
     if (moveMap && window.HJ_MAP) window.HJ_MAP.flyTo(spot.lat, spot.lon);
