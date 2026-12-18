@@ -253,7 +253,7 @@
     <span>문의: 운영자 이메일</span>
   </div>
   <p>예보·조위 데이터: Open-Meteo (Forecast · Marine API) · 지도: Esri World Imagery, © OpenStreetMap contributors · 지명·항구 색인: © OpenStreetMap contributors (ODbL), 한국어 위키백과 (CC BY-SA).</p>
-  <p>인근 CCTV는 해양수산부 연안포털 · 부산광역시(부산 안전 ON) · 기상청 해양기상기후정보포털 · 국립해양조사원 · KBS 재난포털 · 국립공원공단 · 제주특별자치도 재난안전대책본부 · 공식 YouTube 라이브 · 국가교통정보센터로 연결되며, 각 기관이 공개한 영상을 새 창에서 보여 줍니다.</p>
+  <p>인근 CCTV는 해양수산부 연안포털(연안침식모니터링 실시간 사진 · 앱 안에서 4초마다 자동 갱신) · 부산광역시(부산 안전 ON 해안 CCTV) · 기상청 해양기상기후정보포털 · 국립해양조사원 · KBS 재난포털 · 국립공원공단 · 제주특별자치도 재난안전대책본부(목록형) · 공식 YouTube 라이브에서 골라 보여 주며, 각 기관이 공개한 영상은 새 창에서 엽니다.</p>
   <p>이 앱의 정보는 참고용입니다. 조위는 평균해면(MSL) 기준 모델 값으로 국립해양조사원 물때표와 수십 cm 차이가 날 수 있습니다. 출조 전 기상특보와 현장 상황을 반드시 확인하세요.</p>
 </footer>
 
@@ -310,6 +310,28 @@
     <div class="cctv-foot">
       <button class="btn btn-ghost btn-sm" id="cctvCopy" type="button" hidden>📋 좌표 복사</button>
       <p class="muted small">공공기관이 공개한 영상입니다. 카메라 사정에 따라 잠시 끊기거나 야간에는 어두울 수 있어요. CCTV는 참고용이며, 입수 여부는 현장 안전 안내와 기상특보로 판단하세요.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 연안포털 실시간 사진 뷰어 (해변을 누르면 바로 열림 · 4초 자동 갱신) -->
+<div class="cctv-viewer" id="cctvViewer" hidden role="dialog" aria-modal="true" aria-labelledby="cctvViewerTitle">
+  <div class="cctv-viewer-box">
+    <header class="cctv-viewer-head">
+      <div>
+        <h3 id="cctvViewerTitle">🏖 해변 실시간 사진</h3>
+        <p id="cctvViewerSub" class="muted small">4초마다 자동 갱신</p>
+      </div>
+      <button class="icon-btn" type="button" id="cctvViewerClose" aria-label="닫기">✕</button>
+    </header>
+    <div class="cctv-viewer-stage" id="cctvViewerStage">
+      <img id="cctvViewerImg" alt="해변 실시간 사진" decoding="async" hidden>
+      <div class="cctv-viewer-msg" id="cctvViewerMsg">최신 사진 불러오는 중…</div>
+    </div>
+    <div class="chips cctv-viewer-cams" id="cctvViewerCams" hidden></div>
+    <div class="cctv-viewer-actions">
+      <button class="btn btn-ghost btn-sm" type="button" id="cctvViewerReload">🔄 새로고침</button>
+      <a class="btn btn-primary btn-sm" id="cctvViewerPortal" href="https://coast.mof.go.kr/coastScene/coastMediaService.do" target="_blank" rel="noopener noreferrer">연안포털에서 열기 ›</a>
     </div>
   </div>
 </div>

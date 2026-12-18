@@ -4,10 +4,12 @@
    공공기관이 실제로 공개하고 있는 CCTV·실시간 영상만 연결합니다.
    (2026-12-18 전면 보강)
 
-   · 해양수산부 연안포털 「연안침식모니터링 영상」 — 전국 37개 해변 (코드·목록 확인)
+   · 해양수산부 연안포털 「연안침식모니터링 영상」 — 전국 36개 해변 (2026-12-18 확인)
      https://coast.mof.go.kr/coastScene/coastMediaService.do
-     ※ 주소의 ?code= 값은 서버가 읽지 않습니다. 해변 칩을 누르면 연안포털을 열고,
-       화면의 해변목록에서 같은 이름을 한 번 더 누르도록 안내합니다.
+     ※ 페이지의 showCamera(code, 0) 가 실제로 부르는 주소를 확인해 앱에서 바로 연결합니다.
+       https://coast.mof.go.kr/serviceGateway.jsp?http://10.176.62.134:9001/tilemapApi.do?url=http://220.95.232.18:8080/img/<code>_0.jpg
+       (4초마다 갱신되는 최신 사진 · 실패 시 …/camera/<code>_0.jpg 5분 저장본으로 대체)
+       앱 안 뷰어에서 4초마다 자동 갱신하고, 해변 좌표도 json_camera_info.do 값으로 교정했습니다.
    · 부산광역시 「부산 안전 ON」 (도시침수 통합정보시스템 재난감시·교통 CCTV)
      https://safecity.busan.go.kr/#/cctv?cnt=<면수>&cctv_cd=<코드>&sensorName=<이름>
      목록은 https://safecity.busan.go.kr/iots/vmap/sensor_cctv2.do 에서 받아 해안·방파제·
@@ -40,98 +42,89 @@
   /* 연안포털 연안침식모니터링 '해변목록' 37곳 (code = 사이트 해변 코드, 2026-12-17 확인)
      lat/lon = 해변 좌표(해외 지명 색인·공개 지도 기준, acc:1은 수백 m~수 km 오차 가능) */
   var BEACHES = [
-    { code: 57, name: "공현진", city: "강원 고성", region: "동해", lat: 38.3573, lon: 128.4980 },
-    { code: 58, name: "교암", city: "강원 고성", region: "동해", lat: 38.2927, lon: 128.5480 },
-    { code: 59, name: "봉포", city: "강원 고성", region: "동해", lat: 38.2545, lon: 128.5640 },
-    { code: 60, name: "초도", city: "강원 고성", region: "동해", lat: 38.4855, lon: 128.4270, acc: 1 },
-    { code: 69, name: "영랑", city: "강원 속초", region: "동해", lat: 38.2130, lon: 128.5980, acc: 1 },
-    { code: 87, name: "장사", city: "강원 속초", region: "동해", lat: 38.2360, lon: 128.5770, acc: 1 },
-    { code: 4, name: "남항진", city: "강원 강릉", region: "동해", lat: 37.7637, lon: 128.9560 },
-    { code: 51, name: "강문", city: "강원 강릉", region: "동해", lat: 37.7958, lon: 128.9180 },
-    { code: 52, name: "경포", city: "강원 강릉", region: "동해", lat: 37.8039, lon: 128.9100 },
-    { code: 53, name: "소돌", city: "강원 강릉", region: "동해", lat: 37.9042, lon: 128.8300 },
-    { code: 54, name: "염전", city: "강원 강릉", region: "동해", lat: 37.7499, lon: 128.9740 },
-    { code: 55, name: "영진", city: "강원 강릉", region: "동해", lat: 37.8662, lon: 128.8430 },
-    { code: 62, name: "하맹방", city: "강원 삼척", region: "동해", lat: 37.3854, lon: 129.2100, acc: 1 },
-    { code: 65, name: "원평", city: "강원 삼척", region: "동해", lat: 37.3196, lon: 129.2720 },
-    { code: 88, name: "문암·초곡", city: "강원 삼척", region: "동해", lat: 37.3091, lon: 129.2890 },
-    { code: 76, name: "월송정", city: "경북 울진", region: "동해", lat: 37.0600, lon: 129.4250, acc: 1 },
-    { code: 82, name: "봉평", city: "경북 울진", region: "동해", lat: 37.0439, lon: 129.4130 },
-    { code: 84, name: "금음리", city: "경북 울진", region: "동해", lat: 36.6677, lon: 129.4170, acc: 1 },
-    { code: 0, name: "고래불", city: "경북 영덕", region: "동해", lat: 36.5973, lon: 129.4120 },
-    { code: 17, name: "전촌·나정", city: "경북 경주", region: "동해", lat: 35.7905, lon: 129.4850 },
-    { code: 74, name: "정자", city: "울산", region: "동해", lat: 35.6163, lon: 129.4510 },
-    { code: 75, name: "진하", city: "울산", region: "동해", lat: 35.3829, lon: 129.3460 },
-    { code: 80, name: "송도", city: "부산", region: "남해", lat: 35.0756, lon: 129.0190 },
-    { code: 81, name: "해운대", city: "부산", region: "남해", lat: 35.1576, lon: 129.1620 },
-    { code: 2, name: "구조라", city: "경남 거제", region: "남해", lat: 34.8081, lon: 128.6900 },
-    { code: 9, name: "상주", city: "경남 남해", region: "남해", lat: 34.7373, lon: 128.0010 },
-    { code: 86, name: "온동", city: "전남 광양", region: "남해", lat: 34.9200, lon: 127.7500, acc: 1 },
-    { code: 73, name: "장골", city: "인천 옹진", region: "서해", lat: 37.2400, lon: 126.1300, acc: 1 },
-    { code: 72, name: "방아머리", city: "경기 안산", region: "서해", lat: 37.2876, lon: 126.5730 },
-    { code: 78, name: "꽃지", city: "충남 태안", region: "서해", lat: 36.4877, lon: 126.3340 },
-    { code: 79, name: "만리포", city: "충남 태안", region: "서해", lat: 36.7884, lon: 126.1400 },
-    { code: 63, name: "대천", city: "충남 보령", region: "서해", lat: 36.3113, lon: 126.5110 },
-    { code: 61, name: "선유도", city: "전북 군산", region: "서해", lat: 35.8182, lon: 126.4110 },
-    { code: 71, name: "대광", city: "전남 신안", region: "서해", lat: 34.9500, lon: 126.0300, acc: 1 },
-    { code: 85, name: "대반동", city: "전남 목포", region: "서해", lat: 34.7900, lon: 126.4300, acc: 1 },
-    { code: 66, name: "신양", city: "제주 서귀포", region: "제주", lat: 33.4348, lon: 126.9230 },
-    { code: 67, name: "중문", city: "제주 서귀포", region: "제주", lat: 33.2448, lon: 126.4100 }
+    { code: 57, name: "공현진", city: "강원 고성", region: "동해", lat: 38.35817, lon: 128.50905 },
+    { code: 58, name: "교암", city: "강원 고성", region: "동해", lat: 38.29105, lon: 128.54697 },
+    { code: 59, name: "봉포", city: "강원 고성", region: "동해", lat: 38.25275, lon: 128.56629 },
+    { code: 60, name: "초도", city: "강원 고성", region: "동해", lat: 38.4907, lon: 128.43038 },
+    { code: 69, name: "영랑", city: "강원 속초", region: "동해", lat: 38.21346, lon: 128.5983 },
+    { code: 87, name: "장사", city: "강원 속초", region: "동해", lat: 38.2193, lon: 128.592 },
+    { code: 4, name: "남항진", city: "강원 강릉", region: "동해", lat: 37.76296, lon: 128.95652 },
+    { code: 51, name: "강문", city: "강원 강릉", region: "동해", lat: 37.79462, lon: 128.91733 },
+    { code: 52, name: "경포", city: "강원 강릉", region: "동해", lat: 37.80545, lon: 128.90784 },
+    { code: 54, name: "염전", city: "강원 강릉", region: "동해", lat: 37.74198, lon: 128.98426 },
+    { code: 55, name: "영진", city: "강원 강릉", region: "동해", lat: 37.86916, lon: 128.84528 },
+    { code: 62, name: "하맹방", city: "강원 동해", region: "동해", lat: 37.39416, lon: 129.2254, cams: [0,1] },
+    { code: 65, name: "원평", city: "강원 삼척", region: "동해", lat: 37.31988, lon: 129.27222 },
+    { code: 88, name: "문암·초곡", city: "강원 삼척", region: "동해", lat: 37.31, lon: 129.2859 },
+    { code: 76, name: "월송정", city: "경북 울진", region: "동해", lat: 36.74094, lon: 129.47209 },
+    { code: 82, name: "봉평", city: "경북 울진", region: "동해", lat: 37.0445, lon: 129.4138 },
+    { code: 84, name: "금음리", city: "경북 울진", region: "동해", lat: 36.6737, lon: 129.4408 },
+    { code: 0, name: "고래불", city: "경북 영덕", region: "동해", lat: 36.59939, lon: 129.41139 },
+    { code: 17, name: "전촌·나정", city: "경북 경주", region: "동해", lat: 35.78489, lon: 129.49128 },
+    { code: 74, name: "정자", city: "울산", region: "동해", lat: 35.62836, lon: 129.44183 },
+    { code: 75, name: "진하", city: "울산", region: "동해", lat: 35.38342, lon: 129.3461 },
+    { code: 80, name: "송도", city: "부산", region: "남해", lat: 35.07545, lon: 129.01676 },
+    { code: 81, name: "해운대", city: "부산", region: "남해", lat: 35.15865, lon: 129.15987 },
+    { code: 2, name: "구조라", city: "경남 거제", region: "남해", lat: 34.80855, lon: 128.69067 },
+    { code: 9, name: "상주", city: "경남 남해", region: "남해", lat: 34.72078, lon: 127.98805 },
+    { code: 86, name: "온동", city: "전남 광양", region: "남해", lat: 34.8924, lon: 127.7269 },
+    { code: 73, name: "장골", city: "인천 옹진", region: "서해", lat: 37.24888, lon: 126.31591 },
+    { code: 72, name: "방아머리", city: "경기 안산", region: "서해", lat: 37.28392, lon: 126.56805 },
+    { code: 78, name: "꽃지", city: "충남 태안", region: "서해", lat: 36.49694, lon: 126.33521 },
+    { code: 79, name: "만리포", city: "충남 태안", region: "서해", lat: 36.78642, lon: 126.1336 },
+    { code: 63, name: "대천", city: "충남 보령", region: "서해", lat: 36.30563, lon: 126.51605 },
+    { code: 61, name: "선유도", city: "전북 군산", region: "서해", lat: 35.8162, lon: 126.41123 },
+    { code: 71, name: "대광", city: "전남 신안", region: "서해", lat: 35.10307, lon: 126.06957 },
+    { code: 85, name: "대반동", city: "전남 목포", region: "서해", lat: 34.7888, lon: 126.366 },
+    { code: 66, name: "신양", city: "제주 서귀포", region: "제주", lat: 33.435, lon: 126.92313 },
+    { code: 67, name: "중문", city: "제주 서귀포", region: "제주", lat: 33.24497, lon: 126.4117 }
   ];
 
-  /* 부산 안전 ON — 재난감시(00-800-*)·교통(00-810-*) 해안 CCTV */
+    /* 부산 안전 ON — 바다·방파제·해수욕장·항구·어촌계만 (2026-12-18 화면 확인)
+     내륙 하천(용소천·월내출장소)·체육공원 주차장·교통(도로) 카메라는 실제 화면을 보고 모두 제외했습니다. */
   var BUSAN = [
-    { n:"선창마을회관 앞 (2면)", d:"강서구", lat:35.065635, lon:128.835087, cd:"00-800-0003,00-800-0004", cnt:2, s:"강서구_선창마을회관_앞(고정1),강서구_선창마을회관_앞(고정2)" },
-    { n:"대항마을", d:"강서구", lat:35.012666, lon:128.828464, cd:"00-800-0009", cnt:1, s:"강서구_대항마을" },
-    { n:"대항새바지", d:"강서구", lat:35.016605, lon:128.835064, cd:"00-800-0010", cnt:1, s:"강서구_대항새바지" },
-    { n:"두문방파제", d:"강서구", lat:35.033511, lon:128.809993, cd:"00-800-0013", cnt:1, s:"강서구_두문방파제" },
-    { n:"천성항", d:"강서구", lat:35.027363, lon:128.815801, cd:"00-800-0018", cnt:1, s:"강서구_천성항" },
-    { n:"공수마을", d:"기장군", lat:35.183630, lon:129.211782, cd:"00-800-0036", cnt:1, s:"기장군_공수마을" },
-    { n:"동암마을", d:"기장군", lat:35.196177, lon:129.224699, cd:"00-800-0038", cnt:1, s:"기장군_동암마을" },
-    { n:"두호마을", d:"기장군", lat:35.242008, lon:129.246760, cd:"00-800-0039", cnt:1, s:"기장군_두호마을" },
-    { n:"바다애펜션 옆 (2면)", d:"기장군", lat:35.185738, lon:129.213223, cd:"00-800-0040,00-800-0041", cnt:2, s:"기장군_바다애펜션_옆_고1,기장군_바다애펜션_옆_고2" },
-    { n:"서암방파제", d:"기장군", lat:35.214704, lon:129.224797, cd:"00-800-0042", cnt:1, s:"기장군_서암방파제" },
-    { n:"온정방파제", d:"기장군", lat:35.282443, lon:129.258618, cd:"00-800-0043", cnt:1, s:"기장군_온정방파제" },
-    { n:"용소천 하구", d:"기장군", lat:35.343931, lon:129.245759, cd:"00-800-0044", cnt:1, s:"기장군_용소천" },
-    { n:"월내출장소 인근", d:"기장군", lat:35.324757, lon:129.277001, cd:"00-800-0045", cnt:1, s:"기장군_월내출장소_인근" },
-    { n:"이동어촌계", d:"기장군", lat:35.272584, lon:129.247161, cd:"00-800-0047", cnt:1, s:"기장군_이동어촌계" },
-    { n:"임랑방파제", d:"기장군", lat:35.320553, lon:129.266504, cd:"00-800-0049", cnt:1, s:"기장군_임랑방파제" },
-    { n:"임랑해수욕장", d:"기장군", lat:35.316002, lon:129.262067, cd:"00-800-0050", cnt:1, s:"기장군_임랑해수욕장1" },
-    { n:"죽성방파제", d:"기장군", lat:35.239711, lon:129.247837, cd:"00-800-0052", cnt:1, s:"기장군_죽성방파제" },
-    { n:"칠암마을", d:"기장군", lat:35.297426, lon:129.259338, cd:"00-800-0054", cnt:1, s:"기장군_칠암마을" },
-    { n:"학리방파제(회전형)", d:"기장군", lat:35.260641, lon:129.247380, cd:"00-800-0237", cnt:1, s:"기장군_학리방파제1(회전형)" },
-    { n:"오륙도선착장 공영주차장", d:"남구", lat:35.099878, lon:129.122949, cd:"00-800-0066", cnt:1, s:"남구_오륙도선착장_공영주차장" },
-    { n:"용호만매립부두", d:"남구", lat:35.134875, lon:129.112779, cd:"00-800-0068", cnt:1, s:"남구_용호만매립부두" },
-    { n:"용호어촌계", d:"남구", lat:35.132063, lon:129.119999, cd:"00-800-0069", cnt:1, s:"남구_용호어촌계" },
-    { n:"백운포체육공원", d:"남구", lat:35.102765, lon:129.112015, cd:"00-800-0063", cnt:1, s:"남구_백운포체육공원" },
-    { n:"유라리광장", d:"중구", lat:35.096650, lon:129.035127, cd:"00-800-0161", cnt:1, s:"중구_유라리광장_화장실_앞" },
-    { n:"감천항방파제", d:"사하구", lat:35.048520, lon:129.002700, cd:"00-800-0106", cnt:1, s:"사하구_감천항방파제" },
-    { n:"낫개방파제", d:"사하구", lat:35.057420, lon:128.978774, cd:"00-800-0115", cnt:1, s:"사하구_낫개방파제" },
-    { n:"다대포해수욕장 해안 (2면)", d:"사하구", lat:35.043730, lon:128.968200, cd:"00-800-0117,00-800-0118", cnt:2, s:"사하구_다대포해수욕장(해안)_고1,사하구_다대포해수욕장(해안)_고2" },
-    { n:"다대포해수욕장 임해봉사", d:"사하구", lat:35.046138, lon:128.968182, cd:"00-800-0119", cnt:1, s:"사하구_다대포해수욕장_임해봉사" },
-    { n:"다대항", d:"사하구", lat:35.057191, lon:128.973924, cd:"00-800-0120", cnt:1, s:"사하구_다대항" },
-    { n:"두송방파제 테트라포트", d:"사하구", lat:35.058123, lon:128.987356, cd:"00-800-0234", cnt:1, s:"두송방파제_테트라포트_인근(2)_고2" },
-    { n:"남항대교 아래", d:"서구", lat:35.078623, lon:129.024968, cd:"00-800-0137", cnt:1, s:"서구_남항대교_아래" },
-    { n:"백년송도골목 앞", d:"서구", lat:35.077676, lon:129.021019, cd:"00-800-0140", cnt:1, s:"서구_백년송도골목_앞" },
-    { n:"항만관리사업소", d:"서구", lat:35.085707, lon:129.026350, cd:"00-800-0142", cnt:1, s:"서구_항만관리사업소" },
-    { n:"광안대교 아래 (2면)", d:"수영구", lat:35.136408, lon:129.113423, cd:"00-800-0143,00-800-0144", cnt:2, s:"수영구_광안대교_아래_고1,수영구_광안대교_아래_고2" },
-    { n:"광안리해수욕장", d:"수영구", lat:35.146740, lon:129.113860, cd:"00-800-0145", cnt:1, s:"수영구_광안리해수욕장" },
-    { n:"감지해변", d:"영도구", lat:35.060307, lon:129.077826, cd:"00-800-0149", cnt:1, s:"영도구_감지해변" },
-    { n:"부산항대교 아래 (2면)", d:"영도구", lat:35.101334, lon:129.060419, cd:"00-800-0150,00-800-0151", cnt:2, s:"영도구_부산항대교_아래_고1,영도구_부산항대교_아래_고2" },
-    { n:"조도방파제", d:"영도구", lat:35.079633, lon:129.095836, cd:"00-800-0155", cnt:1, s:"영도구_조도방파제" },
-    { n:"중리방파제", d:"영도구", lat:35.068310, lon:129.065467, cd:"00-800-0156", cnt:1, s:"영도구_중리방파제" },
-    { n:"송정방파제", d:"해운대구", lat:35.179833, lon:129.206608, cd:"00-800-0168", cnt:1, s:"해운대구_송정방파제" },
-    { n:"해운대해수욕장", d:"해운대구", lat:35.159133, lon:129.160309, cd:"00-800-0177", cnt:1, s:"(재난)해운대해수욕장" },
-    { n:"미포방파제", d:"해운대구", lat:35.157897, lon:129.172177, cd:"00-800-0178", cnt:1, s:"(재난)미포방파제_고" },
-    { n:"청사포(회전형)", d:"해운대구", lat:35.159717, lon:129.190121, cd:"00-800-0179", cnt:1, s:"해운대구_청사포4(회전형)" },
-    { n:"청사포 테트라포드", d:"해운대구", lat:35.160412, lon:129.192639, cd:"00-800-0180", cnt:1, s:"(재난)테트라포드_청사포1_회전" },
-    { n:"구덕포방파제", d:"해운대구", lat:35.169243, lon:129.197310, cd:"00-800-0181", cnt:1, s:"(재난)구덕포방파제_고2" },
-    { n:"해운대바다 (교통)", d:"부산 교통 CCTV", lat:35.159734, lon:129.162135, cd:"00-810-0083", cnt:1, s:"086_해운대바다" },
-    { n:"광안리해변 (교통)", d:"부산 교통 CCTV", lat:35.154254, lon:129.119354, cd:"00-810-0116", cnt:1, s:"119_광안리해변" },
-    { n:"다대포 (교통)", d:"부산 교통 CCTV", lat:35.047525, lon:128.967687, cd:"00-810-0102", cnt:1, s:"105_다대포" },
-    { n:"송도 (교통)", d:"부산 교통 CCTV", lat:35.078565, lon:129.018855, cd:"00-810-0056", cnt:1, s:"057_송도" },
-    { n:"민락교 (교통)", d:"부산 교통 CCTV", lat:35.159915, lon:129.128136, cd:"00-810-0053", cnt:1, s:"054_민락교" },
-    { n:"부산신항 (교통)", d:"부산 교통 CCTV", lat:35.083178, lon:128.834777, cd:"00-810-0142", cnt:1, s:"151_부산신항" },
+    { n:"선창마을 회관 앞 (2면)", sub:"강서구 눌차동 · 선창 포구", lat:35.065635, lon:128.835087, cd:"00-800-0003,00-800-0004", cnt:2, s:"강서구_선창마을회관_앞(고정1),강서구_선창마을회관_앞(고정2)" },
+    { n:"대항마을 포구", sub:"강서구 가덕도동 · 포구", lat:35.012666, lon:128.828464, cd:"00-800-0009", cnt:1, s:"강서구_대항마을" },
+    { n:"대항새바지 해안", sub:"강서구 가덕도동 · 해안", lat:35.016605, lon:128.835064, cd:"00-800-0010", cnt:1, s:"강서구_대항새바지" },
+    { n:"두문 방파제", sub:"강서구 천성동 · 방파제", lat:35.033511, lon:128.809993, cd:"00-800-0013", cnt:1, s:"강서구_두문방파제" },
+    { n:"천성항", sub:"강서구 천성동 · 항구", lat:35.027363, lon:128.815801, cd:"00-800-0018", cnt:1, s:"강서구_천성항" },
+    { n:"공수마을 포구", sub:"기장군 기장읍 · 포구", lat:35.18363, lon:129.211782, cd:"00-800-0036", cnt:1, s:"기장군_공수마을" },
+    { n:"동암마을 포구", sub:"기장군 기장읍 · 포구", lat:35.196177, lon:129.224699, cd:"00-800-0038", cnt:1, s:"기장군_동암마을" },
+    { n:"두호마을 포구", sub:"기장군 기장읍 · 포구", lat:35.242008, lon:129.24676, cd:"00-800-0039", cnt:1, s:"기장군_두호마을" },
+    { n:"공수 해안 (바다애펜션 옆, 2면)", sub:"기장군 기장읍 · 해안", lat:35.185738, lon:129.213223, cd:"00-800-0040,00-800-0041", cnt:2, s:"기장군_바다애펜션_옆_고1,기장군_바다애펜션_옆_고2" },
+    { n:"서암 방파제", sub:"기장군 기장읍 · 방파제", lat:35.214704, lon:129.224797, cd:"00-800-0042", cnt:1, s:"기장군_서암방파제" },
+    { n:"온정 방파제", sub:"기장군 일광읍 · 방파제", lat:35.282443, lon:129.258618, cd:"00-800-0043", cnt:1, s:"기장군_온정방파제" },
+    { n:"이동 어촌계 포구", sub:"기장군 일광읍 · 어촌계 포구", lat:35.272584, lon:129.247161, cd:"00-800-0047", cnt:1, s:"기장군_이동어촌계" },
+    { n:"임랑 방파제", sub:"기장군 장안읍 · 방파제", lat:35.320553, lon:129.266504, cd:"00-800-0049", cnt:1, s:"기장군_임랑방파제" },
+    { n:"임랑 해수욕장", sub:"기장군 장안읍 · 해수욕장", lat:35.316002, lon:129.262067, cd:"00-800-0050", cnt:1, s:"기장군_임랑해수욕장1" },
+    { n:"죽성 방파제", sub:"기장군 기장읍 · 방파제", lat:35.239711, lon:129.247837, cd:"00-800-0052", cnt:1, s:"기장군_죽성방파제" },
+    { n:"칠암마을 포구", sub:"기장군 일광읍 · 포구", lat:35.297426, lon:129.259338, cd:"00-800-0054", cnt:1, s:"기장군_칠암마을" },
+    { n:"학리 방파제 (회전형)", sub:"기장군 일광읍 · 방파제", lat:35.260641, lon:129.24738, cd:"00-800-0237", cnt:1, s:"기장군_학리방파제1(회전형)" },
+    { n:"오륙도 선착장 공영주차장", sub:"남구 용호동 · 선착장", lat:35.099878, lon:129.122949, cd:"00-800-0066", cnt:1, s:"남구_오륙도선착장_공영주차장" },
+    { n:"용호만 매립부두", sub:"남구 용호동 · 부두", lat:35.134875, lon:129.112779, cd:"00-800-0068", cnt:1, s:"남구_용호만매립부두" },
+    { n:"용호 어촌계 포구", sub:"남구 용호동 · 어촌계 포구", lat:35.132063, lon:129.119999, cd:"00-800-0069", cnt:1, s:"남구_용호어촌계" },
+    { n:"유라리광장 (남항)", sub:"중구 남포동 · 남항", lat:35.09665, lon:129.035127, cd:"00-800-0161", cnt:1, s:"중구_유라리광장_화장실_앞" },
+    { n:"감천항 방파제", sub:"사하구 구평동 · 방파제", lat:35.04852, lon:129.0027, cd:"00-800-0106", cnt:1, s:"사하구_감천항방파제" },
+    { n:"낫개 방파제", sub:"사하구 다대동 · 방파제", lat:35.05742, lon:128.978774, cd:"00-800-0115", cnt:1, s:"사하구_낫개방파제" },
+    { n:"다대포 해수욕장 해안 (2면)", sub:"사하구 다대동 · 해수욕장", lat:35.04373, lon:128.9682, cd:"00-800-0117,00-800-0118", cnt:2, s:"사하구_다대포해수욕장(해안)_고1,사하구_다대포해수욕장(해안)_고2" },
+    { n:"다대포 해수욕장 앞 (임해봉사)", sub:"사하구 다대동 · 해수욕장", lat:35.046138, lon:128.968182, cd:"00-800-0119", cnt:1, s:"사하구_다대포해수욕장_임해봉사" },
+    { n:"다대항", sub:"사하구 다대동 · 항구", lat:35.057191, lon:128.973924, cd:"00-800-0120", cnt:1, s:"사하구_다대항" },
+    { n:"두송 방파제 테트라포트", sub:"사하구 다대동 · 방파제", lat:35.058123, lon:128.987356, cd:"00-800-0234", cnt:1, s:"두송방파제_테트라포트_인근(2)_고2" },
+    { n:"남항대교 아래 해안", sub:"서구 등대로 · 해안", lat:35.078623, lon:129.024968, cd:"00-800-0137", cnt:1, s:"서구_남항대교_아래" },
+    { n:"송도 해변 (백년송도골목 앞)", sub:"서구 송도 · 해변", lat:35.077676, lon:129.021019, cd:"00-800-0140", cnt:1, s:"서구_백년송도골목_앞" },
+    { n:"남항 항만관리사업소", sub:"서구 등대로 · 남항", lat:35.085707, lon:129.02635, cd:"00-800-0142", cnt:1, s:"서구_항만관리사업소" },
+    { n:"광안대교 아래 해안 (2면)", sub:"수영구 남천동 · 해안", lat:35.136408, lon:129.113423, cd:"00-800-0143,00-800-0144", cnt:2, s:"수영구_광안대교_아래_고1,수영구_광안대교_아래_고2" },
+    { n:"광안리 해수욕장", sub:"수영구 남천동 · 해수욕장", lat:35.14674, lon:129.11386, cd:"00-800-0145", cnt:1, s:"수영구_광안리해수욕장" },
+    { n:"감지 해변", sub:"영도구 동삼동 · 해변", lat:35.060307, lon:129.077826, cd:"00-800-0149", cnt:1, s:"영도구_감지해변" },
+    { n:"부산항대교 아래 (2면)", sub:"영도구 청학동 · 해안·항구", lat:35.101334, lon:129.060419, cd:"00-800-0150,00-800-0151", cnt:2, s:"영도구_부산항대교_아래_고1,영도구_부산항대교_아래_고2" },
+    { n:"조도 방파제", sub:"영도구 동삼동 · 방파제", lat:35.079633, lon:129.095836, cd:"00-800-0155", cnt:1, s:"영도구_조도방파제" },
+    { n:"중리 방파제", sub:"영도구 동삼동 · 방파제", lat:35.06831, lon:129.065467, cd:"00-800-0156", cnt:1, s:"영도구_중리방파제" },
+    { n:"송정 방파제", sub:"해운대구 송정동 · 방파제", lat:35.179833, lon:129.206608, cd:"00-800-0168", cnt:1, s:"해운대구_송정방파제" },
+    { n:"해운대 해수욕장", sub:"해운대구 우동 · 해수욕장", lat:35.159133, lon:129.160309, cd:"00-800-0177", cnt:1, s:"(재난)해운대해수욕장" },
+    { n:"미포 방파제", sub:"해운대구 중동 · 방파제", lat:35.157897, lon:129.172177, cd:"00-800-0178", cnt:1, s:"(재난)미포방파제_고" },
+    { n:"청사포 (회전형)", sub:"해운대구 중동 · 포구", lat:35.159717, lon:129.190121, cd:"00-800-0179", cnt:1, s:"해운대구_청사포4(회전형)" },
+    { n:"청사포 테트라포트", sub:"해운대구 중동 · 해안", lat:35.160412, lon:129.192639, cd:"00-800-0180", cnt:1, s:"(재난)테트라포드_청사포1_회전" },
+    { n:"구덕포 방파제", sub:"해운대구 송정동 · 방파제", lat:35.169243, lon:129.19731, cd:"00-800-0181", cnt:1, s:"(재난)구덕포방파제_고2" }
   ];
   var KMA = [
     { n:"송도항", lat:35.04321, lon:126.20373, stn:"44007", eqp:"0016", eng:"" },
@@ -326,7 +319,7 @@
   var REGIONS = ["전체", "동해", "남해", "서해", "제주"];
   /* 해변목록을 지역 순서대로 묶어 보여 줄 때 쓰는 시·군 순서 (북 → 남) */
   var CITY_ORDER = [
-    "강원 고성", "강원 속초", "강원 강릉", "강원 삼척", "경북 울진", "경북 영덕", "경북 경주", "울산",
+    "강원 고성", "강원 속초", "강원 강릉", "강원 동해", "강원 삼척", "경북 울진", "경북 영덕", "경북 경주", "울산",
     "부산", "경남 거제", "경남 남해", "전남 광양",
     "인천 옹진", "경기 안산", "충남 태안", "충남 보령", "전북 군산", "전남 신안", "전남 목포",
     "제주 서귀포"
@@ -354,15 +347,23 @@
 
   /* 제공처 메타 */
   var SRC = {
-    coast: { label: "연안포털", icon: "🏖", mode: "실시간 사진" },
-    busan: { label: "부산 안전ON", icon: "🌊", mode: "실시간" },
-    kma: { label: "기상청", icon: "📷", mode: "최근 사진" },
-    khoa: { label: "해양조사원", icon: "🌫", mode: "실시간" },
-    kbs: { label: "KBS 재난포털", icon: "📺", mode: "실시간" },
-    knps: { label: "국립공원", icon: "🌲", mode: "실시간" },
-    jeju: { label: "제주 재난CCTV", icon: "🏝", mode: "실시간" },
+    coast: { label: "연안포털", icon: "🏖", mode: "실시간 사진(4초)" },
+    busan: { label: "부산 안전ON", icon: "🌊", mode: "실시간 영상" },
+    kma: { label: "기상청", icon: "📷", mode: "최근 사진(10분)" },
+    khoa: { label: "해양조사원", icon: "🌫", mode: "실시간 영상" },
+    kbs: { label: "KBS 재난포털", icon: "📺", mode: "실시간 영상" },
+    knps: { label: "국립공원", icon: "🌲", mode: "실시간 영상" },
+    jeju: { label: "제주 재난CCTV", icon: "🏝", mode: "목록에서 선택" },
     yt: { label: "유튜브 라이브", icon: "▶", mode: "라이브" }
   };
+
+  /* 연안포털 연안침식모니터링 카메라 직접 이미지 주소
+     showCamera(code,0) 가 쓰는 주소 그대로입니다. /img 는 4초마다 바뀌는 최신 캡처(2048x1536),
+     /camera 는 5분 저장본(640x480) 폴백입니다. Referer·쿠키 없이도 이미지가 열립니다(2026-12-18 확인). */
+  var COAST_IMG = "https://coast.mof.go.kr/serviceGateway.jsp?http://10.176.62.134:9001/tilemapApi.do?url=http://220.95.232.18";
+  function coastImgUrl(code, cam, fallback) {
+    return COAST_IMG + (fallback ? "/camera/" : ":8080/img/") + code + "_" + (cam || 0) + ".jpg";
+  }
 
   var TABS = [
     { key: "near", label: "📍 가까운 곳" },
@@ -566,31 +567,31 @@
     var i;
     for (i = 0; i < BEACHES.length; i++) {
       var b = BEACHES[i];
-      add({ src: "coast", name: b.name, sub: b.city + " · 해변", lat: b.lat, lon: b.lon, acc: b.acc, url: beachUrl(b.code), beach: b });
+      add({ src: "coast", name: b.name, sub: b.city + " · 해변", lat: b.lat, lon: b.lon, acc: b.acc, url: coastImgUrl(b.code, 0), beach: b });
     }
     for (i = 0; i < BUSAN.length; i++) {
       var bu = BUSAN[i];
-      add({ src: "busan", name: bu.n, sub: bu.d, lat: bu.lat, lon: bu.lon, url: busanUrl(bu) });
+      add({ src: "busan", name: bu.n, sub: bu.sub, lat: bu.lat, lon: bu.lon, url: busanUrl(bu) });
     }
     for (i = 0; i < KMA.length; i++) {
       var km = KMA[i], f = kmaFileOf(km);
-      add({ src: "kma", name: km.n, sub: "해양 기상 CCTV", lat: km.lat, lon: km.lon, kma: km, url: kmaDetailUrl(km, f) });
+      add({ src: "kma", name: km.n, sub: regionOf(km) + " 해양기상", lat: km.lat, lon: km.lon, kma: km, url: kmaDetailUrl(km, f) });
     }
     for (i = 0; i < KHOA.length; i++) {
       var kh = KHOA[i];
-      add({ src: "khoa", name: kh.n, sub: "해무 관측소", lat: kh.lat, lon: kh.lon, url: khoaUrl(kh.code) });
+      add({ src: "khoa", name: kh.n, sub: "항만 해무 관측", lat: kh.lat, lon: kh.lon, url: khoaUrl(kh.code) });
     }
     for (i = 0; i < KBS.length; i++) {
       var kb = KBS[i];
-      add({ src: "kbs", name: kb.n, sub: "현장 CCTV", lat: kb.lat, lon: kb.lon, url: kbsUrl(kb.id) });
+      add({ src: "kbs", name: kb.n, sub: regionOf(kb) + " 해안", lat: kb.lat, lon: kb.lon, url: kbsUrl(kb.id) });
     }
     for (i = 0; i < KNPS.length; i++) {
       var kn = KNPS[i];
-      add({ src: "knps", name: kn.n, sub: "실시간 영상", lat: kn.lat, lon: kn.lon, acc: kn.acc, url: knpsUrl(kn.id) });
+      add({ src: "knps", name: kn.n, sub: regionOf(kn) + " 해안 국립공원", lat: kn.lat, lon: kn.lon, acc: kn.acc, url: knpsUrl(kn.id) });
     }
     for (i = 0; i < JEJU.length; i++) {
       var je = JEJU[i];
-      add({ src: "jeju", name: je.n, sub: "재난 CCTV", lat: je.lat, lon: je.lon, acc: je.acc, url: URLS.jeju, jejuName: je.n });
+      add({ src: "jeju", name: je.n, sub: "제주 해안", lat: je.lat, lon: je.lon, acc: je.acc, url: URLS.jeju, jejuName: je.n, listOnly: true });
     }
     for (i = 0; i < YT_LIVE.length; i++) {
       var yt = YT_LIVE[i];
@@ -599,9 +600,12 @@
     return out;
   }
 
+  function sortKey(it) {
+    var k = it.km == null ? 1e9 : it.km;
+    return k + (it.listOnly ? 3 : 0);   /* 목록에서 한 번 더 골라야 하는 곳은 바로 열리는 곳 뒤로 */
+  }
   function byDistance(a, b) {
-    var ka = a.km == null ? 1e9 : a.km, kb = b.km == null ? 1e9 : b.km;
-    return ka - kb || (a.name < b.name ? -1 : 1);
+    return sortKey(a) - sortKey(b) || (a.name < b.name ? -1 : 1);
   }
 
   /* ---------------- sheet 렌더 ---------------- */
@@ -610,15 +614,19 @@
   function rowHtml(it) {
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
     var dist = it.km == null ? "" : (it.acc ? "~" : "") + fmtKm(it.km);
+    var sub = [meta.label, it.sub, meta.mode].filter(Boolean).join(" · ");
+    var go = it.src === "coast" ? "바로보기 ›" : "열기 ›";
     return '<a class="cctv-row" data-src="' + esc(it.src) + '"' +
       (it.kma ? ' data-kmastn="' + esc(it.kma.stn) + '"' : '') +
       (it.jejuName ? ' data-jeju="' + esc(it.jejuName) + '"' : '') +
-      (it.beach ? ' data-beach="' + esc(it.beach.name) + '"' : '') +
+      (it.beach ? ' data-beach="' + esc(it.beach.name) + '" data-coast="' + it.beach.code + '"' : '') +
+      (it.listOnly ? ' data-listonly="1"' : '') +
       ' href="' + esc(it.url || "#") + '" target="_blank" rel="noopener noreferrer">' +
       '<span class="cctv-ico" aria-hidden="true">' + meta.icon + '</span>' +
-      '<span class="cctv-txt"><b>' + esc(it.name) + (dist ? '<em class="cctv-dist">' + esc(dist) + '</em>' : '') + '</b>' +
-      '<small>' + esc(meta.label) + ' · ' + esc(it.sub || meta.mode) + '</small></span>' +
-      '<span class="cctv-go">열기 ›</span></a>';
+      '<span class="cctv-txt"><b>' + esc(it.name) + (dist ? '<em class="cctv-dist">' + esc(dist) + '</em>' : '') +
+      (it.listOnly ? '<em class="cctv-tag">목록형</em>' : '') + '</b>' +
+      '<small>' + esc(sub) + '</small></span>' +
+      '<span class="cctv-go">' + go + '</span></a>';
   }
 
   function regionCount(region) {
@@ -652,20 +660,25 @@
     var groupHtml = order.map(function (city) {
       var chips = groups[city].map(function (b) {
         var isMatch = match && match.name === b.name;
-        return '<a class="chip cctv-beach-chip' + (isMatch ? " is-match" : "") + '" href="' + esc(beachUrl(b.code)) +
-          '" target="_blank" rel="noopener noreferrer" data-beach="' + esc(b.name) + '">' +
+        return '<a class="chip cctv-beach-chip' + (isMatch ? " is-match" : "") + '" href="' + esc(coastImgUrl(b.code, 0)) +
+          '" target="_blank" rel="noopener noreferrer" data-beach="' + esc(b.name) + '" data-coast="' + b.code + '">' +
           (isMatch ? "📍 " : "") + esc(b.name) + "</a>";
       }).join("");
       return '<div class="cctv-group"><span class="cctv-group-name">' + esc(city) + "</span>" +
         '<div class="cctv-group-chips">' + chips + "</div></div>";
     }).join("");
 
+    var matchBtn = match
+      ? '<button type="button" class="btn btn-primary cctv-open-match" data-coast="' + match.code + '" data-beach="' + esc(match.name) + '">📍 ' +
+        esc(match.name) + " 실시간 사진 바로 보기</button>"
+      : "";
     var note = match
-      ? "이 지점과 가까운 연안포털 해변은 <b>" + esc(match.name) + "</b>입니다. 해변을 누르면 연안포털이 열리고, 그 화면 해변목록에서 같은 이름을 한 번 더 누르면 실시간 사진이 나옵니다."
-      : "해변을 누르면 연안포털이 열립니다. 그 화면의 해변목록에서 고른 해변 이름을 한 번 더 누르면 실시간 사진이 나옵니다.";
+      ? "이 지점과 가까운 연안포털 해변은 <b>" + esc(match.name) + "</b>입니다. 누르면 해양수산부 연안침식모니터링 실시간 사진이 앱에서 바로 열리고 4초마다 자동 갱신됩니다."
+      : "해변 이름을 누르면 해양수산부 연안침식모니터링 실시간 사진이 앱에서 바로 열리고 4초마다 자동 갱신됩니다.";
 
     return '<section class="cctv-beach" id="cctvBeach">' +
       '<div class="chips cctv-regions" id="cctvRegions" role="group" aria-label="권역 선택">' + regionChips + "</div>" +
+      matchBtn +
       '<div class="cctv-groups" id="cctvGroups">' + groupHtml + "</div>" +
       '<p class="cctv-note muted small" id="cctvBeachNote">' + note + "</p>" +
     "</section>";
@@ -673,13 +686,14 @@
 
   function noteFor(tab) {
     switch (tab) {
-      case "near": return "거리순으로 모든 제공처의 바다·방파제·항구 CCTV를 모았습니다.";
-      case "busan": return "부산광역시 부산 안전 ON(재난감시·교통) 해안 CCTV입니다. 누르면 실시간 영상이 열립니다.";
+      case "near": return "거리순으로 모든 제공처의 바다·방파제·항구 CCTV를 모았습니다. 연안포털 해변은 앱 안에서 4초마다 자동 갱신되는 실시간 사진으로 바로 보고, 나머지는 누르면 실시간 영상이 열립니다.";
+      case "busan": return "부산광역시 부산 안전 ON 해안 CCTV입니다. 실제 화면을 확인해 바다·방파제·해수욕장·항구·어촌계만 남겼고(하천·도로·주차장 카메라 제외), 누르면 실시간 영상이 열립니다.";
       case "kma": return "기상청 해양기상기후정보포털 해양 CCTV입니다. 약 10분 간격으로 갱신되는 최근 사진을 엽니다.";
       case "khoa": return "국립해양조사원 해무종합정보입니다. 열면 해당 항만이 선택된 지도에서 실시간 영상을 봅니다(10초 후 흐려짐).";
       case "kbs": return "KBS 재난포털 ‘이 시각 현장 CCTV’입니다. 누르면 해당 지점의 실시간 영상이 열립니다.";
       case "knps": return "국립공원공단 실시간 영상(해안)입니다. 현장 통신 사정에 따라 잠시 멈출 수 있습니다.";
-      case "jeju": return "제주특별자치도 재난안전대책본부 재난 CCTV입니다. 페이지가 열리면 오른쪽 목록에서 같은 지점 이름을 누르세요.";
+      case "jeju": return "제주특별자치도 재난안전대책본부 재난 CCTV입니다. 이 제공처는 한 페이지 안의 목록에서 골라야 해서, 지점을 누른 뒤 열린 페이지의 목록에서 같은 이름을 한 번 더 선택하세요.";
+      case "coast": return "해양수산부 연안침식모니터링입니다. 해변을 누르면 앱 안에서 실시간 사진이 바로 열리고 4초마다 자동 갱신됩니다.";
       case "yt": return "기관 공식 유튜브 라이브입니다. 채널의 /live 주소라 방송 중일 때 바로 이어집니다.";
       default: return "";
     }
@@ -816,14 +830,18 @@
         renderBody(spot);
       };
     });
-    $$("#cctvBody .cctv-beach-chip").forEach(function (a) {
-      a.addEventListener("click", function () {
-        toast("연안포털이 열리면 해변목록에서 ‘" + a.dataset.beach + "’" + josa(a.dataset.beach, "을", "를") + " 눌러 주세요.");
+    /* 연안포털 해변: 누르면 앱 안 실시간 사진 뷰어로 바로 엽니다 */
+    $$("#cctvBody .cctv-row[data-src='coast'], #cctvBody .cctv-beach-chip, #cctvBody .cctv-open-match").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (a.target && a.target.tagName === "A" && e.metaKey) return;
+        e.preventDefault();
+        var code = Number(a.getAttribute("data-coast"));
+        if (code || code === 0) openCoastViewer(code, 0);
       });
     });
     $$("#cctvBody .cctv-row[data-jeju]").forEach(function (a) {
       a.addEventListener("click", function () {
-        toast("목록에서 ‘" + a.dataset.jeju + "’" + josa(a.dataset.jeju, "을", "를") + " 눌러 주세요.");
+        toast("목록형입니다. 열린 페이지 목록에서 ‘" + a.dataset.jeju + "’" + josa(a.dataset.jeju, "을", "를") + " 한 번 더 눌러 주세요.");
       });
     });
     $$("#cctvBody .cctv-row[data-src='kma']").forEach(function (a) {
@@ -895,10 +913,115 @@
     });
   }
 
+  /* ---------------- 연안포털 실시간 사진 뷰어 ---------------- */
+  var viewer = { code: null, cam: 0, timer: null, fallback: false, token: 0 };
+
+  function beachByCode(code) {
+    for (var i = 0; i < BEACHES.length; i++) if (BEACHES[i].code === Number(code)) return BEACHES[i];
+    return null;
+  }
+
+  function viewerMsg(text) {
+    var m = $("#cctvViewerMsg");
+    if (!m) return;
+    if (text) { m.textContent = text; m.hidden = false; }
+    else m.hidden = true;
+  }
+
+  /* 최신 사진 1장을 미리 받아와 정상일 때만 바꿔 끼웁니다(깜빡임·검은 화면 방지).
+     /img 실패 시 5분 저장본(/camera)으로 한 번 바꿔 시도합니다. */
+  function loadCoastFrame() {
+    var b = beachByCode(viewer.code);
+    var img = $("#cctvViewerImg");
+    if (!b || !img) return;
+    var token = ++viewer.token;
+    var url = coastImgUrl(b.code, viewer.cam, viewer.fallback) + "?t=" + Date.now();
+    var loader = new Image();
+    loader.onload = function () {
+      if (token !== viewer.token) return;
+      img.src = url;
+      img.hidden = false;
+      viewerMsg("");
+    };
+    loader.onerror = function () {
+      if (token !== viewer.token) return;
+      if (!viewer.fallback) { viewer.fallback = true; loadCoastFrame(); return; }
+      viewerMsg("사진을 불러오지 못했어요. 새로고침하거나 연안포털에서 열어 보세요.");
+    };
+    loader.src = url;
+  }
+
+  function startCoastTimer() {
+    if (viewer.timer) clearInterval(viewer.timer);
+    viewer.timer = setInterval(loadCoastFrame, 4000);
+  }
+
+  function openCoastViewer(code, cam) {
+    var b = beachByCode(code);
+    if (!b) return;
+    var v = $("#cctvViewer");
+    if (!v) return;
+    viewer.code = b.code;
+    viewer.cam = cam == null ? 0 : cam;
+    viewer.fallback = false;
+
+    var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub"), img = $("#cctvViewerImg");
+    if (title) title.textContent = "🏖 " + b.name + " 실시간 사진";
+    if (sub) sub.textContent = b.city + " · 해변 · 4초마다 자동 갱신 · 해양수산부 연안침식모니터링";
+    if (img) { img.alt = b.name + " 해변 실시간 사진"; img.removeAttribute("src"); img.hidden = true; }
+    viewerMsg("최신 사진 불러오는 중…");
+
+    var portal = $("#cctvViewerPortal");
+    if (portal) portal.href = beachUrl(b.code);
+
+    var camsBox = $("#cctvViewerCams");
+    if (camsBox) {
+      if (b.cams && b.cams.length > 1) {
+        camsBox.innerHTML = b.cams.map(function (c, idx) {
+          return '<button type="button" class="chip cctv-cam-chip' + (c === viewer.cam ? " is-active" : "") +
+            '" data-cam="' + c + '" aria-pressed="' + (c === viewer.cam ? "true" : "false") + '">카메라 ' + (idx + 1) + "</button>";
+        }).join("");
+        camsBox.hidden = false;
+        $$(".cctv-cam-chip", camsBox).forEach(function (btn) {
+          btn.onclick = function () {
+            viewer.cam = Number(btn.getAttribute("data-cam"));
+            viewer.fallback = false;
+            $$(".cctv-cam-chip", camsBox).forEach(function (x) {
+              var on = x === btn;
+              x.classList.toggle("is-active", on);
+              x.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+            viewerMsg("최신 사진 불러오는 중…");
+            loadCoastFrame();
+          };
+        });
+      } else {
+        camsBox.innerHTML = "";
+        camsBox.hidden = true;
+      }
+    }
+
+    v.hidden = false;
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvViewer", function (fromPop) { closeCoastViewer(fromPop); });
+    loadCoastFrame();
+    startCoastTimer();
+  }
+
+  function closeCoastViewer(fromPop) {
+    var v = $("#cctvViewer");
+    if (v) v.hidden = true;
+    if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    viewer.token++;
+    var img = $("#cctvViewerImg");
+    if (img) { img.hidden = true; img.removeAttribute("src"); }
+    if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvViewer");
+  }
+
   /* ---------------- sheet ---------------- */
   var current = null;
 
   function closeSheet(fromPop) {
+    closeCoastViewer();
     var sheet = $("#cctvSheet");
     if (sheet) sheet.hidden = true;
     document.body.style.overflow = "";
@@ -918,6 +1041,7 @@
   function openSheet(spot) {
     var sheet = $("#cctvSheet");
     if (!sheet) return;
+    closeCoastViewer();
     current = spot || (window.HJ && HJ.state ? HJ.state.spot : {}) || {};
     ui.tab = "near"; ui.coastRegion = ""; ui.limit = 0; ui.query = "";
 
@@ -955,14 +1079,23 @@
     });
     var sheet = $("#cctvSheet");
     if (sheet) sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
+    var v = $("#cctvViewer");
+    if (v) v.addEventListener("click", function (e) { if (e.target === v) closeCoastViewer(); });
+    var vc = $("#cctvViewerClose");
+    if (vc) vc.onclick = function () { closeCoastViewer(); };
+    var vr = $("#cctvViewerReload");
+    if (vr) vr.onclick = function () { viewer.fallback = false; viewerMsg("최신 사진 불러오는 중…"); loadCoastFrame(); };
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && sheet && !sheet.hidden) closeSheet();
+      if (e.key !== "Escape") return;
+      if (v && !v.hidden) { closeCoastViewer(); return; }
+      if (sheet && !sheet.hidden) closeSheet();
     });
   }
 
   window.HJ_CCTV = {
     openSheet: openSheet, close: closeSheet, links: links, queryFor: queryFor,
     matchBeach: matchBeach, beaches: BEACHES, regionOf: regionOf,
+    openCoast: openCoastViewer, closeCoast: closeCoastViewer, coastImgUrl: coastImgUrl,
     sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, yt: YT_LIVE },
     urlFor: { busan: busanUrl, kma: kmaDetailUrl, khoa: function (c) { return khoaUrl(c); }, kbs: kbsUrl, knps: knpsUrl }
   };

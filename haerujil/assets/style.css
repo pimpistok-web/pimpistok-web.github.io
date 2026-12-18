@@ -903,6 +903,45 @@ select {
 }
 .cctv-note { margin: 0; line-height: 1.55; }
 .cctv-note b { color: var(--text); }
+.cctv-tag {
+  font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .01em;
+  padding: 1px 6px; border-radius: 999px; color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 16%, transparent); border: 1px solid var(--border-soft);
+}
+.cctv-open-match { align-self: flex-start; }
+
+/* 연안포털 실시간 사진 뷰어 (시트 위로 뜨는 모달) */
+.cctv-viewer {
+  position: fixed; inset: 0; z-index: 900; display: grid; place-items: center;
+  padding: 14px; background: rgba(2, 10, 18, .82); backdrop-filter: blur(4px);
+}
+.cctv-viewer[hidden] { display: none; }
+.cctv-viewer-box {
+  width: min(100%, 520px); max-height: 92dvh; overflow: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+}
+.cctv-viewer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cctv-viewer-head h3 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.3; }
+.cctv-viewer-head p { margin: 2px 0 0; line-height: 1.4; }
+.cctv-viewer-stage {
+  position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 12px;
+  overflow: hidden; background: #05111b; border: 1px solid var(--border-soft);
+  display: grid; place-items: center;
+}
+.cctv-viewer-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cctv-viewer-stage img[hidden] { display: none; }
+.cctv-viewer-msg {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+  padding: 16px; font-size: 12.5px; color: #cfe3f2; line-height: 1.5;
+}
+.cctv-viewer-msg[hidden] { display: none; }
+.cctv-viewer-cams { padding: 0; gap: 6px; }
+.cctv-viewer-cams[hidden] { display: none; }
+.cctv-viewer-actions { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.cctv-viewer-actions a { text-decoration: none; }
 
 /* footer */
 .site-foot {
