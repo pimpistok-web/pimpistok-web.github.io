@@ -132,7 +132,7 @@
     if (!opts || !opts.noScroll) window.scrollTo({ top: 0, behavior: "smooth" });
     if (v === "map") {
       setTimeout(function () {
-        if (window.HJ_MAP) window.HJ_MAP.refresh();
+        if (window.HJ_MAP) window.HJ_MAP.refresh(true);
       }, 60);
     }
     if (v === "catch" && window.HJ_CATCH) window.HJ_CATCH.render();
@@ -226,7 +226,10 @@
     if (qEl && qEl.value.trim() !== String(spot.name || "")) qEl.value = spot.name || "";
     renderSpotChips();
     load(true);
-    if (moveMap && window.HJ_MAP) window.HJ_MAP.flyTo(spot.lat, spot.lon);
+    if (moveMap && window.HJ_MAP) {
+      if (window.HJ_MAP.focus) window.HJ_MAP.focus(spot.lat, spot.lon, spot.name || "", { zoom: 14, sub: spot.area || "" });
+      else window.HJ_MAP.flyTo(spot.lat, spot.lon);
+    }
   }
 
   function setSpotFromPoint(lat, lon, name, area) {
@@ -1154,18 +1157,23 @@
         area: "GPS " + coords + (acc ? " · ±" + acc : ""),
         lat: lat, lon: lon, id: ""
       }, false);
-      if (window.HJ_MAP) window.HJ_MAP.flyTo(lat, lon, 15);
+      if (window.HJ_MAP) {
+        if (window.HJ_MAP.focus) window.HJ_MAP.focus(lat, lon, "내 위치", { zoom: 15, sub: "GPS " + coords + (acc ? " · ±" + acc : "") });
+        else window.HJ_MAP.flyTo(lat, lon, 15);
+      }
 
       /* 2) 역지오코딩으로 한국어 지명을 붙입니다(실패해도 좌표는 그대로 유지) */
       A.reverseGeocode(lat, lon).then(function (rev) {
         var sp = state.spot;
         if (!rev || !rev.name) return;
         if (Math.abs(sp.lat - lat) > 1e-6 || Math.abs(sp.lon - lon) > 1e-6) return;
+        var area2 = (rev.area ? rev.area + " · " : "") + "내 위치 " + coords + (acc ? " ±" + acc : "");
         selectSpot({
           name: rev.name,
-          area: (rev.area ? rev.area + " · " : "") + "내 위치 " + coords + (acc ? " ±" + acc : ""),
+          area: area2,
           lat: lat, lon: lon, id: ""
         }, false);
+        if (window.HJ_MAP && window.HJ_MAP.focus) window.HJ_MAP.focus(lat, lon, rev.name, { zoom: 15, sub: area2 });
         toast("현재 위치: " + rev.name);
       });
     }, function (err) {
@@ -1392,7 +1400,7 @@
     if (state.initialView && state.initialView !== "sea") {
       setView(state.initialView);
       if (state.initialView === "map") {
-        setTimeout(function () { if (window.HJ_MAP) window.HJ_MAP.refresh(); }, 0);
+        setTimeout(function () { if (window.HJ_MAP) window.HJ_MAP.refresh(true); }, 0);
       }
     }
 

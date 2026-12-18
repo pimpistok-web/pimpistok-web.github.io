@@ -25,6 +25,9 @@
   var booted = false;     // 탭 버튼·위치 버튼 등 1회성 바인딩 완료
   var panelExpanded = false;   // false = peek(접힘) · true = 펼침
   var lastLeafletClick = 0;    // Leaflet이 직접 처리한 마지막 클릭 시각
+  var focusTarget = null;      // 지도 탭에 열리면 확실히 보여 줄 '조회 지점' {lat, lon, zoom, title, sub}
+  var revealTimers = [];       // 이전 지점의 늦은 reveal가 새 지점을 다시 옮기지 않게 모아 두고 취소
+  var userDragged = false;     // 사용자가 지도를 직접 끌어 놓으면 탭을 다시 열기 전까지 중심을 되돌리지 않음
 
   function $(s, r) { return (r || document).querySelector(s); }
   function libReady() { return !!(window.L && window.L.map); }
@@ -104,6 +107,7 @@
     map.on("dragstart zoomstart", function () {
       if (panelExpanded) setPanelExpanded(false);
     });
+    map.on("dragstart", function () { userDragged = true; });
 
     $("#baseToggle") && Array.prototype.forEach.call($("#baseToggle").querySelectorAll("button"), function (b) {
       b.classList.toggle("is-active", b.dataset.base === st.base);
@@ -122,12 +126,19 @@
     setTimeout(function () {
       if (!map) return;
       map.invalidateSize({ animate: false });
-      applyPendingView(false);
+      applyPendingView();
       applyPendingFocus();
-      /* 숨겨진 탭에서 만들어졌을 때 타일 격자가 어긋나 빈 화면이 남는 경우가 있어
-         현재 중심을 한 번 다시 잡아 타일을 확실히 다시 그립니다. */
-      map.setView(map.getCenter(), map.getZoom(), { animate: false });
+      /* 지도가 열리며 크기를 잡은 뒤, 조회 지점 중심·핀·패널을 한 번 더 확인합니다.
+         (예전에는 map.getCenter()를 그대로 다시 setView 해서, 어긋난 중심을 그대로 굳히는 일이 있었습니다) */
+      ensureFocusShown();
+      revealFocus(focusTarget && focusTarget.lat, focusTarget && focusTarget.lon);
     }, 320);
+    setTimeout(function () {
+      if (!map) return;
+      map.invalidateSize({ animate: false });
+      ensureFocusShown();
+      revealFocus(focusTarget && focusTarget.lat, focusTarget && focusTarget.lon);
+    }, 800);
   }
 
   /* 탭 클릭·터치가 Leaflet 기본 처리에서 빠져도 한 번 더 잡아 줍니다. */
@@ -194,7 +205,7 @@
       HJ.toast("현재 위치 확인 중…");
       navigator.geolocation.getCurrentPosition(function (pos) {
         setMe(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
-        flyTo(pos.coords.latitude, pos.coords.longitude, 15);
+        focus(pos.coords.latitude, pos.coords.longitude, "내 위치", { zoom: 15 });
       }, function () {
         HJ.toast("위치 권한이 거부되었습니다. 지도에서 원하는 위치를 눌러 주세요.", true);
       }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
@@ -204,8 +215,9 @@
     if (centerBtn) centerBtn.onclick = function () {
       if (!ensure()) { HJ.toast("지도를 여는 중입니다. 잠시 후 다시 눌러 주세요.", true); return; }
       var sp = opts.state.spot;
-      flyTo(sp.lat, sp.lon, 13);
-      pickPoint(sp.lat, sp.lon);
+      if (!sp || !isFinite(sp.lat) || !isFinite(sp.lon)) return;
+      /* 중심만 옮기면 핀·패널 이름이 사라지므로, 조회 지점 핀+하단 패널+주소까지 focus로 다시 표시 */
+      focus(sp.lat, sp.lon, sp.name || "", { zoom: 14, sub: sp.area || "" });
     };
   }
 
@@ -313,9 +325,59 @@
   var pickedAt = null;   /* 마지막으로 찍은 지점 좌표 — 같은 곳을 highlight()가 또 그리지 않도록 */
   var pickedSeq = 0;     /* 빠르게 여러 지점을 찍어도 늦게 온 주소·예보가 덮어쓰지 않게 */
 
+  function clearRevealTimers() {
+    for (var i = 0; i < revealTimers.length; i++) clearTimeout(revealTimers[i]);
+    revealTimers = [];
+  }
+
+  function laterReveal(lat, lon, ms) {
+    var id = setTimeout(function () {
+      revealTimers = revealTimers.filter(function (x) { return x !== id; });
+      revealFocus(lat, lon);
+    }, ms);
+    revealTimers.push(id);
+  }
+
+  function isMapVisible() {
+    if (!map) return false;
+    var host = map.getContainer();
+    if (!host || !host.offsetParent) return false;   /* display:none 탭 */
+    var size = map.getSize();
+    return !!(size && size.x >= 40 && size.y >= 40);
+  }
+
+  /* 조회 지점을 보이는 지도 영역 한가운데에 놓고, 중심이 어긋났으면 제자리로 되돌립니다. */
+  function revealFocus(lat, lon) {
+    if (!map || !isMapVisible()) return;
+    if (focusTarget && lat !== undefined && lat !== null &&
+        Math.abs(focusTarget.lat - lat) < 1e-6 && Math.abs(focusTarget.lon - lon) < 1e-6) {
+      ensureFocusShown();
+    }
+    revealPoint(lat, lon);
+  }
+
+  /* 지도 중심·확대가 마지막 조회 지점에서 벗어났으면(숨김 탭 리사이즈·애니메이션 경합 등) 제자리로 되돌립니다 */
+  function ensureFocusShown() {
+    if (!map || !focusTarget || userDragged) return;
+    if (!isMapVisible()) return;
+    var z = focusTarget.zoom || 14;
+    var size = map.getSize();
+    var pt = map.latLngToContainerPoint([focusTarget.lat, focusTarget.lon]);
+    /* 조회 지점이 화면 밖으로 크게 밀렸거나(중심이 어긋남) 확대가 다르면 정확한 위치로 다시 맞춥니다 */
+    if (map.getZoom() !== z || pt.x < 0 || pt.x > size.x || pt.y < 0 || pt.y > size.y) {
+      map.setView([focusTarget.lat, focusTarget.lon], z, { animate: false });
+    }
+    /* 핀이 없거나 다른 지점을 가리키고 있으면 조회 지점 자리에 다시 그립니다 */
+    if (!pickMarker || !pickedAt ||
+        Math.abs(pickedAt.lat - focusTarget.lat) > 1e-6 || Math.abs(pickedAt.lon - focusTarget.lon) > 1e-6) {
+      pickPoint(focusTarget.lat, focusTarget.lon, focusTarget.title || undefined, undefined, focusTarget.sub);
+    }
+  }
+
   function pickPoint(lat, lon, title, distKm, sub) {
     if (!ensure() || !map) return;
     var seq = ++pickedSeq;
+    clearRevealTimers();
     if (pickMarker) map.removeLayer(pickMarker);
     pickedAt = { lat: lat, lon: lon };
     var coordTxt = lat.toFixed(5) + ", " + lon.toFixed(5);
@@ -334,6 +396,12 @@
     /* 새 지점은 기본 접힘(peek) — 위성지도와 핀이 시원하게 보임 (넓은 화면은 펼침) */
     panelExpanded = window.innerWidth >= 700;
 
+    /* 이 지점을 지도의 ‘조회 지점’으로 기억 — 탭을 다시 열거나 크기가 바뀌어도 같은 곳을 중심에 보여 줍니다 */
+    var sameTarget = (focusTarget && Math.abs(focusTarget.lat - lat) < 1e-6 && Math.abs(focusTarget.lon - lon) < 1e-6);
+    var keepZoom = sameTarget ? focusTarget.zoom : (map ? map.getZoom() : 14);
+    focusTarget = { lat: lat, lon: lon, zoom: keepZoom || 14, title: title || "", sub: sub || "" };
+    userDragged = false;
+
     var ctx = {
       lat: lat, lon: lon, coords: coordTxt, title: title || "",
       name: title || "선택한 위치", coordsLine: coordTxt, sub: sub || "",
@@ -343,8 +411,9 @@
 
     /* 응답 전에는 좌표부터 먼저 보여 주고, 역지오코딩이 오면 주소를 채웁니다 */
     showPanel(ctx);
-    setTimeout(function () { revealPoint(lat, lon); }, 30);
-    setTimeout(function () { revealPoint(lat, lon); }, 600);   /* 지도가 열리며 크기를 잡은 뒤 한 번 더 */
+    laterReveal(lat, lon, 30);
+    laterReveal(lat, lon, 220);
+    laterReveal(lat, lon, 600);   /* 지도가 열리며 크기를 잡은 뒤 한 번 더 */
 
     /* 역지오코딩: "부산광역시 해운대구 우1동 해운대해변로" 같은 실제 주소를 붙입니다 */
     A.reverseGeocode(lat, lon).then(function (r) {
@@ -363,6 +432,8 @@
       }
       if (seq !== pickedSeq) return;
       showPanel(ctx, true);
+      laterReveal(lat, lon, 30);
+      laterReveal(lat, lon, 220);
     });
 
     A.load(lat, lon, opts.state.date).then(function (m) {
@@ -370,8 +441,9 @@
       ctx.model = m;
       ctx.loading = false;
       showPanel(ctx, true);
-      setTimeout(function () { revealPoint(lat, lon); }, 30);
-      setTimeout(function () { revealPoint(lat, lon); }, 600);
+      laterReveal(lat, lon, 30);
+      laterReveal(lat, lon, 220);
+      laterReveal(lat, lon, 600);
     }).catch(function () {
       if (seq !== pickedSeq) return;
       ctx.loading = false;
@@ -380,26 +452,37 @@
     });
   }
 
-  /* 모바일 하단 패널에 가려지지 않도록 찍은 지점을 보이는 영역 가운데로 이동 */
+  /* 모바일 하단 패널에 가려지지 않도록 찍은 지점을 보이는 영역 한가운데로 이동 */
   function revealPoint(lat, lon) {
     if (!map || lat === undefined || lat === null || !isFinite(lat) || !isFinite(lon)) return;
+    if (!isMapVisible()) return;                       /* 숨겨진 탭·크기 0인 동안에는 계산하지 않음 */
+    if (userDragged) return;                           /* 사용자가 직접 끌어 본 경우에는 방해하지 않음 */
     var panel = $("#mapPanel");
     if (panel && (panel.hidden || panel.classList.contains("mp-scrolled"))) return;
     var size = map.getSize();
     var pt = map.latLngToContainerPoint([lat, lon]);
-    var topPad = 54;                                   // 상단 안내·줌 버튼 높이
+    var topPad = 58;                                   // 상단 안내·줌 버튼 높이
     var visibleBottom = size.y - 16;
     if (panel && window.innerWidth < 700) {
       /* 패널은 화면(뷰포트) 아래에 붙으므로 지도 컨테이너 기준으로 가려지지 않는 높이를 계산 */
       var contTop = map.getContainer().getBoundingClientRect().top;
       var strip = panel.getBoundingClientRect().top - contTop;
-      if (strip > 120 && strip < size.y) visibleBottom = Math.min(visibleBottom, strip - 12);
+      if (strip > 120 && strip < size.y) visibleBottom = Math.min(visibleBottom, strip - 14);
       else if (strip <= 120) visibleBottom = Math.max(80, Math.round(size.y * 0.25));
     }
     var usable = Math.max(60, visibleBottom - topPad);
-    var target = topPad + usable * 0.55;
-    if (pt.y > visibleBottom - 20 || pt.y < topPad) {
-      map.panBy([0, Math.round(pt.y - target)], { animate: true });
+    var targetY = Math.round(topPad + usable * 0.5);   // 가려지지 않은 보이는 지도 한가운데
+    var targetX = Math.round(size.x / 2);
+    if (panel && window.innerWidth >= 700) {
+      /* 넓은 화면: 패널이 오른쪽 아래(약 430px)를 덮으므로 그 왼쪽 보이는 영역의 가운데로 */
+      targetX = Math.max(110, Math.round((size.x - 430) / 2));
+    }
+    var dx = Math.round(pt.x - targetX);
+    var dy = Math.round(pt.y - targetY);
+    /* 핀을 보이는 지도 영역의 한가운데(가로 중앙 · 패널 위 세로 중앙)로 옮깁니다.
+       애니메이션 없이 즉시 이동해, 탭 전환·리사이즈·늦게 온 응답과 겹쳐 중심이 어긋나지 않게 합니다. */
+    if (Math.abs(dx) >= 3 || Math.abs(dy) >= 3) {
+      map.panBy([dx, dy], { animate: false });
     }
   }
 
@@ -426,7 +509,7 @@
       if (panelExpanded) panel.scrollTop = 0;
       else if (pickedAt && !panel.classList.contains("mp-scrolled")) {
         var p = pickedAt;
-        setTimeout(function () { revealPoint(p.lat, p.lon); }, 30);
+        laterReveal(p.lat, p.lon, 30);
       }
     }
   }
@@ -669,7 +752,8 @@
 
   function flyTo(lat, lon, zoom) {
     pendingView = { lat: lat, lon: lon, zoom: zoom || 12 };
-    pendingFocus = null;      /* 에전 검색에서 남은 핀·패널 예약은 지우고 중심만 옮김 */
+    pendingFocus = null;      /* 예전 검색에서 남은 핀·패널 예약은 지우고 중심만 옮김 */
+    focusTarget = null;
     if (!ensure() || !map) return;      /* 숨겨져 있어도 위치는 기억해 두었다가 refresh()에서 적용 */
     applyPendingView();
   }
@@ -678,6 +762,8 @@
   function focus(lat, lon, title, o) {
     o = o || {};
     var zoom = o.zoom || 14;
+    focusTarget = { lat: lat, lon: lon, zoom: zoom, title: title || "", sub: o.sub || "" };
+    userDragged = false;
     pendingView = { lat: lat, lon: lon, zoom: zoom };
     pendingFocus = { lat: lat, lon: lon, title: title || "", sub: o.sub || "", zoom: zoom };
     if (!ensure() || !map) return;      /* 숨겨져 있어도 열릴 때 refresh()가 적용 */
@@ -685,11 +771,12 @@
     applyPendingFocus();
   }
 
-  function applyPendingView(animate) {
+  function applyPendingView() {
     if (!map || !pendingView) return;
     var p = pendingView;
     pendingView = null;
-    map.setView([p.lat, p.lon], p.zoom, { animate: animate !== false });
+    /* 애니메이션 없이 즉시 이동 — 숨김 탭 리사이즈·연속 호출과 겹쳐 중심이 어긋나는 일을 막습니다 */
+    map.setView([p.lat, p.lon], p.zoom, { animate: false });
   }
 
   function applyPendingFocus() {
@@ -711,16 +798,26 @@
     placeSelected(lat, lon, false);
   }
 
-  /* 탭이 보이게 된 뒤 크기를 다시 계산합니다(숨김 상태에서 만들면 타일이 비어 보임). */
-  function refresh() {
+  /* 탭이 보이게 된 뒤 크기를 다시 계산합니다(숨김 상태에서 만들면 타일이 비어 보임).
+     reassert=true(지도 탭을 막 열었을 때): 마지막 조회 지점의 핀·하단 패널(주소 포함)까지 확실히 다시 보여 줍니다. */
+  function refresh(reassert) {
     var tries = 0;
     function tick() {
       tries++;
       if (ensure() && map) {
         map.invalidateSize({ animate: false });
-        applyPendingView(false);
+        if (reassert === true && tries === 1 && !pendingFocus && opts && opts.state && opts.state.spot && isFinite(opts.state.spot.lat) && isFinite(opts.state.spot.lon)) {
+          var sp = opts.state.spot;
+          var z = (focusTarget && Math.abs(focusTarget.lat - sp.lat) < 1e-6 && Math.abs(focusTarget.lon - sp.lon) < 1e-6) ? (focusTarget.zoom || 14) : 14;
+          focus(sp.lat, sp.lon, sp.name || "", { zoom: z, sub: sp.area || "" });
+        }
+        applyPendingView();
         applyPendingFocus();
         applyMe();
+        if (tries >= 2) {
+          ensureFocusShown();
+          revealFocus(focusTarget && focusTarget.lat, focusTarget && focusTarget.lon);
+        }
         if (tries < 3) setTimeout(tick, 160);
       } else if (tries < 20) {
         setTimeout(tick, 120);
