@@ -1132,17 +1132,6 @@
       if (nm === t) sc += 60;
       else if (nm.indexOf(t) === 0) sc += 42;
       else if (nm.indexOf(t) !== -1) sc += 24;
-      /* ‘강항’ → ‘강구항’처럼 가운데 글자 하나가 끼어도 순서대로 다 들어맞으면 후보로
-         (바다 지점에만. ‘강구’가 ‘강서구’ 같은 행정구역에 붙지 않게) */
-      if ((/(항|포|해변|해수욕장|방파제|선착장)$/.test(t) || COASTAL_KINDS[r.kind]) &&
-          t.length >= 2 && nm.length > t.length && nm.charAt(0) === t.charAt(0) &&
-          nm.charAt(nm.length - 1) === t.charAt(t.length - 1)) {
-        var qi = 1;
-        for (var ii = 1; ii < nm.length && qi < t.length; ii++) {
-          if (nm.charAt(ii) === t.charAt(qi)) qi++;
-        }
-        if (qi === t.length) sc += 28;
-      }
       /* 접미사를 떼고 같은 이름(예: 축산항 ↔ 축산)이면 비슷하게 인정 */
       if (t.length >= 2 && normName(r.name) === normName(q)) sc += 26;
       if (wantKind && r.kind === wantKind) sc += 25;
