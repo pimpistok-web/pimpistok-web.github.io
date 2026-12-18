@@ -1,6 +1,6 @@
 /* 하루온 (HaruOn) — Service Worker v1 (network-first)
    항상 네트워크를 먼저 시도해 최신 버전을 보여주고, 오프라인이면 캐시로 엽니다. */
-var CACHE = "haruon-v1";
+var CACHE = "haruon-v1.1";
 var ASSETS = [
   "./",
   "./index.html",

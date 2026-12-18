@@ -127,10 +127,27 @@
             <h3><span class="em">🎯</span> <span data-i18n="dday.title">D-Day</span></h3>
             <span class="badge" id="ddayCount">0</span>
           </div>
-          <form id="ddayForm" class="row wrap" autocomplete="off">
-            <input id="ddayInput" class="inp grow" type="text" maxlength="40" data-i18n-ph="dday.ph" placeholder="기념일 이름" />
-            <input id="ddayDate" class="inp date" type="date" />
-            <button class="add-btn" type="submit" data-i18n-aria="dday.add" aria-label="추가">+</button>
+          <form id="ddayForm" class="dday-form" autocomplete="off">
+            <div class="row wrap">
+              <input id="ddayInput" class="inp grow" type="text" maxlength="40" data-i18n-ph="dday.ph" placeholder="기념일 이름" />
+              <input id="ddayDate" class="inp date" type="date" />
+            </div>
+            <div class="row wrap dday-alarm-row">
+              <select id="ddayAlarmDays" class="inp select grow" data-i18n-aria="dday.alarmLabel" aria-label="며칠 전 알람">
+                <option value="0" data-i18n="dday.day0">당일(D-Day)</option>
+                <option value="1" data-i18n="dday.day1">1일 전</option>
+                <option value="3" data-i18n="dday.day3">3일 전</option>
+                <option value="7" data-i18n="dday.day7">7일 전</option>
+                <option value="custom" data-i18n="dday.dayCustom">직접 입력(N일 전)</option>
+              </select>
+              <span class="custom-wrap hidden" id="ddayCustomWrap">
+                <input id="ddayAlarmCustom" class="inp num custom-n" type="number" inputmode="numeric" min="1" max="365" step="1" value="2" data-i18n-aria="dday.alarmLabel" aria-label="며칠 전 알람" />
+                <span class="custom-unit" data-i18n="dday.customUnit">일 전</span>
+              </span>
+              <input id="ddayAlarmTime" class="inp time" type="time" value="09:00" data-i18n-aria="dday.alarmTime" aria-label="알람 시각" />
+              <button class="add-btn" type="submit" id="ddayAddBtn" data-i18n-aria="dday.add" aria-label="추가">+</button>
+            </div>
+            <p class="dday-edit-hint hidden" id="ddayEditHint"><span id="ddayEditText"></span> <button type="button" class="link-btn" id="ddayEditCancel" data-i18n="dday.cancel">취소</button></p>
           </form>
           <ul id="ddayList" class="list dday-list"></ul>
           <p class="empty" id="ddayEmpty" data-i18n="dday.empty">중요한 날짜를 넣으면 D-N이 자동 계산돼요</p>
@@ -338,6 +355,7 @@
           <div class="card-head"><h3><span class="em">🔔</span> <span data-i18n="settings.notify">알림 테스트</span></h3></div>
           <p class="hint" data-i18n="settings.notifyHint">브라우저 알림 권한을 확인하고 테스트 알림을 보냅니다</p>
           <p class="notify-state" id="notifyStatus">—</p>
+          <label class="alarm-sys-toggle"><input type="checkbox" id="setAlarmSys" checked /> <span data-i18n="alarm.sys">브라우저 시스템 알림도 함께 받기</span></label>
           <button type="button" class="btn" id="notifyBtn" data-i18n="settings.notify">알림 테스트</button>
         </div>
 
@@ -379,6 +397,28 @@
       </button>
     </div>
   </nav>
+
+  <!-- ══════════════ D-Day 알람 팝업 ══════════════ -->
+  <div class="alarm-modal" id="alarmModal" hidden>
+    <div class="alarm-backdrop" id="alarmBackdrop"></div>
+    <div class="alarm-card" role="alertdialog" aria-modal="true" aria-labelledby="alarmTitle">
+      <div class="alarm-head">
+        <span class="alarm-bell" aria-hidden="true">🔔</span>
+        <div class="alarm-head-txt">
+          <h3 id="alarmTitle" data-i18n="alarm.title">D-Day 알림</h3>
+          <p class="alarm-sub" id="alarmSub" data-i18n="alarm.sub">곧 다가오는 일정이에요. 완료를 누르면 다시 울리지 않아요.</p>
+        </div>
+      </div>
+      <ul class="alarm-list" id="alarmList"></ul>
+      <div class="alarm-sys">
+        <label class="alarm-sys-toggle"><input type="checkbox" id="alarmSysToggle" checked /> <span data-i18n="alarm.sys">브라우저 시스템 알림도 함께 받기</span></label>
+        <button type="button" class="btn small" id="alarmPermBtn" data-i18n="alarm.permBtn">알림 허용</button>
+      </div>
+      <div class="alarm-actions">
+        <button type="button" class="btn" id="alarmSnoozeBtn" data-i18n="alarm.snooze">나중에 다시 보기 (오늘만 닫기)</button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>

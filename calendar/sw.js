@@ -1,6 +1,6 @@
 /* Seasonal Calendar — Service Worker (v4, network-first)
    Always tries the network first so updates show up immediately; falls back to cache offline. */
-var CACHE = "season-calendar-v4.0";
+var CACHE = "season-calendar-v4.1";
 var ASSETS = [
   "./",
   "./index.html",

@@ -120,10 +120,27 @@
               <label class="sr-only" for="ddayDate" id="ddayDateLabel">날짜</label>
               <input id="ddayDate" type="date" min="1900-01-01" max="2100-12-31" />
             </div>
+            <div class="form-row alarm-row">
+              <label class="sr-only" for="ddayAlarmDays" id="ddayAlarmLabel">며칠 전 알람</label>
+              <select id="ddayAlarmDays">
+                <option value="0">당일(D-Day)</option>
+                <option value="1">1일 전</option>
+                <option value="3">3일 전</option>
+                <option value="7">7일 전</option>
+                <option value="custom">직접 입력(N일 전)</option>
+              </select>
+              <span class="alarm-custom" id="ddayCustomWrap" hidden>
+                <input id="ddayAlarmCustom" type="number" min="1" max="365" step="1" value="2" inputmode="numeric" />
+                <span id="ddayCustomUnit">일 전</span>
+              </span>
+              <label class="sr-only" for="ddayAlarmTime" id="ddayAlarmTimeLabel">알람 시각</label>
+              <input id="ddayAlarmTime" type="time" value="09:00" />
+            </div>
             <div class="form-row checks">
               <label><input type="checkbox" id="ddayRepeat" checked /> <span id="ddayRepeatLbl">매년 반복</span></label>
               <label><input type="checkbox" id="ddayNotify" checked /> <span id="ddayNotifyLbl">알림 받기</span></label>
             </div>
+            <p class="dday-edit-hint" id="ddayEditHint" hidden><span id="ddayEditText"></span> <button type="button" class="link-btn" id="ddayEditCancel">취소</button></p>
             <button type="submit" class="btn primary" id="ddaySaveBtn">추가</button>
           </form>
         </section>
@@ -135,6 +152,7 @@
             <button type="button" class="btn" id="notifyBtn">알림 허용</button>
             <button type="button" class="btn" id="notifyTestBtn">테스트 알림</button>
           </div>
+          <label class="alarm-sys-toggle"><input type="checkbox" id="notifySysToggle" checked /> <span id="notifySysLbl">브라우저 시스템 알림도 함께 받기</span></label>
           <p class="hint" id="notifyNote"></p>
         </section>
 
@@ -169,6 +187,26 @@
         <p class="credit-line" id="photoCredit"></p>
       </section>
     </main>
+  </div>
+
+  <!-- ===================== D-DAY ALARM POPUP ===================== -->
+  <div id="alarmModal" class="modal alarm-modal" hidden>
+    <div class="modal-backdrop" id="alarmModalBackdrop"></div>
+    <div class="modal-card glass alarm-card" role="alertdialog" aria-modal="true" aria-labelledby="alarmModalTitle">
+      <header class="alarm-head">
+        <span class="alarm-bell" aria-hidden="true">🔔</span>
+        <div class="alarm-head-txt">
+          <h2 id="alarmModalTitle">D-Day 알림</h2>
+          <p class="alarm-sub" id="alarmModalSub"></p>
+        </div>
+      </header>
+      <ul class="alarm-list" id="alarmModalList"></ul>
+      <div class="alarm-sys">
+        <label class="alarm-sys-toggle"><input type="checkbox" id="alarmSysToggle" checked /> <span id="alarmSysLbl"></span></label>
+        <button type="button" class="btn small" id="alarmPermBtn"></button>
+      </div>
+      <button type="button" class="btn alarm-snooze-btn" id="alarmSnoozeBtn"></button>
+    </div>
   </div>
 
   <!-- ===================== COUNTRY PICKER ===================== -->

@@ -567,3 +567,94 @@ textarea.inp { resize: none; line-height: 1.55; }
 .notify-state[data-perm="granted"]::before { background: var(--accent); }
 .notify-state[data-perm="denied"] { color: var(--danger); }
 .notify-state[data-perm="denied"]::before { background: var(--danger); }
+
+/* ───────────── D-Day 사전 알람 ───────────── */
+.dday-form { display: grid; gap: 8px; margin-top: 4px; }
+.dday-alarm-row { gap: 6px; }
+.dday-alarm-row .inp.select { flex: 1 1 150px; font-size: 12.5px; padding-left: 10px; }
+.inp.time { flex: 0 0 104px; font-size: 12.5px; padding-left: 8px; padding-right: 6px; }
+.custom-wrap { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.custom-wrap .custom-n { flex: 0 0 62px; width: 62px; padding-left: 6px; padding-right: 6px; font-size: 12.5px; }
+.custom-unit { font-size: 12px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.dday-edit-hint {
+  margin: 0; font-size: 12px; font-weight: 700; color: var(--warn);
+  background: var(--warn-soft); border-radius: 10px; padding: 6px 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.dday-item-wrap { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.dday-item-wrap:last-child { border-bottom: 0; padding-bottom: 2px; }
+.dday-item-wrap .dday-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dday-item-wrap.completed .dday-title { text-decoration: line-through; color: var(--muted); }
+.dday-item-wrap.completed .dday-num { opacity: .55; }
+.dday-item-wrap .done-tag {
+  font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--accent);
+  background: var(--accent-soft); border-radius: 999px; padding: 1px 6px; margin-left: 4px;
+}
+.dday-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+.done-chk {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  font-size: 10.5px; font-weight: 800; color: var(--muted);
+  background: var(--card-2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px;
+  white-space: nowrap;
+}
+.done-chk input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.dday-item-wrap.completed .done-chk { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.tool-btn {
+  border: 1px solid var(--line); background: var(--card-2); color: var(--muted);
+  font-size: 10.5px; font-weight: 700; border-radius: 8px; padding: 3px 6px; cursor: pointer;
+  white-space: nowrap;
+}
+.tool-btn:hover { color: var(--primary); border-color: var(--primary); }
+.tool-btn.ics { color: var(--primary); }
+.dday-tools .del-btn { width: 24px; height: 24px; font-size: 15px; }
+
+.alarm-sys-toggle {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 10px;
+}
+.alarm-sys-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+
+body.alarm-open { overflow: hidden; }
+.alarm-modal {
+  position: fixed; inset: 0; z-index: 120;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.alarm-modal[hidden] { display: none; }
+.alarm-backdrop { position: absolute; inset: 0; background: rgba(8, 12, 24, .62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.alarm-card {
+  position: relative; width: min(440px, 100%); max-height: 86vh; overflow-y: auto;
+  background: var(--card); color: var(--text); border-radius: 22px;
+  border: 2px solid #ff8a4c;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .38), 0 0 0 6px rgba(255, 138, 76, .18);
+  padding: 18px 16px 16px; animation: alarmPop .22s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes alarmPop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+.alarm-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.alarm-bell {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+  font-size: 24px; background: linear-gradient(140deg, #ffb347, #ff6a4b);
+  box-shadow: 0 6px 16px rgba(255, 106, 75, .38);
+  animation: bellShake 1.1s ease-in-out infinite;
+}
+@keyframes bellShake { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-12deg); } 30% { transform: rotate(10deg); } 45% { transform: rotate(-6deg); } 60% { transform: rotate(4deg); } 75% { transform: rotate(0); } }
+.alarm-head-txt { min-width: 0; }
+.alarm-head h3 { margin: 0; font-size: 18px; font-weight: 850; letter-spacing: -.02em; }
+.alarm-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.alarm-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.alarm-item {
+  background: var(--card-2); border: 1px solid var(--line); border-radius: 16px; padding: 12px;
+  display: grid; gap: 10px;
+}
+.alarm-item-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.alarm-emoji { font-size: 22px; flex: 0 0 auto; }
+.alarm-item-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.alarm-item-main b { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alarm-item-sub { font-size: 11.5px; color: var(--muted); }
+.alarm-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.alarm-item-actions .btn { flex: 1 1 130px; padding: 10px 8px; font-size: 12px; }
+.btn.alarm-done-btn { background: linear-gradient(140deg, #21c08b, #0f9d76); color: #fff; border-color: transparent; }
+[data-theme="dark"] .btn.alarm-done-btn { color: #06231a; }
+.alarm-sys { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.alarm-sys .alarm-sys-toggle { margin: 0; }
+.alarm-sys .btn.small { flex: 0 0 auto; padding: 7px 12px; font-size: 11.5px; width: auto; }
+.alarm-actions .btn { width: 100%; flex: 0 0 auto; padding: 12px 10px; }

@@ -10,7 +10,8 @@
     ddays: "seasonCalendar.v1.ddays",
     memos: "seasonCalendar.v1.memos",
     notified: "seasonCalendar.v1.notified",
-    prefs: "seasonCalendar.v4.prefs"
+    prefs: "seasonCalendar.v4.prefs",
+    alarmPrefs: "seasonCalendar.v4.alarmPrefs"
   };
 
   function $(sel) { return document.querySelector(sel); }
@@ -59,6 +60,9 @@
   var memoIndicatorTimer = null;
   var clockTimer = null;
   var PRODUCT = false; // ?product=1 → print template for the sellable PDF pack
+  var editingDdayId = null;
+  var alarmPrefs = { sysNotify: true };
+  var alarmOpenIds = [];
 
   /* ---------------- i18n ---------------- */
   function t(key) {
@@ -70,6 +74,11 @@
   function tObj(key) {
     var I = D.I18N[state.lang] || D.I18N.ko;
     return I[key] || D.I18N.ko[key];
+  }
+  function tf(key, vars) {
+    var s = t(key);
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.replace("{" + k + "}", vars[k]); });
+    return s;
   }
   function langMeta(code) {
     for (var i = 0; i < D.LANGUAGES.length; i++) if (D.LANGUAGES[i].code === code) return D.LANGUAGES[i];
@@ -134,14 +143,29 @@
   /* ---------------- D-Day handling ---------------- */
   function normalizeDdays(list) {
     if (!Array.isArray(list)) return [];
-    return list.filter(function (d) { return d && typeof d.title === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.date || ""); });
+    return list.filter(function (d) { return d && typeof d.title === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.date || ""); })
+      .map(function (d) {
+        if (!d.id) d.id = "dd_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+        /* pre-alarm fields — safe defaults for legacy D-Day records */
+        d.alarmDays = (typeof d.alarmDays === "number" && isFinite(d.alarmDays) && d.alarmDays >= 0) ? Math.min(3650, Math.floor(d.alarmDays)) : 0;
+        if (!/^\d{2}:\d{2}$/.test(d.alarmTime || "")) d.alarmTime = "09:00";
+        if (typeof d.notify !== "boolean") d.notify = true;
+        if (typeof d.completed !== "boolean") d.completed = false;
+        if (typeof d.alarmDismissed !== "boolean") d.alarmDismissed = false;
+        if (typeof d.snoozedOn !== "string") d.snoozedOn = null;
+        if (typeof d.notifiedFor !== "string") d.notifiedFor = null;
+        return d;
+      });
   }
   function loadDdays() {
     state.ddays = normalizeDdays(lsGet(LS.ddays, []));
     state.memos = lsGet(LS.memos, {}) || {};
+    var ap = lsGet(LS.alarmPrefs, null);
+    alarmPrefs = { sysNotify: !(ap && ap.sysNotify === false) };
   }
   function saveDdays() { lsSet(LS.ddays, state.ddays); }
   function saveMemos() { lsSet(LS.memos, state.memos); }
+  function saveAlarmPrefs() { lsSet(LS.alarmPrefs, alarmPrefs); }
 
   function occurrenceInYear(dd, year) {
     var p = parseKey(dd.date);
@@ -204,17 +228,289 @@
     Object.keys(mm).sort().forEach(function (k) { mm[k].forEach(function (i) { out.push(i); }); });
     return out;
   }
-  function addDday(title, date, repeatYearly, notify) {
+  function addDday(title, date, repeatYearly, notify, alarmDays, alarmTime) {
     state.ddays.push({
       id: "dd_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-      title: title, date: date, repeatYearly: !!repeatYearly, notify: !!notify,
+      title: title, date: date, repeatYearly: !!repeatYearly, notify: notify !== false,
+      alarmDays: Math.max(0, Math.floor(alarmDays || 0)), alarmTime: alarmTime || "09:00",
+      completed: false, alarmDismissed: false, snoozedOn: null, notifiedFor: null,
       createdAt: new Date().toISOString()
     });
     saveDdays();
   }
+  function updateDday(id, fields) {
+    var d = findDday(id);
+    if (!d) return null;
+    var changedAlarm = d.date !== fields.date || !!d.repeatYearly !== !!fields.repeatYearly ||
+      d.alarmDays !== fields.alarmDays || d.alarmTime !== fields.alarmTime;
+    d.title = fields.title;
+    d.date = fields.date;
+    d.repeatYearly = !!fields.repeatYearly;
+    d.notify = !!fields.notify;
+    d.alarmDays = fields.alarmDays;
+    d.alarmTime = fields.alarmTime;
+    if (changedAlarm) { d.alarmDismissed = false; d.snoozedOn = null; d.notifiedFor = null; }
+    saveDdays();
+    return d;
+  }
+  function findDday(id) {
+    return state.ddays.filter(function (d) { return d.id === id; })[0] || null;
+  }
   function removeDday(id) {
     state.ddays = state.ddays.filter(function (d) { return d.id !== id; });
     saveDdays();
+  }
+
+  /* ---------------- D-Day pre-alarm · popup · .ics ---------------- */
+  function pad3(n) { return (n < 10 ? "0" : "") + n; }
+  function todayKeyStr() { var n = new Date(); return n.getFullYear() + "-" + pad2(n.getMonth() + 1) + "-" + pad2(n.getDate()); }
+  function alarmWhen(days) {
+    var n = Math.max(0, Math.floor(days || 0));
+    return n === 0 ? t("ddayDay0") : tf("ddayDayN", { n: n });
+  }
+  function ddayAlarmText(dd) {
+    if (dd.notify === false) return t("ddayAlarmOff");
+    return tf("ddayAlarmOn", { when: alarmWhen(dd.alarmDays), time: dd.alarmTime || "09:00" });
+  }
+  /* Next occurrence of a D-Day + its alarm date-time (target date - N days at alarmTime) */
+  function alarmDueFor(dd) {
+    var info = nextInfo(dd);
+    var p = parseKey(info.key);
+    var n = Math.max(0, Math.floor(dd.alarmDays || 0));
+    var tp = String(dd.alarmTime || "09:00").split(":").map(Number);
+    var due = new Date(p.y, p.m - 1, p.d - n, tp[0] || 0, tp[1] || 0, 0, 0);
+    return { info: info, due: due, dueKey: dateKey(due.getFullYear(), due.getMonth() + 1, due.getDate()) };
+  }
+  /* 알람 조건: 지금 >= (목표일 - N일) 알람 시각, 아직 완료/영구 끄기 안 됨, 오늘만 닫기 안 됨 */
+  function dueAlarms() {
+    var now = new Date(), tk = todayKeyStr();
+    var out = [];
+    state.ddays.forEach(function (dd) {
+      if (dd.notify === false) return;
+      if (dd.completed || dd.alarmDismissed) return;
+      if (dd.snoozedOn === tk) return;
+      var a = alarmDueFor(dd);
+      if (now.getTime() >= a.due.getTime()) out.push({ dd: dd, info: a.info, due: a.due, dueKey: a.dueKey });
+    });
+    out.sort(function (a, b) { return a.due - b.due; });
+    return out;
+  }
+
+  function syncAlarmSysUI() {
+    var on = alarmPrefs.sysNotify !== false;
+    ["#alarmSysToggle", "#notifySysToggle"].forEach(function (sel) {
+      var cb = $(sel); if (cb) cb.checked = on;
+    });
+    var btn = $("#alarmPermBtn");
+    if (!btn) return;
+    var perm = ("Notification" in window) ? Notification.permission : "unsupported";
+    btn.textContent = perm === "granted" ? t("alarmPermGranted") : (perm === "denied" ? t("notifyDenied") : t("alarmPermBtn"));
+    btn.disabled = (perm !== "default");
+  }
+
+  function renderAlarmModal(items) {
+    var modal = $("#alarmModal");
+    if (!modal) return;
+    alarmOpenIds = items.map(function (it) { return it.dd.id; });
+    $("#alarmModalList").innerHTML = items.map(function (it) {
+      var dd = it.dd, info = it.info;
+      var daysLeft = info.daysLeft;
+      var badge = daysLeft === 0 ? t("ddayBadgeToday") : daysLeft > 0 ? "D-" + daysLeft : "D+" + (-daysLeft);
+      return '<li class="alarm-item" data-id="' + esc(dd.id) + '">' +
+        '<div class="alarm-item-top">' +
+        '<div class="dday-count">' + esc(badge) + "<small>" + (info.isToday ? t("ddayToday") : info.passed ? t("ddayPassed") : t("ddayLeft")) + "</small></div>" +
+        '<div class="alarm-item-main"><b>' + esc(dd.title) + "</b>" +
+        '<span class="alarm-item-sub">' + esc(info.dateLabel) + " · " + esc(ddayAlarmText(dd)) + "</span></div>" +
+        "</div>" +
+        '<div class="alarm-item-actions">' +
+        '<button type="button" class="btn alarm-done-btn" data-act="alarmDone" data-id="' + esc(dd.id) + '">' + esc(t("alarmDone")) + "</button>" +
+        '<button type="button" class="btn" data-act="alarmIcs" data-id="' + esc(dd.id) + '">' + esc(t("alarmIcs")) + "</button>" +
+        "</div></li>";
+    }).join("");
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    syncAlarmSysUI();
+  }
+
+  function hideAlarmModal() {
+    var modal = $("#alarmModal");
+    if (!modal) return;
+    modal.hidden = true;
+    alarmOpenIds = [];
+    var c = $("#countryModal");
+    if (!c || c.hidden) document.body.classList.remove("modal-open");
+  }
+
+  function fireSystemNotifications(items) {
+    if (alarmPrefs.sysNotify === false) return;
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    var dirty = false;
+    items.forEach(function (it) {
+      if (it.dd.notifiedFor === it.dueKey) return;
+      it.dd.notifiedFor = it.dueKey;
+      dirty = true;
+      showNotification(t("alarmTitle") + " · " + alarmWhen(it.dd.alarmDays),
+        tf("alarmSysBody", { name: it.info.title, when: alarmWhen(it.dd.alarmDays), time: it.dd.alarmTime || "09:00" }),
+        "calendar-dday-" + it.dd.id + "-" + it.dueKey);
+    });
+    if (dirty) saveDdays();
+  }
+
+  function checkAlarms() {
+    var items = dueAlarms();
+    if (!items.length) { hideAlarmModal(); return; }
+    renderAlarmModal(items);
+    fireSystemNotifications(items);
+  }
+
+  function setDdayCompleted(id, on) {
+    var dd = findDday(id);
+    if (!dd) return;
+    dd.completed = !!on;
+    dd.alarmDismissed = !!on;
+    dd.snoozedOn = null;
+    if (!on) dd.notifiedFor = null;
+    saveDdays();
+    renderAll();
+    checkAlarms();
+  }
+  function completeDday(id) {
+    var dd = findDday(id);
+    if (!dd) return;
+    dd.completed = true;
+    dd.alarmDismissed = true;
+    dd.snoozedOn = null;
+    saveDdays();
+    renderAll();
+    checkAlarms();
+    toast(t("alarmDoneMsg"));
+  }
+  function snoozeAlarms() {
+    var tk = todayKeyStr();
+    alarmOpenIds.forEach(function (id) {
+      var dd = findDday(id);
+      if (dd) dd.snoozedOn = tk;
+    });
+    saveDdays();
+    hideAlarmModal();
+    renderAll();
+    toast(t("alarmSnoozeMsg"));
+  }
+
+  function icsEsc(s) {
+    return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;").replace(/[\r\n]/g, " ");
+  }
+  function icsStamp(dateKeyStr, time, addMin) {
+    var p = String(dateKeyStr).split("-").map(Number);
+    var tp = String(time || "09:00").split(":").map(Number);
+    var dt = new Date(p[0], p[1] - 1, p[2], tp[0] || 0, tp[1] || 0, 0, 0);
+    if (addMin) dt.setMinutes(dt.getMinutes() + addMin);
+    return dt.getFullYear() + pad2(dt.getMonth() + 1) + pad2(dt.getDate()) + "T" + pad2(dt.getHours()) + pad2(dt.getMinutes()) + "00";
+  }
+  function buildIcs(dd) {
+    var n = Math.max(0, Math.floor(dd.alarmDays || 0));
+    var time = dd.alarmTime || "09:00";
+    var name = dd.title || t("ddayTitle");
+    var when = n === 0 ? "D-DAY" : "D-" + n;
+    var stampNow = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+    var summary = "🎯 " + name + " (" + when + ")";
+    var desc = t("appTitle") + " D-Day · " + dd.date + " · " + t("ddayAlarmLabel") + " " + alarmWhen(n) + " " + time;
+    var lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Seasonal Calendar//D-Day Alarm//" + String(state.lang || "ko").toUpperCase(),
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      "UID:" + icsEsc(dd.id) + "-dday@season-calendar",
+      "DTSTAMP:" + stampNow,
+      "DTSTART:" + icsStamp(dd.date, time, 0),
+      "DTEND:" + icsStamp(dd.date, time, 60)
+    ];
+    if (dd.repeatYearly) lines.push("RRULE:FREQ=YEARLY");
+    lines = lines.concat([
+      "SUMMARY:" + icsEsc(summary),
+      "DESCRIPTION:" + icsEsc(desc),
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:" + icsEsc("🔔 " + name + " · " + when),
+      "TRIGGER:-P" + n + "D",
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      ""
+    ]);
+    return lines.join("\r\n");
+  }
+  function downloadIcs(dd) {
+    if (!dd) return;
+    try {
+      var blob = new Blob([buildIcs(dd)], { type: "text/calendar;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "calendar-dday-" + dd.date + "-D" + (dd.alarmDays || 0) + ".ics";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast(t("alarmIcsMsg"));
+    } catch (e) { toast(t("alarmIcsMsg")); }
+  }
+
+  function syncAlarmCustomField() {
+    var sel = $("#ddayAlarmDays"), wrap = $("#ddayCustomWrap");
+    if (!sel || !wrap) return;
+    wrap.hidden = sel.value !== "custom";
+  }
+  function readDdayAlarmFields() {
+    var sel = $("#ddayAlarmDays"), custom = $("#ddayAlarmCustom"), timeEl = $("#ddayAlarmTime");
+    var n = 0;
+    if (sel && sel.value === "custom") {
+      n = parseInt(custom && custom.value, 10);
+      if (!(n >= 1)) return null;
+      n = Math.min(3650, n);
+    } else if (sel) {
+      n = parseInt(sel.value, 10) || 0;
+    }
+    var time = (timeEl && /^\d{2}:\d{2}$/.test(timeEl.value)) ? timeEl.value : "09:00";
+    return { alarmDays: n, alarmTime: time };
+  }
+  function fillDdayAlarmFields(dd) {
+    var sel = $("#ddayAlarmDays"), custom = $("#ddayAlarmCustom"), timeEl = $("#ddayAlarmTime");
+    if (!sel) return;
+    var n = Math.max(0, Math.floor(dd.alarmDays || 0));
+    if ([0, 1, 3, 7].indexOf(n) >= 0) sel.value = String(n);
+    else { sel.value = "custom"; if (custom) custom.value = String(n); }
+    if (timeEl) timeEl.value = dd.alarmTime || "09:00";
+    syncAlarmCustomField();
+  }
+  function resetDdayForm() {
+    editingDdayId = null;
+    var name = $("#ddayName"); if (name) name.value = "";
+    var sel = $("#ddayAlarmDays"); if (sel) sel.value = "0";
+    var custom = $("#ddayAlarmCustom"); if (custom) custom.value = "2";
+    var timeEl = $("#ddayAlarmTime"); if (timeEl) timeEl.value = "09:00";
+    var rep = $("#ddayRepeat"); if (rep) rep.checked = true;
+    var ntf = $("#ddayNotify"); if (ntf) ntf.checked = true;
+    syncAlarmCustomField();
+    var hint = $("#ddayEditHint"); if (hint) hint.hidden = true;
+    var btn = $("#ddaySaveBtn"); if (btn) btn.textContent = t("ddaySave");
+  }
+  function startEditDday(id) {
+    var dd = findDday(id);
+    if (!dd) return;
+    editingDdayId = id;
+    $("#ddayName").value = dd.title;
+    $("#ddayDate").value = dd.date;
+    $("#ddayRepeat").checked = !!dd.repeatYearly;
+    $("#ddayNotify").checked = dd.notify !== false;
+    fillDdayAlarmFields(dd);
+    var hint = $("#ddayEditHint");
+    if (hint) { hint.hidden = false; $("#ddayEditText").textContent = tf("ddayEditMode", { name: dd.title }); }
+    var btn = $("#ddaySaveBtn"); if (btn) btn.textContent = t("ddayEditSave");
+    try { $("#ddayPanel").scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { /* ignore */ }
+    $("#ddayName").focus();
   }
 
   /* ---------------- Memo ---------------- */
@@ -363,6 +659,29 @@
     $("#ddayRepeatLbl").textContent = t("ddayRepeat");
     $("#ddayNotifyLbl").textContent = t("ddayNotify");
     $("#ddaySaveBtn").textContent = t("ddaySave");
+    $("#ddayAlarmLabel").textContent = t("ddayAlarmLabel");
+    $("#ddayAlarmTimeLabel").textContent = t("ddayAlarmTime");
+    $("#ddayCustomUnit").textContent = t("ddayCustomUnit");
+    $("#ddayEditCancel").textContent = t("ddayCancel");
+    (function () {
+      var aopts = { "0": "ddayDay0", "1": "ddayDay1", "3": "ddayDay3", "7": "ddayDay7", "custom": "ddayDayCustom" };
+      Object.keys(aopts).forEach(function (v) {
+        var o = $('#ddayAlarmDays option[value="' + v + '"]');
+        if (o) o.textContent = t(aopts[v]);
+      });
+    })();
+    $("#alarmModalTitle").textContent = t("alarmTitle");
+    $("#alarmModalSub").textContent = t("alarmSub");
+    $("#alarmSysLbl").textContent = t("alarmSys");
+    $("#alarmSnoozeBtn").textContent = t("alarmSnooze");
+    $("#notifySysLbl").textContent = t("alarmSys");
+    if (editingDdayId) {
+      var edd = findDday(editingDdayId);
+      if (edd) {
+        $("#ddayEditText").textContent = tf("ddayEditMode", { name: edd.title });
+        $("#ddaySaveBtn").textContent = t("ddayEditSave");
+      }
+    }
     $("#notifyTitle").textContent = t("notifyTitle");
     $("#notifyBtn").textContent = t("notifyEnable");
     $("#notifyTestBtn").textContent = t("notifyTest");
@@ -625,13 +944,25 @@
 
   /* ---------------- rendering: D-Days ---------------- */
   function ddayCardHtml(info, deletable) {
-    var cls = "dday-card" + (info.isToday ? " is-today" : info.daysLeft >= 0 && info.daysLeft <= 7 ? " is-soon" : "");
+    var dd = findDday(info.id) || {};
+    var cls = "dday-card" + (info.isToday ? " is-today" : info.daysLeft >= 0 && info.daysLeft <= 7 ? " is-soon" : "") +
+      (dd.completed ? " is-completed" : "");
     var subBits = [info.dateLabel];
     if (info.repeatYearly) subBits.push(t("ddayAnniversary"));
+    subBits.push(ddayAlarmText(dd));
     return '<div class="' + cls + '" data-id="' + esc(info.id) + '">' +
+      '<div class="dday-row-main">' +
       '<div class="dday-count">' + esc(info.badge) + "<small>" + (info.isToday ? t("ddayToday") : info.passed ? t("ddayPassed") : t("ddayLeft")) + "</small></div>" +
-      '<div class="dday-meta"><div class="dday-name">' + esc(info.title) + '</div><div class="dday-sub">' + esc(subBits.join(" · ")) + "</div></div>" +
+      '<div class="dday-meta"><div class="dday-name">' + esc(info.title) +
+      (dd.completed ? '<em class="dday-done-tag">' + esc(t("ddayDoneTag")) + "</em>" : "") +
+      '</div><div class="dday-sub">' + esc(subBits.join(" · ")) + "</div></div>" +
+      "</div>" +
+      '<div class="dday-tools">' +
+      '<label class="dday-done-chk"><input type="checkbox" data-act="done" data-id="' + esc(info.id) + '"' + (dd.completed ? " checked" : "") + " /> <span>" + esc(t("ddayDone")) + "</span></label>" +
+      '<button type="button" class="dday-tool" data-edit="' + esc(info.id) + '">✎ ' + esc(t("ddayEdit")) + "</button>" +
+      '<button type="button" class="dday-tool dday-ics" data-ics="' + esc(info.id) + '">' + esc(t("ddayIcs")) + "</button>" +
       (deletable ? '<button type="button" class="dday-del" data-del="' + esc(info.id) + '" aria-label="' + esc(t("ddayDelete")) + '">' + esc(t("ddayDelete")) + "</button>" : "") +
+      "</div>" +
       "</div>";
   }
 
@@ -642,12 +973,6 @@
       list.innerHTML = '<p class="dday-empty">' + esc(t("ddayEmpty")) + "</p>";
     } else {
       list.innerHTML = infos.slice(0, 8).map(function (i) { return ddayCardHtml(i, true); }).join("");
-      Array.prototype.forEach.call(list.querySelectorAll("[data-del]"), function (btn) {
-        btn.addEventListener("click", function () {
-          removeDday(btn.getAttribute("data-del"));
-          renderAll();
-        });
-      });
     }
     var pcl = $("#pcDdayList");
     if (!infos.length) {
@@ -747,6 +1072,7 @@
       : perm === "denied" ? t("notifyDenied")
       : t("notifyOff");
     btn.disabled = !supported;
+    syncAlarmSysUI();
   }
 
   /* ---------------- print sheet ---------------- */
@@ -833,18 +1159,9 @@
     }
   }
 
+  /* 1분 타이머 · 앱 진입 · 탭 복귀 시 호출: 화면 팝업 + (허용 시) 시스템 알림 */
   function checkNotifications() {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
-    var notified = lsGet(LS.notified, {}) || {};
-    allUpcomingInfos().forEach(function (info) {
-      if (!info.notify || info.passed) return;
-      if ([0, 1, 7].indexOf(info.daysLeft) === -1) return;
-      var k = info.id + ":" + info.key + ":" + info.daysLeft;
-      if (notified[k]) return;
-      notified[k] = Date.now();
-      showNotification(t("notifyAlertTitle") + " — " + info.badge, info.title + " · " + info.dateLabel, "dday-" + info.id + "-" + info.daysLeft);
-    });
-    lsSet(LS.notified, notified);
+    checkAlarms();
   }
 
   function requestNotifyPermission() {
@@ -1142,6 +1459,11 @@
     $("#viewCalendarBtn").classList.toggle("is-active", state.view !== "pc");
     $("#viewPcBtn").classList.toggle("is-active", state.view === "pc");
     updatePcModeUI();
+    var am = $("#alarmModal");
+    if (am && !am.hidden) {
+      var openItems = dueAlarms();
+      if (openItems.length) renderAlarmModal(openItems); else hideAlarmModal();
+    }
   }
   function renderMemoSync() {
     var v = getMemo();
@@ -1195,7 +1517,9 @@
     });
     $("#pcMemoInput").addEventListener("input", function (e) { onMemoInput(e.target.value, "pc"); });
 
-    // D-Day form
+    // D-Day form (add + edit)
+    $("#ddayAlarmDays").addEventListener("change", syncAlarmCustomField);
+    $("#ddayEditCancel").addEventListener("click", function () { resetDdayForm(); });
     $("#ddayForm").addEventListener("submit", function (e) {
       e.preventDefault();
       var name = $("#ddayName").value.trim();
@@ -1204,11 +1528,67 @@
         if (!name) $("#ddayName").focus();
         return;
       }
-      addDday(name, date, $("#ddayRepeat").checked, $("#ddayNotify").checked);
-      $("#ddayName").value = "";
-      renderAll();
-      checkNotifications();
+      var alarm = readDdayAlarmFields();
+      if (!alarm) { toast(t("ddayNeedCustom")); $("#ddayAlarmCustom").focus(); return; }
+      var repeatYearly = $("#ddayRepeat").checked, notify = $("#ddayNotify").checked;
+      if (editingDdayId) {
+        var updated = updateDday(editingDdayId, {
+          title: name, date: date, repeatYearly: repeatYearly, notify: notify,
+          alarmDays: alarm.alarmDays, alarmTime: alarm.alarmTime
+        });
+        void updated;
+        resetDdayForm();
+        renderAll();
+        checkAlarms();
+        toast(t("memoSaved"));
+      } else {
+        addDday(name, date, repeatYearly, notify, alarm.alarmDays, alarm.alarmTime);
+        resetDdayForm();
+        renderAll();
+        checkAlarms();
+      }
     });
+
+    // D-Day list: done checkbox, edit, .ics, delete
+    $("#ddayList").addEventListener("click", function (e) {
+      var del = e.target.closest("[data-del]");
+      if (del) {
+        var did = del.getAttribute("data-del");
+        if (editingDdayId === did) resetDdayForm();
+        removeDday(did);
+        renderAll();
+        checkAlarms();
+        return;
+      }
+      var ed = e.target.closest("[data-edit]");
+      if (ed) { startEditDday(ed.getAttribute("data-edit")); return; }
+      var ics = e.target.closest("[data-ics]");
+      if (ics) { downloadIcs(findDday(ics.getAttribute("data-ics"))); return; }
+    });
+    $("#ddayList").addEventListener("change", function (e) {
+      var cb = e.target.closest('input[data-act="done"]');
+      if (!cb) return;
+      setDdayCompleted(cb.getAttribute("data-id"), cb.checked);
+    });
+
+    // D-Day alarm popup
+    $("#alarmModalList").addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      var id = btn.getAttribute("data-id");
+      if (btn.getAttribute("data-act") === "alarmDone") completeDday(id);
+      else if (btn.getAttribute("data-act") === "alarmIcs") downloadIcs(findDday(id));
+    });
+    $("#alarmSnoozeBtn").addEventListener("click", snoozeAlarms);
+    function onAlarmSysToggle() {
+      alarmPrefs.sysNotify = !!this.checked;
+      saveAlarmPrefs();
+      syncAlarmSysUI();
+      if (alarmPrefs.sysNotify) checkAlarms();
+    }
+    $("#alarmSysToggle").addEventListener("change", onAlarmSysToggle);
+    $("#notifySysToggle").addEventListener("change", onAlarmSysToggle);
+    $("#alarmPermBtn").addEventListener("click", requestNotifyPermission);
 
     // notifications
     $("#notifyBtn").addEventListener("click", requestNotifyPermission);
@@ -1265,6 +1645,8 @@
       H.prefetch(state.year, state.country);
     }
     renderAll();
+    resetDdayForm();
+    checkAlarms();
     tickClock();
     clockTimer = setInterval(tickClock, 1000);
     if (state.view === "pc") document.body.classList.add("pc-mode");
@@ -1303,7 +1685,11 @@
       holidayState: holidayState,
       photosReady: photosReady,
       photos: P,
-      holidays: H
+      holidays: H,
+      checkAlarms: checkAlarms,
+      dueAlarms: function () { return dueAlarms().map(function (it) { return it.dd.id; }); },
+      buildIcs: buildIcs,
+      syncAlarmSysUI: syncAlarmSysUI
     };
   }
 

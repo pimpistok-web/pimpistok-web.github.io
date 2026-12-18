@@ -36,7 +36,7 @@
 
   /* ───────────── 상태 ───────────── */
   var S;
-  var UI = { tab: "today", filter: "all", slot: "breakfast", tip: 0, pendingReset: null };
+  var UI = { tab: "today", filter: "all", slot: "breakfast", tip: 0, pendingReset: null, editingDday: null, alarmIds: [] };
 
   function lang() { return S && S.settings && S.settings.lang === "en" ? "en" : "ko"; }
 
@@ -71,7 +71,8 @@
       version: 1,
       settings: {
         theme: (o.settings && o.settings.theme === "dark") ? "dark" : "light",
-        lang: (o.settings && o.settings.lang === "en") ? "en" : "ko"
+        lang: (o.settings && o.settings.lang === "en") ? "en" : "ko",
+        alarmSysNotify: !(o.settings && o.settings.alarmSysNotify === false)
       },
       todos: Array.isArray(o.todos) ? o.todos : [],
       memo: typeof o.memo === "string" ? o.memo : "",
@@ -96,7 +97,17 @@
     };
     out.todos.forEach(function (x) { if (!x.id) x.id = uid(); if (typeof x.done !== "boolean") x.done = !!x.done; });
     out.habits.forEach(function (x) { if (!x.id) x.id = uid(); if (!x.log || typeof x.log !== "object") x.log = {}; });
-    out.ddays.forEach(function (x) { if (!x.id) x.id = uid(); });
+    out.ddays.forEach(function (x) {
+      if (!x.id) x.id = uid();
+      /* 사전 알람 필드 — 기존 D-Day 데이터에는 안전한 기본값을 채웁니다. */
+      x.alarmDays = (typeof x.alarmDays === "number" && isFinite(x.alarmDays) && x.alarmDays >= 0) ? Math.min(3650, Math.floor(x.alarmDays)) : 0;
+      if (!/^\d{2}:\d{2}$/.test(x.alarmTime || "")) x.alarmTime = "09:00";
+      if (typeof x.alarmEnabled !== "boolean") x.alarmEnabled = true;
+      if (typeof x.completed !== "boolean") x.completed = false;
+      if (typeof x.alarmDismissed !== "boolean") x.alarmDismissed = false;
+      if (typeof x.snoozedOn !== "string") x.snoozedOn = null;
+      if (typeof x.notifiedFor !== "string") x.notifiedFor = null;
+    });
     out.money.expenses.forEach(function (x) { if (!x.id) x.id = uid(); });
     out.money.subs.forEach(function (x) { if (!x.id) x.id = uid(); x.cycle = x.cycle === "yearly" ? "yearly" : "monthly"; x.cand = !!x.cand; });
     out.health.supps.forEach(function (x) { if (!x.id) x.id = uid(); if (!x.log || typeof x.log !== "object") x.log = {}; });
@@ -282,17 +293,33 @@
     $("#habitEmpty").classList.toggle("hidden", S.habits.length > 0);
   }
 
+  function alarmWhen(n) {
+    n = Math.max(0, Math.floor(num(n) || 0));
+    return n === 0 ? t("dday.day0") : t("dday.dayN", { n: n });
+  }
+  function ddayAlarmText(d) {
+    if (d.alarmEnabled === false) return t("dday.alarmOff");
+    return t("dday.alarmOn", { when: alarmWhen(d.alarmDays), time: d.alarmTime || "09:00" });
+  }
+
   function ddayRow(d) {
     var n = diffDays(todayKey(), d.date);
     var cls = n === 0 ? "today" : (n < 0 ? "past" : "");
     var text = n === 0 ? t("dday.today") : (n > 0 ? "D-" + n : "D+" + (-n));
-    return '<li class="row-item dday-item" data-id="' + esc(d.id) + '">' +
+    return '<li class="dday-item-wrap' + (d.completed ? " completed" : "") + '" data-id="' + esc(d.id) + '">' +
+      '<div class="dday-row">' +
       '<span class="dday-emoji">' + esc(d.emoji || "🎯") + "</span>" +
-      '<span class="dday-main grow"><span class="dday-title ellip">' + esc(label(d)) + "</span>" +
-      '<span class="dday-sub">' + esc(fmtDay(d.date)) + "</span></span>" +
+      '<span class="dday-main grow"><span class="dday-title ellip">' + esc(label(d)) +
+      (d.completed ? '<em class="done-tag">' + esc(t("dday.doneTag")) + "</em>" : "") + "</span>" +
+      '<span class="dday-sub">' + esc(fmtDay(d.date)) + " · " + esc(ddayAlarmText(d)) + "</span></span>" +
       '<span class="dday-num ' + cls + '">' + esc(text) + "</span>" +
+      "</div>" +
+      '<div class="dday-tools">' +
+      '<label class="done-chk"><input type="checkbox" data-act="done"' + (d.completed ? " checked" : "") + ' /> <span>' + esc(t("dday.done")) + "</span></label>" +
+      '<button class="tool-btn" type="button" data-act="edit">✎ ' + esc(t("dday.edit")) + "</button>" +
+      '<button class="tool-btn ics" type="button" data-act="ics">' + esc(t("dday.ics")) + "</button>" +
       '<button class="del-btn" type="button" data-act="del" aria-label="delete">×</button>' +
-      "</li>";
+      "</div></li>";
   }
 
   function renderDdays() {
@@ -300,6 +327,194 @@
     $("#ddayList").innerHTML = list.map(ddayRow).join("");
     $("#ddayCount").textContent = String(S.ddays.length);
     $("#ddayEmpty").classList.toggle("hidden", S.ddays.length > 0);
+  }
+
+  /* ───────────── D-Day 사전 알람 · 팝업 · .ics ───────────── */
+  function sysNotifyOn() { return S.settings.alarmSysNotify !== false; }
+  function alarmDueDate(d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) return null;
+    var p = d.date.split("-").map(Number);
+    var n = Math.max(0, Math.floor(num(d.alarmDays) || 0));
+    var tp = String(d.alarmTime || "09:00").split(":").map(Number);
+    return new Date(p[0], p[1] - 1, p[2] - n, tp[0] || 0, tp[1] || 0, 0, 0);
+  }
+  /* 알람 조건: 지금 >= (목표일 - N일) 알람 시각, 아직 완료/영구 끄기 안 됨, 오늘만 닫기 안 됨 */
+  function dueAlarms() {
+    var now = new Date(), tk = todayKey();
+    return S.ddays.filter(function (d) {
+      if (d.alarmEnabled === false) return false;
+      if (d.completed || d.alarmDismissed) return false;
+      if (d.snoozedOn === tk) return false;
+      var due = alarmDueDate(d);
+      return !!due && now.getTime() >= due.getTime();
+    }).sort(function (a, b) { return alarmDueDate(a) - alarmDueDate(b); });
+  }
+
+  function syncAlarmSysUI() {
+    var on = sysNotifyOn();
+    ["#alarmSysToggle", "#setAlarmSys"].forEach(function (sel) {
+      var cb = $(sel); if (cb) cb.checked = on;
+    });
+    var btn = $("#alarmPermBtn");
+    if (!btn) return;
+    var perm = ("Notification" in window) ? Notification.permission : "unsupported";
+    btn.textContent = perm === "granted" ? t("alarm.permGranted") : (perm === "denied" ? t("notify.denied") : t("alarm.permBtn"));
+    btn.disabled = (perm !== "default");
+  }
+
+  function renderAlarmModal(list) {
+    var modal = $("#alarmModal");
+    if (!modal) return;
+    UI.alarmIds = list.map(function (d) { return d.id; });
+    $("#alarmList").innerHTML = list.map(function (d) {
+      var n = diffDays(todayKey(), d.date);
+      var badge = n === 0 ? t("dday.today") : (n > 0 ? "D-" + n : "D+" + (-n));
+      return '<li class="alarm-item" data-id="' + esc(d.id) + '">' +
+        '<div class="alarm-item-top">' +
+        '<span class="alarm-emoji">' + esc(d.emoji || "🎯") + "</span>" +
+        '<div class="alarm-item-main"><b>' + esc(label(d)) + "</b>" +
+        '<span class="alarm-item-sub">' + esc(fmtDay(d.date)) + " · " + esc(ddayAlarmText(d)) + "</span></div>" +
+        '<span class="dday-num ' + (n === 0 ? "today" : (n < 0 ? "past" : "")) + '">' + esc(badge) + "</span>" +
+        "</div>" +
+        '<div class="alarm-item-actions">' +
+        '<button type="button" class="btn alarm-done-btn" data-act="alarmDone" data-id="' + esc(d.id) + '">' + esc(t("alarm.done")) + "</button>" +
+        '<button type="button" class="btn" data-act="alarmIcs" data-id="' + esc(d.id) + '">' + esc(t("alarm.ics")) + "</button>" +
+        "</div></li>";
+    }).join("");
+    modal.hidden = false;
+    document.body.classList.add("alarm-open");
+    syncAlarmSysUI();
+  }
+
+  function hideAlarmModal() {
+    var modal = $("#alarmModal");
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.classList.remove("alarm-open");
+    UI.alarmIds = [];
+  }
+
+  function fireSystemNotifications(list) {
+    if (!sysNotifyOn() || !("Notification" in window) || Notification.permission !== "granted") return;
+    var dirty = false;
+    list.forEach(function (d) {
+      var dueKey = addDays(d.date, -(d.alarmDays || 0));
+      if (d.notifiedFor === dueKey) return;
+      d.notifiedFor = dueKey;
+      dirty = true;
+      try {
+        new Notification(t("alarm.title") + " · " + alarmWhen(d.alarmDays), {
+          body: t("alarm.sysBody", { name: label(d), when: alarmWhen(d.alarmDays), time: d.alarmTime || "09:00" }),
+          tag: "haruon-dday-" + d.id + "-" + dueKey,
+          icon: "assets/icons/icon-192.png"
+        });
+      } catch (e) { /* notification is optional */ }
+    });
+    if (dirty) save();
+  }
+
+  /* 앱을 열었을 때 · 1분 타이머 · 탭으로 돌아올 때 호출 */
+  function checkAlarms() {
+    var due = dueAlarms();
+    if (!due.length) { hideAlarmModal(); return; }
+    renderAlarmModal(due);
+    fireSystemNotifications(due);
+  }
+
+  function completeDday(id) {
+    var d = S.ddays.filter(function (x) { return x.id === id; })[0];
+    if (!d) return false;
+    d.completed = true;
+    d.alarmDismissed = true;
+    d.snoozedOn = null;
+    save();
+    renderDdays();
+    checkAlarms();
+    toast(t("msg.alarmDone"));
+    return true;
+  }
+
+  function setDdayCompleted(id, on) {
+    var d = S.ddays.filter(function (x) { return x.id === id; })[0];
+    if (!d) return;
+    d.completed = !!on;
+    d.alarmDismissed = !!on;
+    d.snoozedOn = null;
+    if (!on) d.notifiedFor = null;
+    save();
+    renderDdays();
+    if (!on) checkAlarms();
+  }
+
+  function snoozeAlarms() {
+    var tk = todayKey();
+    UI.alarmIds.forEach(function (id) {
+      var d = S.ddays.filter(function (x) { return x.id === id; })[0];
+      if (d) d.snoozedOn = tk;
+    });
+    save();
+    hideAlarmModal();
+    renderDdays();
+    toast(t("msg.alarmSnooze"));
+  }
+
+  function icsEsc(s) {
+    return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;").replace(/[\r\n]/g, " ");
+  }
+  function icsStamp(dateKey, time, addMin) {
+    var p = String(dateKey).split("-").map(Number);
+    var tp = String(time || "09:00").split(":").map(Number);
+    var dt = new Date(p[0], p[1] - 1, p[2], tp[0] || 0, tp[1] || 0, 0, 0);
+    if (addMin) dt.setMinutes(dt.getMinutes() + addMin);
+    return dt.getFullYear() + pad(dt.getMonth() + 1) + pad(dt.getDate()) + "T" + pad(dt.getHours()) + pad(dt.getMinutes()) + "00";
+  }
+  function buildIcs(d) {
+    var n = Math.max(0, Math.floor(num(d.alarmDays) || 0));
+    var time = d.alarmTime || "09:00";
+    var name = label(d) || t("dday.title");
+    var when = n === 0 ? "D-DAY" : "D-" + n;
+    var stampNow = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+    var summary = "🎯 " + name + " (" + when + ")";
+    var desc = t("app.name") + " D-Day · " + d.date + " · " + t("dday.alarmLabel") + " " + alarmWhen(n) + " " + time;
+    return [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//HaruOn//D-Day Alarm//" + (lang() === "en" ? "EN" : "KO"),
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      "UID:" + icsEsc(d.id) + "-dday@haruon",
+      "DTSTAMP:" + stampNow,
+      "DTSTART:" + icsStamp(d.date, time, 0),
+      "DTEND:" + icsStamp(d.date, time, 60),
+      "SUMMARY:" + icsEsc(summary),
+      "DESCRIPTION:" + icsEsc(desc),
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:" + icsEsc("🔔 " + name + " · " + when),
+      "TRIGGER:-P" + n + "D",
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      ""
+    ].join("\r\n");
+  }
+  function downloadIcs(d) {
+    if (!d) return;
+    try {
+      var blob = new Blob([buildIcs(d)], { type: "text/calendar;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "haruon-dday-" + d.date + "-D" + (d.alarmDays || 0) + ".ics";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast(t("msg.icsSaved"));
+    } catch (e) {
+      toast(t("msg.importFail"));
+    }
   }
 
   function catEmoji(id) {
@@ -439,6 +654,7 @@
     var el = $("#storageState");
     if (el) el.textContent = save() ? "localStorage · " + t("memo.saved") : "localStorage";
     notifyState();
+    syncAlarmSysUI();
   }
 
   function applyI18n() {
@@ -496,15 +712,95 @@
     toast(t("msg.added"));
   }
 
+  function syncAlarmCustomField() {
+    var sel = $("#ddayAlarmDays"), wrap = $("#ddayCustomWrap");
+    if (!sel || !wrap) return;
+    wrap.classList.toggle("hidden", sel.value !== "custom");
+  }
+
+  function readDdayAlarmFields() {
+    var sel = $("#ddayAlarmDays"), custom = $("#ddayAlarmCustom"), timeEl = $("#ddayAlarmTime");
+    var n = 0;
+    if (sel && sel.value === "custom") {
+      n = parseInt(custom && custom.value, 10);
+      if (!(n >= 1)) return null;
+      n = Math.min(3650, n);
+    } else if (sel) {
+      n = parseInt(sel.value, 10) || 0;
+    }
+    var time = (timeEl && /^\d{2}:\d{2}$/.test(timeEl.value)) ? timeEl.value : "09:00";
+    return { alarmDays: n, alarmTime: time };
+  }
+
+  function fillDdayAlarmFields(d) {
+    var sel = $("#ddayAlarmDays"), custom = $("#ddayAlarmCustom"), timeEl = $("#ddayAlarmTime");
+    if (!sel) return;
+    var n = Math.max(0, Math.floor(num(d.alarmDays) || 0));
+    if ([0, 1, 3, 7].indexOf(n) >= 0) { sel.value = String(n); }
+    else { sel.value = "custom"; if (custom) custom.value = String(n); }
+    if (timeEl) timeEl.value = d.alarmTime || "09:00";
+    syncAlarmCustomField();
+  }
+
+  function resetDdayForm() {
+    UI.editingDday = null;
+    var input = $("#ddayInput"), dateEl = $("#ddayDate");
+    if (input) input.value = "";
+    if (dateEl) dateEl.value = addDays(todayKey(), 7);
+    var sel = $("#ddayAlarmDays"); if (sel) sel.value = "0";
+    var custom = $("#ddayAlarmCustom"); if (custom) custom.value = "2";
+    var timeEl = $("#ddayAlarmTime"); if (timeEl) timeEl.value = "09:00";
+    syncAlarmCustomField();
+    var hint = $("#ddayEditHint"); if (hint) hint.classList.add("hidden");
+    var btn = $("#ddayAddBtn"); if (btn) { btn.textContent = "+"; btn.setAttribute("aria-label", t("dday.add")); }
+  }
+
+  function startEditDday(d) {
+    if (!d) return;
+    UI.editingDday = d.id;
+    $("#ddayInput").value = label(d);
+    $("#ddayDate").value = d.date;
+    fillDdayAlarmFields(d);
+    var hint = $("#ddayEditHint");
+    if (hint) { hint.classList.remove("hidden"); $("#ddayEditText").textContent = t("dday.editMode", { name: label(d) }); }
+    var btn = $("#ddayAddBtn");
+    if (btn) { btn.textContent = "✓"; btn.setAttribute("aria-label", t("dday.editSave")); }
+    $("#ddayForm").scrollIntoView({ block: "center", behavior: "smooth" });
+    $("#ddayInput").focus();
+  }
+
   function addDday() {
     var input = $("#ddayInput"), dateEl = $("#ddayDate");
     var v = input.value.trim();
     if (!v) { toast(t("msg.needName")); input.focus(); return; }
     if (!dateEl.value) { toast(t("msg.needDate")); dateEl.focus(); return; }
+    var alarm = readDdayAlarmFields();
+    if (!alarm) { toast(t("dday.needCustom")); var cu = $("#ddayAlarmCustom"); if (cu) cu.focus(); return; }
+    if (UI.editingDday) {
+      var d = S.ddays.filter(function (x) { return x.id === UI.editingDday; })[0];
+      if (d) {
+        d.text = v;
+        delete d.nameKey;
+        var changedDate = d.date !== dateEl.value;
+        var changedAlarm = d.alarmDays !== alarm.alarmDays || d.alarmTime !== alarm.alarmTime;
+        d.date = dateEl.value;
+        d.alarmDays = alarm.alarmDays;
+        d.alarmTime = alarm.alarmTime;
+        if (d.alarmEnabled === false) d.alarmEnabled = true;
+        if (changedDate || changedAlarm) { d.alarmDismissed = false; d.snoozedOn = null; d.notifiedFor = null; }
+      }
+      resetDdayForm();
+      save(); renderDdays(); toast(t("msg.added")); checkAlarms();
+      return;
+    }
     var emo = ["🎄", "🎂", "✈️", "🏝️", "💍", "🎓", "🧾", "🎯"];
-    S.ddays.push({ id: uid(), text: v, date: dateEl.value, emoji: emo[S.ddays.length % emo.length] });
-    input.value = ""; dateEl.value = "";
-    save(); renderDdays(); toast(t("msg.added"));
+    S.ddays.push({
+      id: uid(), text: v, date: dateEl.value, emoji: emo[S.ddays.length % emo.length],
+      alarmDays: alarm.alarmDays, alarmTime: alarm.alarmTime, alarmEnabled: true,
+      completed: false, alarmDismissed: false, snoozedOn: null, notifiedFor: null
+    });
+    resetDdayForm();
+    save(); renderDdays(); toast(t("msg.added")); checkAlarms();
   }
 
   function addExpense() {
@@ -719,8 +1015,11 @@
       var el = $(sel);
       if (el) el.value = "";
     });
+    resetDdayForm();
+    hideAlarmModal();
     renderAll();
     setTab("today");
+    checkAlarms();
     toast(t(kind === "sample" ? "msg.resetSample" : "msg.resetEmpty"));
   }
 
@@ -790,12 +1089,63 @@
     });
 
     $("#ddayForm").addEventListener("submit", function (e) { e.preventDefault(); addDday(); });
+    $("#ddayAlarmDays").addEventListener("change", syncAlarmCustomField);
+    $("#ddayEditCancel").addEventListener("click", function () { resetDdayForm(); });
     $("#ddayList").addEventListener("click", function (e) {
-      var btn = e.target.closest(".del-btn");
+      var btn = e.target.closest("button[data-act]");
       if (!btn) return;
-      deleteById(btn.closest("li").dataset.id);
-      save(); renderDdays(); toast(t("msg.deleted"));
+      var li = btn.closest("li");
+      var id = li ? li.dataset.id : null;
+      var d = S.ddays.filter(function (x) { return x.id === id; })[0];
+      if (!d) return;
+      if (btn.dataset.act === "del") {
+        deleteById(id);
+        if (UI.editingDday === id) resetDdayForm();
+        save(); renderDdays(); checkAlarms(); toast(t("msg.deleted"));
+      } else if (btn.dataset.act === "edit") {
+        startEditDday(d);
+      } else if (btn.dataset.act === "ics") {
+        downloadIcs(d);
+      }
     });
+    $("#ddayList").addEventListener("change", function (e) {
+      var cb = e.target.closest('input[data-act="done"]');
+      if (!cb) return;
+      var li = cb.closest("li");
+      if (li) setDdayCompleted(li.dataset.id, cb.checked);
+    });
+
+    /* D-Day 알람 팝업 */
+    $("#alarmList").addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      var id = btn.dataset.id;
+      if (btn.dataset.act === "alarmDone") {
+        completeDday(id);
+      } else if (btn.dataset.act === "alarmIcs") {
+        var d = S.ddays.filter(function (x) { return x.id === id; })[0];
+        downloadIcs(d);
+      }
+    });
+    $("#alarmSnoozeBtn").addEventListener("click", snoozeAlarms);
+    $("#alarmBackdrop").addEventListener("click", function () { /* 실수로 닫히지 않게: 아래 버튼으로만 닫기 */ });
+    function onAlarmSysToggle() {
+      S.settings.alarmSysNotify = !!this.checked;
+      save();
+      syncAlarmSysUI();
+    }
+    $("#alarmSysToggle").addEventListener("change", onAlarmSysToggle);
+    $("#setAlarmSys").addEventListener("change", onAlarmSysToggle);
+    $("#alarmPermBtn").addEventListener("click", function () {
+      if (!("Notification" in window)) { toast(t("msg.notifyNo")); syncAlarmSysUI(); return; }
+      if (Notification.permission === "denied") { toast(t("msg.notifyDenied")); syncAlarmSysUI(); return; }
+      try {
+        var ret = Notification.requestPermission();
+        if (ret && ret.then) ret.then(function () { syncAlarmSysUI(); notifyState(); checkAlarms(); });
+        else setTimeout(function () { syncAlarmSysUI(); notifyState(); checkAlarms(); }, 300);
+      } catch (e) { toast(t("msg.notifyNo")); }
+    });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) checkAlarms(); });
 
     /* 가계 */
     $("#incomeInput").addEventListener("input", function () {
@@ -991,6 +1341,9 @@
     bind();
     renderAll();
     setTab("today");
+    resetDdayForm();
+    checkAlarms();
+    setInterval(checkAlarms, 60000);
 
     /* 서비스 워커 (오프라인) */
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
@@ -1021,7 +1374,10 @@
     reset: doReset,
     exportJson: exportJson,
     todayKey: todayKey,
-    version: "1.0.0"
+    checkAlarms: checkAlarms,
+    dueAlarms: function () { return dueAlarms().map(function (d) { return d.id; }); },
+    buildIcs: buildIcs,
+    version: "1.1.0"
   };
 
   if (document.readyState === "loading") {

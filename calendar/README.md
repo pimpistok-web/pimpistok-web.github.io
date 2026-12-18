@@ -29,7 +29,7 @@
   - **그 외 국가**: [Nager.Date](https://date.nager.at) 공휴일 API — 무료·키 불필요. `(연도, 국가)` 단위로 브라우저에 30일 캐시, 실패하면 조용히 안내 문구로 대체.
 - **나라별 달력 관례**: 주 시작 요일 자동(예: 미국·일본·한국·브라질=일요일, 영국·독일·프랑스·호주=월요일, 사우디·이집트=토요일) + `일 월 토 금` 수동 전환.
 - **내 사진 배경** (IndexedDB): 지금 보는 달 / 12개월 모두 / **모든 해의 같은 달**에 적용. 서버 전송 없음, 2560px JPEG로 자동 축소.
-- **D-Day**: 매년 반복, D-7·D-1·당일 브라우저 알림.
+- **D-Day**: 매년 반복, **며칠 전 사전 알람(당일(D-Day)·1일 전·3일 전·7일 전·직접 입력 N일 전) + 알람 시각**, 앱을 열 때·1분 타이머마다 조건을 확인해 화면 중앙 **알람 팝업 창**, 「✅ 완료 (더 이상 안 울림)」·「나중에 다시 보기 (오늘만 닫기)」, 목록 ✅ 완료 체크, **📅 폰 캘린더에 알람 넣기(.ics, VALARM -P{N}D)**, 브라우저 알림 허용 시 시스템 알림 동시 발송. 5개 언어 UI 반영.
 - **월별 메모**: `YYYY-MM` 단위 저장, PNG·인쇄물에도 함께 출력.
 - **내보내기**: 1920×1080 PC 배경화면 PNG, A4 가로 인쇄/PDF.
 - **PC 월페이퍼 모드**: 위젯(작게) / 전체 화면 / 작은 창(popout) / 브라우저 전체 화면.
@@ -44,7 +44,7 @@ assets/js/holidays.js      공휴일 엔진 (KR 2026–2030 내장 + US/JP/GB/CA
 assets/js/photo-store.js   내 사진 저장소 (IndexedDB)
 assets/js/wallpaper.js     1920×1080 월페이퍼 렌더러 (Canvas)
 assets/js/app.js           앱 로직 (연도·국가·언어·주시작·메모·D-Day·내보내기)
-sw.js                      서비스 워커 (network-first, 캐시 season-calendar-v4.0)
+sw.js                      서비스 워커 (network-first, 캐시 season-calendar-v4.1)
 manifest.webmanifest       PWA 매니페스트
 assets/photos/             12개월 계절 사진 (Wikimedia Commons, credits.json)
 ```
