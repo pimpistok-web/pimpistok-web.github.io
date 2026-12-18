@@ -1,0 +1,459 @@
+/* ============================================================
+   스마트 가계부 · 차계부 올인원 — 데이터 모듈
+   상수(카테고리·결제수단·유종·소모품), 날짜 유틸, 기본 상태, 예시 데이터
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- 날짜 유틸 (로컬 시간 기준) ---------- */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseYmd(s) {
+    var p = String(s || '').split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2] || 1));
+  }
+  function todayYmd() { return ymd(new Date()); }
+  function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); } // m: 0-based
+  function safeDate(y, m, d) { return new Date(y, m, Math.min(Math.max(1, d), daysInMonth(y, m))); }
+  function addDays(s, n) { var d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
+  function addMonths(s, n) {
+    var d = parseYmd(s);
+    var day = d.getDate();
+    var first = new Date(d.getFullYear(), d.getMonth() + n, 1);
+    return ymd(new Date(first.getFullYear(), first.getMonth(), Math.min(day, daysInMonth(first.getFullYear(), first.getMonth()))));
+  }
+  function diffDays(a, b) { // a - b (일)
+    var da = parseYmd(a), db = parseYmd(b);
+    return Math.round((da - db) / 86400000);
+  }
+  function monthKeyOf(s) { return String(s).slice(0, 7); }
+  function ym(y, m) { return y + '-' + pad(m + 1); }
+  function monthAdd(key, n) {
+    var p = key.split('-'); var d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
+    return ym(d.getFullYear(), d.getMonth());
+  }
+  function monthLabel(key) { var p = key.split('-'); return Number(p[0]) + '년 ' + Number(p[1]) + '월'; }
+  function dateKo(s) {
+    var d = parseYmd(s); var wd = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + wd + ')';
+  }
+  function dateShort(s) {
+    var d = parseYmd(s); return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function weekdayShort(s) { return ['일', '월', '화', '수', '목', '금', '토'][parseYmd(s).getDay()]; }
+  function uid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
+  function num(v) { var n = Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')); return isFinite(n) ? n : 0; }
+  function won(n) { return Math.round(num(n)).toLocaleString('ko-KR') + '원'; }
+  function fmt(n) { return Math.round(num(n)).toLocaleString('ko-KR'); }
+  function compactWon(n) {
+    n = Math.abs(Math.round(num(n)));
+    if (n >= 100000000) return (n / 100000000).toFixed(n % 100000000 === 0 ? 0 : 1).replace(/\.0$/, '') + '억';
+    if (n >= 10000) return (n / 10000).toFixed(n % 10000 === 0 ? 0 : 1).replace(/\.0$/, '') + '만';
+    return fmt(n);
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  var U = {
+    pad: pad, ymd: ymd, parseYmd: parseYmd, todayYmd: todayYmd, daysInMonth: daysInMonth,
+    safeDate: safeDate, addDays: addDays, addMonths: addMonths, diffDays: diffDays,
+    monthKeyOf: monthKeyOf, ym: ym, monthAdd: monthAdd, monthLabel: monthLabel,
+    dateKo: dateKo, dateShort: dateShort, weekdayShort: weekdayShort, uid: uid,
+    num: num, won: won, fmt: fmt, compactWon: compactWon, esc: esc
+  };
+
+  /* ---------- 카테고리 ---------- */
+  var CATEGORIES = {
+    expense: [
+      { name: '식비', icon: '🍚', color: '#f97316' },
+      { name: '외식', icon: '🍽️', color: '#ef4444' },
+      { name: '카페', icon: '☕', color: '#a855f7' },
+      { name: '마트', icon: '🛒', color: '#22c55e' },
+      { name: '교통/차량', icon: '🚗', color: '#3b82f6' },
+      { name: '주거/통신', icon: '🏠', color: '#0ea5e9' },
+      { name: '쇼핑', icon: '🛍️', color: '#ec4899' },
+      { name: '건강', icon: '💊', color: '#14b8a6' },
+      { name: '문화', icon: '🎬', color: '#f59e0b' },
+      { name: '교육', icon: '📚', color: '#6366f1' },
+      { name: '경조사', icon: '🎁', color: '#e11d48' },
+      { name: '기타', icon: '📦', color: '#64748b' }
+    ],
+    income: [
+      { name: '급여', icon: '💼', color: '#16a34a' },
+      { name: '부수입', icon: '💰', color: '#0d9488' },
+      { name: '금융수입', icon: '📈', color: '#2563eb' },
+      { name: '중고판매', icon: '🏷️', color: '#7c3aed' },
+      { name: '기타수입', icon: '✨', color: '#65a30d' }
+    ],
+    transfer: [
+      { name: '저축/투자', icon: '🏦', color: '#4f46e5' },
+      { name: '카드대금', icon: '💳', color: '#0891b2' },
+      { name: '계좌이체', icon: '🔁', color: '#64748b' }
+    ]
+  };
+
+  var PAYMENTS = [
+    { id: 'credit', name: '신용카드', short: '신용', icon: '💳' },
+    { id: 'debit', name: '체크카드', short: '체크', icon: '💳' },
+    { id: 'cash', name: '현금', short: '현금', icon: '💵' },
+    { id: 'account', name: '계좌', short: '계좌', icon: '🏦' }
+  ];
+
+  var FUEL_TYPES = {
+    gasoline: { id: 'gasoline', name: '휘발유', icon: '⛽', unit: 'L', priceUnit: '원/L', fillLabel: '주유' },
+    diesel: { id: 'diesel', name: '경유', icon: '⛽', unit: 'L', priceUnit: '원/L', fillLabel: '주유' },
+    lpg: { id: 'lpg', name: 'LPG', icon: '⛽', unit: 'L', priceUnit: '원/L', fillLabel: '충전' },
+    hybrid: { id: 'hybrid', name: '하이브리드', icon: '⛽', unit: 'L', priceUnit: '원/L', fillLabel: '주유' },
+    electric: { id: 'electric', name: '전기', icon: '⚡', unit: 'kWh', priceUnit: '원/kWh', fillLabel: '충전' }
+  };
+
+  var SERVICE_KINDS = [
+    { id: 'maintenance', name: '정비', icon: '🔧' },
+    { id: 'wash', name: '세차', icon: '🧽' },
+    { id: 'toll', name: '통행료', icon: '🛣️' },
+    { id: 'parking', name: '주차비', icon: '🅿️' },
+    { id: 'tax', name: '자동차세', icon: '🧾' },
+    { id: 'insurance', name: '보험', icon: '🛡️' },
+    { id: 'other', name: '기타', icon: '📌' }
+  ];
+
+  var RECURRING_TYPES = [
+    { id: 'fixed', name: '고정지출', icon: '🏠' },
+    { id: 'subscription', name: '구독', icon: '📺' },
+    { id: 'tax', name: '세금', icon: '🧾' },
+    { id: 'insurance', name: '보험', icon: '🛡️' },
+    { id: 'other', name: '기타', icon: '📌' }
+  ];
+
+  var DEFAULT_CONSUMABLES = [
+    { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 10000, intervalMonths: 12, note: '합성유 기준' },
+    { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '' },
+    { name: '타이어 위치교환', icon: '🛞', intervalKm: 10000, intervalMonths: 12, note: '8,000~10,000km 마다' },
+    { name: '타이어 교체', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '' },
+    { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '' },
+    { name: '와이퍼', icon: '🌧️', intervalKm: 20000, intervalMonths: 12, note: '' },
+    { name: '배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '' },
+    { name: '미션오일', icon: '⚙️', intervalKm: 80000, intervalMonths: 48, note: '' }
+  ];
+
+  var DEFAULT_TEMPLATES = [
+    { id: 'tpl-coffee', name: '아메리카노', type: 'expense', category: '카페', payment: 'credit', amount: 4500, memo: '아메리카노' },
+    { id: 'tpl-cvs', name: '편의점', type: 'expense', category: '식비', payment: 'debit', amount: 5000, memo: '편의점' },
+    { id: 'tpl-lunch', name: '점심 외식', type: 'expense', category: '외식', payment: 'credit', amount: 10000, memo: '점심' },
+    { id: 'tpl-fuel', name: '주유', type: 'expense', category: '교통/차량', payment: 'credit', amount: 60000, memo: '주유' }
+  ];
+
+  function catInfo(type, name) {
+    var list = CATEGORIES[type] || CATEGORIES.expense;
+    for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+    return { name: name || '기타', icon: type === 'income' ? '💰' : type === 'transfer' ? '🔁' : '📦', color: '#64748b' };
+  }
+  function payInfo(id) {
+    for (var i = 0; i < PAYMENTS.length; i++) if (PAYMENTS[i].id === id) return PAYMENTS[i];
+    return { id: id, name: id || '기타', short: id || '기타', icon: '💳' };
+  }
+  function fuelInfo(id) { return FUEL_TYPES[id] || FUEL_TYPES.gasoline; }
+  function serviceKindInfo(id) {
+    for (var i = 0; i < SERVICE_KINDS.length; i++) if (SERVICE_KINDS[i].id === id) return SERVICE_KINDS[i];
+    return SERVICE_KINDS[SERVICE_KINDS.length - 1];
+  }
+  function recurringTypeInfo(id) {
+    for (var i = 0; i < RECURRING_TYPES.length; i++) if (RECURRING_TYPES[i].id === id) return RECURRING_TYPES[i];
+    return RECURRING_TYPES[RECURRING_TYPES.length - 1];
+  }
+
+  var TYPE_LABEL = { income: '수입', expense: '지출', transfer: '이체' };
+
+  /* ---------- 기본(빈) 상태 ---------- */
+  function freshState() {
+    return {
+      version: 1,
+      demo: false,
+      settings: { theme: 'light', alertDays: [0, 1, 3, 7] },
+      budgets: {},
+      transactions: [],
+      templates: DEFAULT_TEMPLATES.map(function (t) { return Object.assign({ id: uid() }, t); }),
+      recurring: [],
+      dismissedInstallments: [],
+      car: {
+        model: '', plate: '', fuelType: 'gasoline', odometer: 0, tireSpec: '',
+        insuranceEnd: '', insuranceCompany: '', memo: '',
+        fuelLogs: [], services: [],
+        consumables: DEFAULT_CONSUMABLES.map(function (c) { return Object.assign({ id: uid(), lastDate: '', lastKm: null }, c); }),
+        dismissed: []
+      }
+    };
+  }
+
+  /* ---------- 예시 데이터 (오늘 날짜 기준으로 동적 생성) ---------- */
+  function buildDemoData() {
+    var s = freshState();
+    s.demo = true;
+    var today = todayYmd();
+    var t = parseYmd(today);
+    var y = t.getFullYear(), m = t.getMonth();
+    var curKey = ym(y, m), prevKey = monthAdd(curKey, -1);
+    var prevDate = parseYmd(prevKey + '-01');
+    var py = prevDate.getFullYear(), pm = prevDate.getMonth();
+    var todayDay = t.getDate();
+    var txSeq = [];
+    function dateIn(yy, mm, d) { return ymd(safeDate(yy, mm, d)); }
+    function cur(d) { return dateIn(y, m, d); }
+    function prev(d) { return dateIn(py, pm, d); }
+
+    function addTx(o) {
+      var id = o.id || uid();
+      var tx = {
+        id: id, type: o.type || 'expense', date: o.date, time: o.time || '12:00',
+        amount: o.amount, category: o.category, payment: o.payment || 'credit',
+        memo: o.memo || '', source: o.source || 'manual'
+      };
+      if (o.installment) tx.installment = o.installment;
+      if (o.source === 'car') { tx.carKind = o.carKind; tx.refId = o.refId; }
+      if (o.source === 'recurring') tx.recurringId = o.recurringId;
+      s.transactions.push(tx);
+      txSeq.push(tx);
+      return tx;
+    }
+
+    /* --- 이번 달 수입 --- */
+    addTx({ type: 'income', date: cur(Math.min(10, todayDay)), time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '12월 급여' });
+    addTx({ type: 'income', date: cur(Math.min(5, todayDay)), time: '14:20', amount: 180000, category: '중고판매', payment: 'account', memo: '안 쓰는 골프채 판매' });
+
+    /* --- 고정지출 정의 --- */
+    var rec = [];
+    function addRec(o) { o.id = uid(); o.paid = o.paid || {}; rec.push(o); return o; }
+    var rent = addRec({ name: '월세', amount: 650000, category: '주거/통신', payment: 'account', type: 'fixed', cycle: 'monthly', day: 1, active: true, memo: '매월 1일 자동이체' });
+    var gym = addRec({ name: '헬스장', amount: 39000, category: '건강', payment: 'credit', type: 'subscription', cycle: 'monthly', day: 5, active: true, memo: '' });
+    var phone = addRec({ name: '통신비', amount: 55000, category: '주거/통신', payment: 'credit', type: 'fixed', cycle: 'monthly', day: 25, active: true, memo: '휴대폰 요금' });
+    var netflix = addRec({ name: '넷플릭스', amount: 13500, category: '문화', payment: 'credit', type: 'subscription', cycle: 'monthly', day: 20, active: true, memo: '스탠다드' });
+    var youtube = addRec({ name: '유튜브 프리미엄', amount: 14900, category: '문화', payment: 'credit', type: 'subscription', cycle: 'monthly', day: 22, active: true, memo: '' });
+    var insurance = addRec({ name: '실손보험', amount: 42000, category: '건강', payment: 'credit', type: 'insurance', cycle: 'monthly', day: 28, active: true, memo: '' });
+    var carTax = addRec({ name: '자동차세', amount: 130000, category: '교통/차량', payment: 'account', type: 'tax', cycle: 'yearly', month: 12, day: 20, active: true, memo: '12월 자동차세' });
+    var insEnd = addDays(today, 18);
+    var insD = parseYmd(insEnd);
+    var carIns = addRec({ name: '자동차보험', amount: 812000, category: '교통/차량', payment: 'credit', type: 'insurance', cycle: 'yearly', month: insD.getMonth() + 1, day: insD.getDate(), active: true, memo: '만기 갱신' });
+
+    /* 이번 달 이미 낸 고정지출 */
+    var rentTx = addTx({ date: cur(1), time: '09:00', amount: 650000, category: '주거/통신', payment: 'account', memo: '월세', source: 'recurring', recurringId: rent.id });
+    rent.paid[curKey] = { txId: rentTx.id, at: cur(1) };
+    if (todayDay >= 5) {
+      var gymTx = addTx({ date: cur(5), time: '08:30', amount: 39000, category: '건강', payment: 'credit', memo: '헬스장 이용료', source: 'recurring', recurringId: gym.id });
+      gym.paid[curKey] = { txId: gymTx.id, at: cur(5) };
+    }
+    var rentPrev = addTx({ date: prev(1), time: '09:00', amount: 650000, category: '주거/통신', payment: 'account', memo: '월세', source: 'recurring', recurringId: rent.id });
+    rent.paid[prevKey] = { txId: rentPrev.id, at: prev(1) };
+    var gymPrev = addTx({ date: prev(5), time: '08:30', amount: 39000, category: '건강', payment: 'credit', memo: '헬스장 이용료', source: 'recurring', recurringId: gym.id });
+    gym.paid[prevKey] = { txId: gymPrev.id, at: prev(5) };
+    [phone, netflix, youtube, insurance].forEach(function (r, i) {
+      var tx = addTx({ date: prev(r.day), time: '10:0' + i, amount: r.amount, category: r.category, payment: r.payment, memo: r.name, source: 'recurring', recurringId: r.id });
+      r.paid[prevKey] = { txId: tx.id, at: prev(r.day) };
+    });
+
+    /* --- 이번 달 주거/공과금 --- */
+    addTx({ date: cur(1), time: '09:05', amount: 120000, category: '주거/통신', payment: 'account', memo: '11월 관리비' });
+    if (todayDay >= 8) addTx({ date: cur(8), time: '10:00', amount: 25000, category: '주거/통신', payment: 'account', memo: '전기요금' });
+    if (todayDay >= 12) addTx({ date: cur(12), time: '10:00', amount: 15000, category: '주거/통신', payment: 'account', memo: '도시가스요금' });
+
+    /* --- 3개월 할부: 겨울 패딩 240,000원 (12/5 시작) --- */
+    var instGroup = 'inst-' + uid();
+    var startDay = Math.min(5, todayDay);
+    var instStart = cur(startDay);
+    var instMonths = 3, per = 80000;
+    for (var k = 0; k < instMonths; k++) {
+      addTx({
+        date: addMonths(instStart, k), time: '15:30', amount: per, category: '쇼핑', payment: 'credit',
+        memo: '겨울 패딩 (무신사)', installment: { groupId: instGroup, months: instMonths, index: k + 1, total: per * instMonths }
+      });
+    }
+
+    /* --- 이번 달 변동 지출 --- */
+    function D(day) { return cur(Math.min(day, todayDay)); }
+    // 식비 (예산 300,000)
+    addTx({ date: D(1), time: '08:10', amount: 4200, category: '식비', payment: 'debit', memo: '편의점 삼각김밥·우유' });
+    addTx({ date: D(3), time: '12:40', amount: 5800, category: '식비', payment: 'debit', memo: '편의점 점심 도시락' });
+    addTx({ date: D(4), time: '19:00', amount: 34000, category: '식비', payment: 'credit', memo: '쿠팡프레시 식자재' });
+    addTx({ date: D(6), time: '07:50', amount: 3200, category: '식비', payment: 'debit', memo: '편의점 아침' });
+    addTx({ date: D(8), time: '18:20', amount: 6500, category: '식비', payment: 'debit', memo: '편의점 간식' });
+    addTx({ date: D(9), time: '17:30', amount: 27500, category: '식비', payment: 'debit', memo: '식자재 장보기' });
+    addTx({ date: D(10), time: '08:00', amount: 4800, category: '식비', payment: 'debit', memo: '편의점' });
+    addTx({ date: D(12), time: '19:00', amount: 5200, category: '식비', payment: 'debit', memo: '편의점' });
+    addTx({ date: D(13), time: '20:30', amount: 18000, category: '식비', payment: 'credit', memo: '배달 음식' });
+    addTx({ date: D(14), time: '08:15', amount: 3800, category: '식비', payment: 'debit', memo: '편의점' });
+    addTx({ date: D(16), time: '12:30', amount: 6900, category: '식비', payment: 'debit', memo: '편의점' });
+    addTx({ date: D(17), time: '20:10', amount: 4100, category: '식비', payment: 'debit', memo: '편의점' });
+    // 외식 (예산 200,000)
+    addTx({ date: D(2), time: '12:10', amount: 9000, category: '외식', payment: 'credit', memo: '돼지국밥' });
+    addTx({ date: D(4), time: '12:20', amount: 15000, category: '외식', payment: 'credit', memo: '회사 근처 백반' });
+    addTx({ date: D(6), time: '19:30', amount: 42000, category: '외식', payment: 'credit', memo: '가족 저녁 외식' });
+    addTx({ date: D(8), time: '20:00', amount: 23000, category: '외식', payment: 'cash', memo: '치킨 배달' });
+    addTx({ date: D(11), time: '12:15', amount: 11000, category: '외식', payment: 'credit', memo: '물냉면' });
+    addTx({ date: D(12), time: '19:10', amount: 28000, category: '외식', payment: 'credit', memo: '우동·돈가스' });
+    addTx({ date: D(13), time: '19:00', amount: 35000, category: '외식', payment: 'credit', memo: '삼겹살' });
+    addTx({ date: D(15), time: '12:30', amount: 16000, category: '외식', payment: 'credit', memo: '국수집' });
+    addTx({ date: D(16), time: '19:20', amount: 12000, category: '외식', payment: 'cash', memo: '김밥·라면' });
+    addTx({ date: D(17), time: '12:00', amount: 13000, category: '외식', payment: 'credit', memo: '덮밥' });
+    addTx({ date: D(18), time: '12:05', amount: 9500, category: '외식', payment: 'cash', memo: '점심 국수' });
+    addTx({ date: D(18), time: '18:00', amount: 18000, category: '외식', payment: 'credit', memo: '저녁 찌개' });
+    // 카페 (예산 80,000 → 초과)
+    [ [1, 4800, 'debit'], [2, 5000, 'credit'], [3, 4900, 'credit'], [4, 4800, 'debit'], [5, 5500, 'debit'],
+      [6, 4300, 'debit'], [7, 4500, 'credit'], [8, 4700, 'debit'], [9, 5000, 'credit'], [10, 4500, 'debit'],
+      [11, 4800, 'credit'], [12, 5300, 'credit'], [13, 4600, 'debit'], [14, 5000, 'credit'], [15, 4900, 'debit'],
+      [16, 4500, 'debit'], [17, 5200, 'credit'], [18, 5100, 'credit'] ].forEach(function (c) {
+        addTx({ date: D(c[0]), time: '10:30', amount: c[1], category: '카페', payment: c[2], memo: '커피 한 잔' });
+    });
+    // 마트 (예산 200,000)
+    addTx({ date: D(2), time: '18:40', amount: 86400, category: '마트', payment: 'credit', memo: '주간 장보기' });
+    addTx({ date: D(10), time: '16:10', amount: 52300, category: '마트', payment: 'debit', memo: '주말 장보기' });
+    addTx({ date: D(16), time: '19:50', amount: 43200, category: '마트', payment: 'credit', memo: '생필품·휴지' });
+    // 쇼핑 (예산 150,000 → 할부 회차 포함 초과)
+    addTx({ date: D(9), time: '21:00', amount: 39000, category: '쇼핑', payment: 'credit', memo: '겨울 양말·내복' });
+    addTx({ date: D(14), time: '13:15', amount: 48000, category: '쇼핑', payment: 'credit', memo: '주방용품' });
+    // 건강 (예산 60,000 → 초과)
+    addTx({ date: D(3), time: '11:20', amount: 12000, category: '건강', payment: 'cash', memo: '약국 감기약' });
+    addTx({ date: D(16), time: '15:00', amount: 18000, category: '건강', payment: 'credit', memo: '치과 정기검진' });
+    // 문화 (예산 100,000)
+    addTx({ date: D(6), time: '19:40', amount: 28000, category: '문화', payment: 'credit', memo: '영화 2인' });
+    addTx({ date: D(13), time: '14:30', amount: 12000, category: '문화', payment: 'debit', memo: '전시회 입장권' });
+    // 교통 (교통카드 충전)
+    addTx({ date: D(2), time: '08:20', amount: 30000, category: '교통/차량', payment: 'debit', memo: '교통카드 충전' });
+
+    /* --- 차계부 프로필 & 주유 로그 (최근 6개월, 12일 간격) --- */
+    var fuelLogs = [];
+    var services = [];
+    // 가장 최근 주유: today-4, 누적 120,230km
+    var odo = 120230;
+    var fillDates = [];
+    var back = 4;
+    for (var i = 0; i < 16; i++) {
+      fillDates.push(addDays(today, -back));
+      back += 12;
+    }
+    // 과거 → 최신 순으로 정렬
+    fillDates.reverse();
+    var stations = ['GS칼텍스 셀프', 'S-OIL 셀프', 'SK엔크린', '현대오일뱅크'];
+    var stepBack = [225, 230, 220, 235, 228, 222, 232, 226, 221, 234, 229, 223, 231, 227, 224];
+    var effFactors = [12.3, 12.6, 13.0, 12.7, 12.2, 11.9, 12.1, 12.4, 12.8, 13.1, 12.9, 12.5, 12.3, 12.1, 12.2, 12.5];
+    // 누적 거리 역산
+    var odos = [odo];
+    for (var j = 0; j < fillDates.length - 1; j++) odos.unshift(odos[0] - stepBack[j % stepBack.length]);
+    for (var f = 0; f < fillDates.length; f++) {
+      var delta = f === 0 ? 0 : odos[f] - odos[f - 1];
+      var liters = f === 0 ? 40.0 : Math.round((delta / effFactors[f % effFactors.length]) * 10) / 10;
+      var unitPrice = [1655, 1690, 1720, 1675, 1645, 1698, 1710, 1660][f % 8];
+      if (f === 0) liters = 38.0;
+      var amount = Math.round(unitPrice * liters);
+      var logId = 'fuel-' + uid();
+      var fl = {
+        id: logId, date: fillDates[f], odometer: odos[f], amount: amount, unitPrice: unitPrice, liters: liters,
+        fullTank: true, memo: stations[f % stations.length], txId: null
+      };
+      fuelLogs.push(fl);
+      if (monthKeyOf(fillDates[f]) === prevKey || monthKeyOf(fillDates[f]) === curKey) {
+        var ftx = addTx({ date: fillDates[f], time: '07:40', amount: amount, category: '교통/차량', payment: 'credit', memo: '주유 · ' + fl.memo, source: 'car', carKind: 'fuel', refId: logId });
+        fl.txId = ftx.id;
+      } else {
+        // 과거 달 주유도 가계부에 기록 (월별 추이 일관성)
+        var ftx2 = addTx({ date: fillDates[f], time: '07:40', amount: amount, category: '교통/차량', payment: 'credit', memo: '주유 · ' + fl.memo, source: 'car', carKind: 'fuel', refId: logId });
+        fl.txId = ftx2.id;
+      }
+    }
+
+    /* --- 정비·세차·통행료 등 --- */
+    function addService(o) {
+      var sv = {
+        id: 'svc-' + uid(), kind: o.kind, item: o.item, date: o.date, odometer: o.odometer || 0,
+        amount: o.amount, payment: o.payment || 'credit', memo: o.memo || '', txId: null, consumableId: o.consumableId || null
+      };
+      var tx = addTx({
+        date: sv.date, time: o.time || '11:00', amount: sv.amount, category: '교통/차량', payment: sv.payment,
+        memo: sv.item + (sv.memo ? ' · ' + sv.memo : ''), source: 'car', carKind: sv.kind, refId: sv.id
+      });
+      sv.txId = tx.id;
+      services.push(sv);
+      return sv;
+    }
+    addService({ kind: 'maintenance', item: '엔진오일 교환', date: prev(20), odometer: 119860, amount: 78000, payment: 'credit', memo: '합성유 교체', time: '11:00' });
+    addService({ kind: 'wash', item: '셀프 세차', date: D(8), odometer: 120050, amount: 15000, payment: 'debit', memo: '광복동 셀프세차장', time: '10:20' });
+    addService({ kind: 'toll', item: '하이패스 충전', date: D(11), odometer: 0, amount: 8200, payment: 'credit', memo: '하이패스', time: '08:10' });
+    addService({ kind: 'parking', item: '광복점 주차', date: D(16), odometer: 0, amount: 3000, payment: 'cash', memo: '근무지 주차', time: '20:10' });
+
+    /* 소모품 (오늘 기준 상대 날짜) */
+    function cons(name, lastKm, agoDays) {
+      var c = s.car.consumables.filter(function (x) { return x.name === name; })[0];
+      if (c) { c.lastKm = lastKm; c.lastDate = addDays(today, -agoDays); }
+      return c;
+    }
+    cons('엔진오일 · 오일필터', 119860, 28);
+    cons('에어컨 필터', 118000, 190);
+    cons('타이어 위치교환', 112000, 69);
+    cons('타이어 교체', 75000, 1300);
+    cons('브레이크 패드', 82000, 1287);
+    cons('와이퍼', 114000, 340);
+    cons('배터리', 98000, 1008);
+    cons('미션오일', 85000, 838);
+
+    /* --- 지난달 내역 --- */
+    addTx({ type: 'income', date: prev(10), time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '11월 급여' });
+    addTx({ type: 'income', date: prev(15), time: '13:00', amount: 60000, category: '중고판매', payment: 'account', memo: '중고 책 판매' });
+    addTx({ date: prev(1), time: '09:05', amount: 128000, category: '주거/통신', payment: 'account', memo: '10월 관리비' });
+    addTx({ date: prev(3), time: '18:00', amount: 82000, category: '마트', payment: 'credit', memo: '주간 장보기' });
+    addTx({ date: prev(4), time: '08:00', amount: 8000, category: '식비', payment: 'debit', memo: '편의점' });
+    addTx({ date: prev(6), time: '10:30', amount: 4800, category: '카페', payment: 'credit', memo: '커피' });
+    addTx({ date: prev(7), time: '19:30', amount: 32000, category: '외식', payment: 'credit', memo: '외식' });
+    addTx({ date: prev(8), time: '20:00', amount: 55000, category: '쇼핑', payment: 'credit', memo: '겨울 니트' });
+    addTx({ date: prev(9), time: '14:00', amount: 22000, category: '문화', payment: 'debit', memo: '영화·팝콘' });
+    addTx({ date: prev(11), time: '12:00', amount: 25000, category: '식비', payment: 'debit', memo: '식자재' });
+    addTx({ date: prev(12), time: '10:40', amount: 9500, category: '카페', payment: 'credit', memo: '커피·스콘' });
+    addTx({ date: prev(13), time: '19:00', amount: 45000, category: '외식', payment: 'credit', memo: '가족 외식' });
+    addTx({ date: prev(14), time: '17:00', amount: 96000, category: '마트', payment: 'credit', memo: '월간 장보기' });
+    addTx({ date: prev(15), time: '08:30', amount: 30000, category: '교통/차량', payment: 'debit', memo: '교통카드 충전' });
+    addTx({ date: prev(16), time: '11:00', amount: 15000, category: '건강', payment: 'cash', memo: '약국' });
+    addTx({ date: prev(17), time: '21:00', amount: 62000, category: '쇼핑', payment: 'credit', memo: '생활용품' });
+    addTx({ date: prev(18), time: '12:30', amount: 28000, category: '외식', payment: 'credit', memo: '점심 모임' });
+    addTx({ date: prev(19), time: '10:30', amount: 9000, category: '카페', payment: 'credit', memo: '커피' });
+    addTx({ date: prev(21), time: '19:00', amount: 12000, category: '식비', payment: 'debit', memo: '편의점' });
+    addTx({ date: prev(22), time: '19:30', amount: 25000, category: '외식', payment: 'credit', memo: '치킨' });
+    addTx({ date: prev(23), time: '16:00', amount: 68000, category: '마트', payment: 'credit', memo: '주말 장보기' });
+    addTx({ date: prev(24), time: '10:30', amount: 5000, category: '카페', payment: 'credit', memo: '커피' });
+    addTx({ date: prev(26), time: '10:00', amount: 22000, category: '주거/통신', payment: 'account', memo: '전기요금' });
+    addTx({ date: prev(27), time: '12:00', amount: 18000, category: '식비', payment: 'debit', memo: '식자재' });
+    addTx({ date: prev(29), time: '15:00', amount: 30000, category: '문화', payment: 'credit', memo: '공연 관람' });
+    addTx({ date: prev(30), time: '10:30', amount: 10000, category: '카페', payment: 'credit', memo: '커피' });
+
+    /* --- 예산 --- */
+    s.budgets = {
+      '식비': 300000, '외식': 200000, '카페': 80000, '마트': 200000, '교통/차량': 350000,
+      '주거/통신': 900000, '쇼핑': 150000, '건강': 60000, '문화': 100000
+    };
+
+    /* --- 차 프로필 --- */
+    s.car.model = '현대 쏘나타 디 엣지';
+    s.car.plate = '부산 12가 3456';
+    s.car.fuelType = 'gasoline';
+    s.car.odometer = odo;
+    s.car.tireSpec = '235/45R18 98V';
+    s.car.insuranceEnd = insEnd;
+    s.car.insuranceCompany = '삼성화재';
+    s.car.memo = '엔진오일은 합성유로 교체';
+    s.car.fuelLogs = fuelLogs;
+    s.car.services = services;
+
+    s.recurring = rec;
+    s.transactions = s.transactions;
+    return s;
+  }
+
+  window.MoneyData = {
+    U: U, CATEGORIES: CATEGORIES, PAYMENTS: PAYMENTS, FUEL_TYPES: FUEL_TYPES,
+    SERVICE_KINDS: SERVICE_KINDS, RECURRING_TYPES: RECURRING_TYPES,
+    DEFAULT_CONSUMABLES: DEFAULT_CONSUMABLES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES,
+    TYPE_LABEL: TYPE_LABEL,
+    catInfo: catInfo, payInfo: payInfo, fuelInfo: fuelInfo,
+    serviceKindInfo: serviceKindInfo, recurringTypeInfo: recurringTypeInfo,
+    freshState: freshState, buildDemoData: buildDemoData
+  };
+})();

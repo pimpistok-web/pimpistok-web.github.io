@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>스마트 가계부 · 차계부 올인원</title>
+<meta name="description" content="가계부와 차계부가 100% 자동 연동되는 개인용 모바일 PWA. 3초 빠른 입력·카드 할부·달력·카테고리 예산·고정지출 알림·주유 실연비·소모품 교체 게이지·리포트·CSV/JSON 백업까지." />
+<meta name="theme-color" content="#f3f6fb" id="metaTheme" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="스마트 가계부" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="stylesheet" href="assets/style.css" />
+<script>
+  /* 첫 페인트 전에 저장된 테마를 적용해 깜빡임을 막습니다. */
+  (function () {
+    try {
+      var raw = localStorage.getItem('moneyapp.v1');
+      var th = raw ? JSON.parse(raw).settings.theme : null;
+      if (th === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ══════════════ 상단바 ══════════════ -->
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="assets/icons/favicon-64.png" width="34" height="34" alt="앱 아이콘" />
+      <div class="brand-txt">
+        <h1>스마트 가계부 <span>· 차계부</span></h1>
+        <p id="todayLabel">—</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="bellBtn" class="icon-btn" type="button" data-action="open-alerts" aria-label="다가오는 결제 알림" title="다가오는 결제 알림">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+        <span id="bellBadge" class="bell-badge hidden">0</span>
+      </button>
+      <button id="topQuickBtn" class="btn btn-primary btn-quick" type="button" data-action="open-quick">＋ <span>빠른 입력</span></button>
+      <button id="themeBtn" class="icon-btn" type="button" data-action="toggle-theme" aria-label="다크/라이트 모드 전환" title="다크/라이트 모드">
+        <svg class="ic-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
+        <svg class="ic-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 14.4A8.4 8.4 0 1 1 9.6 4a6.8 6.8 0 0 0 10.4 10.4z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- 데스크톱 사이드 내비 -->
+    <aside class="sidenav" aria-label="주요 메뉴">
+      <button class="side-item active" type="button" data-view="home"><span class="si-ico">🏠</span><span>홈</span></button>
+      <button class="side-item" type="button" data-view="ledger"><span class="si-ico">📅</span><span>가계부</span></button>
+      <button class="side-item" type="button" data-view="car"><span class="si-ico">🚗</span><span>차계부</span></button>
+      <button class="side-item" type="button" data-view="report"><span class="si-ico">📊</span><span>리포트</span></button>
+      <button class="side-item" type="button" data-view="settings"><span class="si-ico">⚙️</span><span>설정 · 백업</span></button>
+      <div class="side-tip">
+        <b>🔒 100% 로컬 저장</b>
+        <span>모든 기록은 이 기기 브라우저 안에만 저장되고 오프라인에서도 열려요.</span>
+      </div>
+    </aside>
+
+    <main class="content" id="content">
+
+      <!-- ══════════════ 🏠 홈 ══════════════ -->
+      <section id="view-home" class="view active" aria-label="홈">
+        <div id="demoBanner" class="demo-banner hidden"></div>
+        <div class="month-bar" id="homeMonthBar"></div>
+        <div id="homeHero"></div>
+        <div id="homeTemplates" class="tpl-home"></div>
+        <div class="home-grid">
+          <div id="homeAlerts" class="h-col"></div>
+          <div id="homeBudget" class="h-col"></div>
+          <div id="homeCar" class="h-col"></div>
+          <div id="homeRecent" class="h-col"></div>
+        </div>
+      </section>
+
+      <!-- ══════════════ 📅 가계부 (달력·예산) ══════════════ -->
+      <section id="view-ledger" class="view" aria-label="가계부 달력과 예산">
+        <div class="month-bar" id="ledgerMonthBar"></div>
+        <div id="ledgerSummary" class="stat-strip cols-3"></div>
+        <div class="ledger-top">
+          <div class="card calendar-card">
+            <div class="cal-head">
+              <div class="cal-title">📅 월간 달력</div>
+              <div class="cal-legend"><span class="lg inc">+수입</span><span class="lg exp">−지출</span></div>
+            </div>
+            <div class="cal-weekdays" aria-hidden="true">
+              <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+            </div>
+            <div id="calendarGrid" class="cal-grid"></div>
+          </div>
+          <div class="ledger-side">
+            <div id="dayPanel" class="card day-panel"></div>
+            <div id="budgetCard" class="card"></div>
+            <div id="forecastCard" class="card"></div>
+          </div>
+        </div>
+        <div id="recurringCard" class="card"></div>
+        <div id="monthListCard" class="card"></div>
+      </section>
+
+      <!-- ══════════════ 🚗 차계부 ══════════════ -->
+      <section id="view-car" class="view" aria-label="차계부">
+        <div id="carProfileCard" class="card car-hero"></div>
+        <div id="carStats" class="stat-strip"></div>
+        <div class="seg car-seg" id="carSeg" role="tablist" aria-label="차계부 항목">
+          <button class="seg-btn active" type="button" role="tab" data-car-tab="fuel">⛽ 주유·충전</button>
+          <button class="seg-btn" type="button" role="tab" data-car-tab="service">🔧 정비·기타</button>
+          <button class="seg-btn" type="button" role="tab" data-car-tab="consum">🔩 소모품 게이지</button>
+        </div>
+        <div id="carTabBody"></div>
+      </section>
+
+      <!-- ══════════════ 📊 리포트 ══════════════ -->
+      <section id="view-report" class="view" aria-label="리포트">
+        <div class="month-bar" id="reportMonthBar"></div>
+        <div id="reportCompare"></div>
+        <div class="report-grid">
+          <div class="card" id="reportDonutCard"></div>
+          <div class="card" id="reportCatCard"></div>
+          <div class="card" id="reportDailyCard"></div>
+          <div class="card" id="reportFuelCard"></div>
+        </div>
+      </section>
+
+      <!-- ══════════════ ⚙️ 설정 · 백업 ══════════════ -->
+      <section id="view-settings" class="view" aria-label="설정과 백업">
+        <div id="settingsTheme" class="card"></div>
+        <div id="settingsAlerts" class="card"></div>
+        <div id="settingsTemplates" class="card"></div>
+        <div id="settingsData" class="card"></div>
+        <div id="settingsAbout" class="card about-card"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ══════════════ 모바일 하단 탭바 ══════════════ -->
+  <nav class="tabbar" aria-label="하단 메뉴">
+    <button class="tab active" type="button" data-view="home">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+      <span>홈</span>
+    </button>
+    <button class="tab" type="button" data-view="ledger">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.8v3.4M16 2.8v3.4"/></svg>
+      <span>가계부</span>
+    </button>
+    <button class="tab" type="button" data-view="car">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5v-4l2-5.2a1.5 1.5 0 0 1 1.4-1h8.2a1.5 1.5 0 0 1 1.4 1l2 5.2v4"/><path d="M3.5 16.5h17v2.8a.7.7 0 0 1-.7.7h-1.3a.7.7 0 0 1-.7-.7v-1H6.2v1a.7.7 0 0 1-.7.7H4.2a.7.7 0 0 1-.7-.7z"/><circle cx="7.5" cy="13.8" r="1"/><circle cx="16.5" cy="9.2" r="1.2"/></svg>
+      <span>차계부</span>
+    </button>
+    <button class="tab" type="button" data-view="report">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>리포트</span>
+    </button>
+    <button class="tab" type="button" data-view="settings">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>설정</span>
+    </button>
+  </nav>
+
+  <!-- 플로팅 추가 버튼 -->
+  <button id="fab" class="fab" type="button" data-action="open-quick" aria-label="빠른 입력 열기">＋</button>
+
+  <!-- ══════════════ ⚡ 빠른 입력 시트 ══════════════ -->
+  <div id="sheetOverlay" class="overlay hidden">
+    <div class="sheet" id="quickSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="sheetTitle">⚡ 빠른 입력</h2>
+        <button class="icon-btn" type="button" data-action="sheet-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div id="sheetTemplatesWrap">
+          <div class="mini-label">자주 쓰는 내역 · 원클릭</div>
+          <div id="sheetTemplates" class="tpl-row"></div>
+        </div>
+
+        <div class="seg type-seg" id="sheetTypeSeg" role="tablist" aria-label="입출금 구분">
+          <button class="seg-btn active" type="button" data-type="expense">💸 지출</button>
+          <button class="seg-btn" type="button" data-type="income">💰 수입</button>
+          <button class="seg-btn" type="button" data-type="transfer">🔁 이체</button>
+        </div>
+
+        <div class="amount-wrap">
+          <label class="sr-only" for="sheetAmount">금액</label>
+          <input id="sheetAmount" class="amount-input" type="text" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="금액 입력" />
+          <span class="amount-unit">원</span>
+        </div>
+        <div class="quick-amt-row">
+          <button type="button" class="qamt" data-add-amt="1000">+1천</button>
+          <button type="button" class="qamt" data-add-amt="5000">+5천</button>
+          <button type="button" class="qamt" data-add-amt="10000">+1만</button>
+          <button type="button" class="qamt" data-add-amt="50000">+5만</button>
+          <button type="button" class="qamt" data-add-amt="100000">+10만</button>
+          <button type="button" class="qamt qamt-key" id="keypadToggle" data-action="toggle-keypad">🔢 키패드</button>
+        </div>
+        <div id="sheetKeypad" class="keypad hidden" aria-label="숫자 키패드">
+          <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+          <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+          <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+          <button type="button" data-key="00">00</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="한 글자 지우기">⌫</button>
+        </div>
+
+        <div class="mini-label">카테고리</div>
+        <div id="sheetCats" class="cat-grid" role="group" aria-label="카테고리 선택"></div>
+
+        <div class="mini-label">결제수단</div>
+        <div id="sheetPays" class="pay-grid" role="group" aria-label="결제수단 선택"></div>
+
+        <div class="row-2">
+          <div>
+            <label class="mini-label" for="sheetDate">날짜</label>
+            <input type="date" id="sheetDate" class="input" />
+          </div>
+          <div>
+            <label class="mini-label" for="sheetTime">시간</label>
+            <input type="time" id="sheetTime" class="input" />
+          </div>
+        </div>
+
+        <div id="sheetInstallRow" class="install-row">
+          <label class="mini-label" for="sheetInstallment">💳 카드 할부</label>
+          <select id="sheetInstallment" class="input"></select>
+          <p class="hint" id="sheetInstallHint"></p>
+        </div>
+
+        <div class="memo-row">
+          <div class="memo-field">
+            <label class="sr-only" for="sheetMemo">메모</label>
+            <input id="sheetMemo" class="input" type="text" placeholder="메모 (예: 점심 김치찌개)" maxlength="60" />
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" id="saveTemplateBtn" data-action="save-template" title="현재 내용을 자주 쓰는 내역으로 저장">⭐ 저장</button>
+        </div>
+        <p id="sheetEditNote" class="hint hidden"></p>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn btn-ghost" data-action="sheet-close">취소</button>
+        <button type="button" id="sheetSaveBtn" class="btn btn-primary btn-save" data-action="sheet-save">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ 공용 모달 ══════════════ -->
+  <div id="modalOverlay" class="overlay hidden">
+    <div id="modalCard" class="modal-card" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- ══════════════ 토스트 ══════════════ -->
+  <div id="toast" class="toast hidden" role="status">
+    <span id="toastMsg"></span>
+    <button id="toastAction" type="button" class="toast-act hidden"></button>
+  </div>
+
+  <input type="file" id="restoreFile" accept="application/json,.json" hidden />
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/charts.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
