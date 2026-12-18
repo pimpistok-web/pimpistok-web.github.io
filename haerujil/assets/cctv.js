@@ -491,6 +491,12 @@
       "&type=cctv&kor_nm=" + encodeURIComponent(k.n || "");
     return URLS.kmaDetail + "?" + q;
   }
+  /* 기상청 API가 주는 img_file(경로 또는 전체 URL)을 실제 사진 주소로 */
+  function kmaImageUrl(file) {
+    if (!file) return "";
+    if (/^https?:\/\//i.test(file)) return file;
+    return "https://marine.kma.go.kr" + (file.charAt(0) === "/" ? "" : "/") + file;
+  }
   function khoaUrl(code) { return URLS.khoaSeafog + code; }
   function kbsUrl(id) { return URLS.kbs + encodeURIComponent(id); }
   function knpsUrl(id) { return URLS.knps + encodeURIComponent(id) + ".do"; }
@@ -615,7 +621,7 @@
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
     var dist = it.km == null ? "" : (it.acc ? "~" : "") + fmtKm(it.km);
     var sub = [meta.label, it.sub, meta.mode].filter(Boolean).join(" · ");
-    var go = it.src === "coast" ? "바로보기 ›" : "열기 ›";
+    var go = (it.src === "coast" || it.src === "kma") ? "바로보기 ›" : "열기 ›";
     return '<a class="cctv-row" data-src="' + esc(it.src) + '"' +
       (it.kma ? ' data-kmastn="' + esc(it.kma.stn) + '"' : '') +
       (it.jejuName ? ' data-jeju="' + esc(it.jejuName) + '"' : '') +
@@ -802,6 +808,8 @@
         ui.query = search.value;
         ui.limit = 0;
         renderBody(spot);
+        var l = $("#cctvList");
+        if (l) l.scrollTop = 0;
       });
     }
     $$("#cctvProviders .cctv-prov-chip").forEach(function (b) {
@@ -844,36 +852,32 @@
         toast("목록형입니다. 열린 페이지 목록에서 ‘" + a.dataset.jeju + "’" + josa(a.dataset.jeju, "을", "를") + " 한 번 더 눌러 주세요.");
       });
     });
+    /* 기상청 CCTV: 새 창·메인 페이지 이동 대신 앱 안 뷰어에서 바로 최신 사진을 띄웁니다.
+       (사진 경로를 아직 못 받았거나 그 지점 사진이 없어도 marine.kma.go.kr 메인으로 보내지 않음) */
     $$("#cctvBody .cctv-row[data-src='kma']").forEach(function (a) {
       a.addEventListener("click", function (e) {
-        var href = a.getAttribute("href") || "";
-        if (/[?&]file=[^&]+/.test(href)) return;      /* 최근 사진 경로를 이미 붙였으면 그대로 새 창에 연다 */
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
         e.preventDefault();
         var stn = a.getAttribute("data-kmastn");
         var k = kmaByStn[stn];
         if (!k) return;
-        var win = window.open("", "_blank");
-        toast("기상청 최신 사진을 불러오는 중…");
-        kmaFetch(k).then(function (file) {
-          var u = file ? kmaDetailUrl(k, file) : URLS.kma;
-          if (win && !win.closed) { try { win.opener = null; } catch (err) { /* noop */ } win.location.href = u; }
-          else window.open(u, "_blank");
-          if (!file) toast("최신 사진을 불러오지 못해 기상청 해양포털을 엽니다.");
-        });
+        openKmaViewer(k);
       });
     });
   }
 
-  /* 기상청 최근 사진 경로(img_file) 조회 — CORS 허용 확인(2026-12-18) */
-  function kmaFetch(k) {
-    if (Object.prototype.hasOwnProperty.call(kmaCache, k.stn)) return Promise.resolve(kmaCache[k.stn]);
+  /* 기상청 최근 사진 경로(img_file) 조회 — CORS 허용 확인(2026-12-18)
+     사진이 없는 응답(9003)은 캐시하지 않아 새로고침 때 다시 확인합니다. */
+  function kmaFetch(k, force) {
+    if (!force && kmaCache[k.stn]) return Promise.resolve(kmaCache[k.stn]);
     var url = URLS.kmaImg + "?stn_id=" + encodeURIComponent(k.stn) +
-      (k.eng ? "&eng_cd=" + encodeURIComponent(k.eng) : "");
+      (k.eng ? "&eng_cd=" + encodeURIComponent(k.eng) : "") +
+      "&_=" + Date.now();
     if (typeof fetch !== "function") return Promise.resolve(null);
     return fetch(url, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
       var f = d && d.data && d.data.img_file;
-      kmaCache[k.stn] = f || null;
-      return kmaCache[k.stn];
+      if (f) kmaCache[k.stn] = f; else delete kmaCache[k.stn];
+      return f || null;
     }).catch(function () { return null; });
   }
 
@@ -913,8 +917,8 @@
     });
   }
 
-  /* ---------------- 연안포털 실시간 사진 뷰어 ---------------- */
-  var viewer = { code: null, cam: 0, timer: null, fallback: false, token: 0 };
+  /* ---------------- 실시간 사진 뷰어 (연안포털 4초 갱신 · 기상청 최근 사진) ---------------- */
+  var viewer = { kind: null, code: null, cam: 0, timer: null, fallback: false, token: 0, kma: null };
 
   function beachByCode(code) {
     for (var i = 0; i < BEACHES.length; i++) if (BEACHES[i].code === Number(code)) return BEACHES[i];
@@ -961,6 +965,9 @@
     if (!b) return;
     var v = $("#cctvViewer");
     if (!v) return;
+    if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    viewer.kind = "coast";
+    viewer.kma = null;
     viewer.code = b.code;
     viewer.cam = cam == null ? 0 : cam;
     viewer.fallback = false;
@@ -972,7 +979,7 @@
     viewerMsg("최신 사진 불러오는 중…");
 
     var portal = $("#cctvViewerPortal");
-    if (portal) portal.href = beachUrl(b.code);
+    if (portal) { portal.href = beachUrl(b.code); portal.textContent = "연안포털에서 열기 ›"; }
 
     var camsBox = $("#cctvViewerCams");
     if (camsBox) {
@@ -1012,9 +1019,119 @@
     if (v) v.hidden = true;
     if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
     viewer.token++;
+    viewer.kind = null;
+    viewer.kma = null;
     var img = $("#cctvViewerImg");
     if (img) { img.hidden = true; img.removeAttribute("src"); }
     if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvViewer");
+  }
+
+  /* ---- 기상청 해양 CCTV: 앱 안 뷰어에서 최근 사진(약 10분 간격)을 바로 표시 ---- */
+  function openKmaViewer(k) {
+    var v = $("#cctvViewer");
+    if (!v || !k) return;
+    if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    viewer.kind = "kma";
+    viewer.kma = k;
+    viewer.code = null;
+    viewer.fallback = false;
+
+    var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub"), img = $("#cctvViewerImg");
+    if (title) title.textContent = "📷 " + k.n + " 기상청 최근 사진";
+    if (sub) sub.textContent = [regionOf(k), "해양기상기후정보포털 · 최근 사진(약 10분 간격)"].filter(Boolean).join(" · ");
+    if (img) { img.alt = k.n + " 기상청 CCTV 최근 사진"; img.removeAttribute("src"); img.hidden = true; }
+    var camsBox = $("#cctvViewerCams");
+    if (camsBox) { camsBox.innerHTML = ""; camsBox.hidden = true; }
+    var portal = $("#cctvViewerPortal");
+    if (portal) { portal.href = kmaDetailUrl(k, kmaFileOf(k)); portal.textContent = "기상청에서 열기 ›"; }
+    viewerMsg("기상청 최신 사진 불러오는 중…");
+
+    v.hidden = false;
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvViewer", function (fromPop) { closeCoastViewer(fromPop); });
+    loadKmaFrame(k, false);
+  }
+
+  function kmaNearbyList(k) {
+    var list = [];
+    for (var i = 0; i < KMA.length; i++) {
+      var o = KMA[i];
+      if (o.stn === k.stn || !isFinite(o.lat) || !isFinite(o.lon)) continue;
+      var km = haversine(k.lat, k.lon, o.lat, o.lon);
+      if (km <= 30) list.push({ k: o, km: km });
+    }
+    list.sort(function (a, b) { return a.km - b.km; });
+    return list.slice(0, 4);
+  }
+
+  function showKmaPhoto(k, file, token, alt) {
+    if (token !== viewer.token || viewer.kind !== "kma") return;
+    var img = $("#cctvViewerImg");
+    if (!img) return;
+    var base = kmaImageUrl(file);
+    if (!base) { showKmaEmpty(alt ? alt.forK : k, token); return; }
+    var url = base + (base.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now();
+    var loader = new Image();
+    loader.onload = function () {
+      if (token !== viewer.token || viewer.kind !== "kma") return;
+      img.src = url;
+      img.hidden = false;
+      viewerMsg("");
+      var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub"), portal = $("#cctvViewerPortal");
+      if (alt) {
+        if (title) title.textContent = "📷 " + alt.forK.n + " · 인근 기상청 사진";
+        if (sub) sub.textContent = "가장 가까운 기상청 ‘" + alt.k.n + "’ 지점 " + fmtKm(alt.km) +
+          " · " + alt.forK.n + " 사진은 지금 기상청에서 제공되지 않음 · 약 10분 간격";
+        if (portal) { portal.href = kmaDetailUrl(alt.k, alt.file); portal.textContent = "기상청에서 열기 ›"; }
+      } else {
+        if (title) title.textContent = "📷 " + k.n + " 기상청 최근 사진";
+        if (sub) sub.textContent = [regionOf(k), "해양기상기후정보포털 · 최근 사진(약 10분 간격)"].filter(Boolean).join(" · ");
+        if (portal) { portal.href = kmaDetailUrl(k, file); portal.textContent = "기상청에서 열기 ›"; }
+        updateKmaAnchors(k.stn, file);
+      }
+    };
+    loader.onerror = function () {
+      if (token !== viewer.token || viewer.kind !== "kma") return;
+      viewerMsg("사진을 불러오지 못했어요. 잠시 뒤 새로고침하거나 ‘기상청에서 열기’로 상세 페이지를 확인해 주세요.");
+    };
+    loader.src = url;
+  }
+
+  function showKmaEmpty(k, token) {
+    if (token !== viewer.token || viewer.kind !== "kma") return;
+    var img = $("#cctvViewerImg");
+    if (img) { img.hidden = true; img.removeAttribute("src"); }
+    viewerMsg("‘" + k.n + "’의 최근 사진이 지금은 기상청에서 제공되지 않아요.\n잠시 뒤 새로고침하거나 ‘기상청에서 열기’로 상세 페이지를 확인해 주세요.");
+    var portal = $("#cctvViewerPortal");
+    if (portal) { portal.href = kmaDetailUrl(k, null); portal.textContent = "기상청에서 열기 ›"; }
+  }
+
+  function tryKmaNearby(k, token) {
+    var cand = kmaNearbyList(k), i = 0;
+    function next() {
+      if (token !== viewer.token || viewer.kind !== "kma") return;
+      if (i >= cand.length) { showKmaEmpty(k, token); return; }
+      var c = cand[i++];
+      kmaFetch(c.k).then(function (f) {
+        if (token !== viewer.token || viewer.kind !== "kma") return;
+        if (f) showKmaPhoto(c.k, f, token, { k: c.k, km: c.km, file: f, forK: k });
+        else next();
+      });
+    }
+    next();
+  }
+
+  function loadKmaFrame(k, force) {
+    var token = ++viewer.token;
+    var img = $("#cctvViewerImg");
+    if (img) { img.hidden = true; img.removeAttribute("src"); }
+    viewerMsg("기상청 최신 사진 불러오는 중…");
+    var portal = $("#cctvViewerPortal");
+    if (portal) { portal.href = kmaDetailUrl(k, kmaFileOf(k)); portal.textContent = "기상청에서 열기 ›"; }
+    kmaFetch(k, force).then(function (file) {
+      if (token !== viewer.token || viewer.kind !== "kma") return;
+      if (file) showKmaPhoto(k, file, token, null);
+      else tryKmaNearby(k, token);
+    });
   }
 
   /* ---------------- sheet ---------------- */
@@ -1023,7 +1140,7 @@
   function closeSheet(fromPop) {
     closeCoastViewer();
     var sheet = $("#cctvSheet");
-    if (sheet) sheet.hidden = true;
+    if (sheet) { sheet.hidden = true; sheet.classList.remove("kb-open"); }
     document.body.style.overflow = "";
     current = null;
     ui.tab = "near"; ui.coastRegion = ""; ui.limit = 0; ui.query = "";
@@ -1070,6 +1187,7 @@
 
     sheet.hidden = false;
     document.body.style.overflow = "hidden";
+    syncViewport();
     if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvSheet", closeSheet);
   }
 
@@ -1084,12 +1202,56 @@
     var vc = $("#cctvViewerClose");
     if (vc) vc.onclick = function () { closeCoastViewer(); };
     var vr = $("#cctvViewerReload");
-    if (vr) vr.onclick = function () { viewer.fallback = false; viewerMsg("최신 사진 불러오는 중…"); loadCoastFrame(); };
+    if (vr) vr.onclick = function () {
+      if (viewer.kind === "kma" && viewer.kma) { loadKmaFrame(viewer.kma, true); return; }
+      viewer.fallback = false; viewerMsg("최신 사진 불러오는 중…"); loadCoastFrame();
+    };
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
       if (v && !v.hidden) { closeCoastViewer(); return; }
       if (sheet && !sheet.hidden) closeSheet();
     });
+
+    /* 모바일 소프트 키보드: visualViewport 높이에 시트를 맞춰 검색창·결과가 키보드에 가리지 않게 함 */
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", scheduleViewportSync);
+      window.visualViewport.addEventListener("scroll", scheduleViewportSync);
+    }
+    window.addEventListener("resize", scheduleViewportSync);
+    window.addEventListener("orientationchange", scheduleViewportSync);
+    document.addEventListener("focusin", function (e) {
+      if (e.target && e.target.id === "cctvSearch") scheduleViewportSync();
+    });
+    document.addEventListener("focusout", function (e) {
+      if (e.target && e.target.id === "cctvSearch") scheduleViewportSync();
+    });
+  }
+
+  var vvTimers = [];
+  function scheduleViewportSync() {
+    for (var i = 0; i < vvTimers.length; i++) clearTimeout(vvTimers[i]);
+    vvTimers = [];
+    syncViewport();
+    [60, 180, 350].forEach(function (ms) { vvTimers.push(setTimeout(syncViewport, ms)); });
+  }
+
+  function syncViewport() {
+    var root = document.documentElement;
+    var vv = window.visualViewport;
+    var full = window.innerHeight || root.clientHeight || 0;
+    var h = vv ? vv.height : full;
+    var top = vv ? vv.offsetTop : 0;
+    if (!h || !isFinite(h)) return;
+    root.style.setProperty("--vvh", Math.round(h) + "px");
+    root.style.setProperty("--vvtop", Math.max(0, Math.round(top || 0)) + "px");
+    var sheet = $("#cctvSheet");
+    if (!sheet) return;
+    if (sheet.hidden) { sheet.classList.remove("kb-open"); return; }
+    var focused = document.activeElement && document.activeElement.id === "cctvSearch";
+    var shrunk = !!(vv && full && full - h > 100);
+    var shortVp = h < 560;
+    var kb = shrunk || shortVp || !!(focused && window.innerWidth <= 700 && h < 640);
+    sheet.classList.toggle("kb-open", kb);
   }
 
   window.HJ_CCTV = {

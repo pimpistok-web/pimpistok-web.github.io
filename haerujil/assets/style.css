@@ -972,3 +972,51 @@ select {
     padding-right: max(16px, calc(50vw - 430px));
   }
 }
+
+/* ---------------- 인근 CCTV 시트: 모바일 키보드 대응 ----------------
+   소프트 키보드가 올라오면 visualViewport 높이(--vvh)와 위쪽 위치(--vvtop)에
+   시트를 맞춥니다. 키보드가 있는 동안에는 시트를 화면 위쪽에 붙이고,
+   제목·검색창은 고정한 채 결과 목록만 안에서 스크롤되게 합니다. */
+#cctvSheet {
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch;
+  top: var(--vvtop, 0px); bottom: auto; height: var(--vvh, 100dvh);
+  padding: 0; overflow: hidden;
+}
+#cctvSheet .sheet {
+  width: 100%; max-height: 88%; overflow: hidden;
+  display: flex; flex-direction: column;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+#cctvSheet .sheet > .card-head { flex: 0 0 auto; }
+#cctvSheet .cctv-live { flex: 0 0 auto; }
+#cctvSheet .cctv-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+#cctvSheet .cctv-foot { flex: 0 0 auto; }
+#cctvSheet .cctv-tools {
+  position: sticky; top: 0; z-index: 4;
+  background: var(--surface); padding: 2px 0 6px;
+}
+#cctvSheet.kb-open {
+  justify-content: flex-start;
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+#cctvSheet.kb-open .sheet {
+  max-height: calc(var(--vvh, 100dvh) - 20px);
+  border-radius: 20px;
+}
+@media (max-height: 560px) {
+  #cctvSheet {
+    justify-content: flex-start;
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  #cctvSheet .sheet { max-height: calc(var(--vvh, 100dvh) - 20px); border-radius: 20px; }
+}
+@media (min-width: 700px) {
+  #cctvSheet { justify-content: center; align-items: center; }
+  #cctvSheet .sheet { width: 520px; max-height: 88%; }
+  #cctvSheet.kb-open { justify-content: flex-start; }
+  #cctvSheet.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 20px); }
+}
+.cctv-viewer-msg { white-space: pre-line; }
