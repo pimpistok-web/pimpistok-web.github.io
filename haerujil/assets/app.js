@@ -815,9 +815,26 @@
 
   var SUGGEST_PREVIEW = 10;
 
+  /* 검색 결과 목록(#suggest) 탭 처리
+     - 목록은 원격 지오코딩 응답이 늦게 오면 innerHTML을 통째로 갈아 끼웁니다.
+       손가락이 버튼을 누르고 있는 순간에 다시 그려지면 그 버튼이 DOM에서 사라져
+       Android Chrome이 click을 보내지 않아 탭이 통째로 씹혔습니다(‘강구→강항’ 제보).
+     - 그래서 ① 손가락/포인터가 목록 위에 있는 동안에는 다시 그리기를 미뤄 두고
+       ② pointerdown에서 누른 항목을 기억했다가 pointerup에서 바로 선택하며
+       ③ 뒤따라오는 click은 한 번만 처리합니다(두 번 선택 방지).
+     - 항목을 고르면 검색창 입력 대기 타이머도 취소해, 곧바로 뜨는 옛 검색 결과가
+       드롭다운을 다시 열지 않게 합니다. */
+  var suggestView = { shown: [], items: null, opts: null };
+  var suggestPress = null;      /* { id, x, y, t, kind, index, more } */
+  var suggestPending = null;    /* { items, opts } — 누르는 동안 미뤄 둔 렌더 */
+  var suggestLastCommit = 0;
+
   function renderSuggest(items, opts) {
     opts = opts || {};
     var box = $("#suggest");
+    if (!box) return;
+    /* 누르고 있는 동안 목록을 갈아 끼우지 않습니다 — 손을 뗀 뒤에 최신 결과로 다시 그립니다 */
+    if (suggestPress) { suggestPending = { items: items, opts: opts }; return; }
     if (!items.length && !opts.searching) {
       box.innerHTML = '<div style="padding:12px;font-size:13px;color:var(--muted)">' +
         "‘" + esc(opts.query || "") + "’ 결과가 없습니다. 동네·항구 이름이나 도로명·지번 주소를 적어 보세요." +
@@ -865,31 +882,142 @@
       }
     }
 
+    suggestView.shown = shown;
+    suggestView.items = items;
+    suggestView.opts = opts;
     box.innerHTML = html;
     box.hidden = false;
+  }
 
-    $$("#suggest button[data-i]").forEach(function (b) {
-      b.onclick = function () {
-        var s = shown[Number(b.dataset.i)];
-        chooseSearchResult(s);
-      };
-    });
-    $$("#suggest button[data-more]").forEach(function (b) {
-      b.onclick = function (e) {
-        /* 다시 그리면서 이 버튼이 DOM에서 떨어져도 바깥 클릭으로 오인해 목록을 닫지 않게 */
-        if (e && e.stopPropagation) e.stopPropagation();
-        var next = {};
-        for (var k in opts) next[k] = opts[k];
-        next.showAll = b.dataset.more === "all";
-        renderSuggest(items, next);
-      };
-    });
-    $$("#suggest button[data-near]").forEach(function (b) {
-      b.onclick = function () {
-        var top = items[0];
-        var n = nearbySpots(top.lat, top.lon, 3)[Number(b.dataset.near)];
+  /* 누르는 동안 미뤄 둔 렌더를 손을 뗀 뒤 적용 */
+  function applyDeferredSuggest() {
+    var p = suggestPending;
+    suggestPending = null;
+    if (!p) return;
+    var box = $("#suggest");
+    if (box && box.hidden) return;   /* 그새 골라서 닫혔으면 다시 열지 않음 */
+    renderSuggest(p.items, p.opts);
+  }
+
+  function suggestHit(target) {
+    if (!target || !target.closest) return null;
+    var b = target.closest("#suggest button");
+    if (!b) return null;
+    if (b.dataset.i !== undefined) return { kind: "i", index: Number(b.dataset.i) };
+    if (b.dataset.more !== undefined) return { kind: "more", more: b.dataset.more };
+    if (b.dataset.near !== undefined) return { kind: "near", index: Number(b.dataset.near) };
+    return null;
+  }
+
+  function commitSuggestPick(p) {
+    var view = suggestView;
+    if (p.kind === "i") {
+      var s = view.shown && view.shown[p.index];
+      if (s) chooseSearchResult(s);
+      return true;
+    }
+    if (p.kind === "near") {
+      var top = view.items && view.items[0];
+      if (top) {
+        var n = nearbySpots(top.lat, top.lon, 3)[p.index];
         if (n) chooseSearchResult({ name: n.spot.name, area: n.spot.area + " · 바다", kind: "바다", lat: n.spot.lat, lon: n.spot.lon, id: n.spot.id });
-      };
+        return true;
+      }
+      return false;
+    }
+    if (p.kind === "more") {
+      if (!view.items || !view.opts) return false;
+      var next = {};
+      for (var k in view.opts) next[k] = view.opts[k];
+      next.showAll = p.more === "all";
+      suggestPending = null;
+      renderSuggest(view.items, next);
+      return true;
+    }
+    return false;
+  }
+
+  function bindSuggestPress() {
+    var box = $("#suggest");
+    if (!box || box.__hjPressBound) return;
+    box.__hjPressBound = true;
+
+    function down(target, x, y, id) {
+      if (box.hidden || suggestPress) return;
+      var hit = suggestHit(target);
+      if (!hit) return;
+      suggestPress = { id: id, x: x, y: y, t: Date.now(), kind: hit.kind, index: hit.index, more: hit.more };
+    }
+    function moved(x, y) {
+      if (!suggestPress) return;
+      /* 손가락을 끌어 목록을 스크롤한 것이면 선택하지 않습니다 */
+      if (Math.abs(x - suggestPress.x) > 14 || Math.abs(y - suggestPress.y) > 14) {
+        suggestPress = null;
+        applyDeferredSuggest();
+      }
+    }
+    function up() {
+      var p = suggestPress;
+      suggestPress = null;
+      if (p && Date.now() - p.t <= 1500) {
+        suggestLastCommit = Date.now();
+        commitSuggestPick(p);
+      }
+      applyDeferredSuggest();
+    }
+    function cancel() {
+      suggestPress = null;
+      applyDeferredSuggest();
+    }
+
+    if (window.PointerEvent) {
+      box.addEventListener("pointerdown", function (e) {
+        if (e.button !== undefined && e.button > 0) return;
+        down(e.target, e.clientX, e.clientY, e.pointerId);
+      });
+      window.addEventListener("pointermove", function (e) {
+        if (suggestPress && e.pointerId === suggestPress.id) moved(e.clientX, e.clientY);
+      }, true);
+      window.addEventListener("pointerup", function (e) {
+        if (!suggestPress || e.pointerId !== suggestPress.id) return;
+        if (Math.abs(e.clientX - suggestPress.x) > 14 || Math.abs(e.clientY - suggestPress.y) > 14) { cancel(); return; }
+        up();
+      }, true);
+      window.addEventListener("pointercancel", function (e) {
+        if (suggestPress && e.pointerId === suggestPress.id) cancel();
+      }, true);
+    } else {
+      box.addEventListener("touchstart", function (e) {
+        var t = e.changedTouches && e.changedTouches[0];
+        if (t) down(e.target, t.clientX, t.clientY, t.identifier);
+      }, { passive: true });
+      window.addEventListener("touchmove", function (e) {
+        if (!suggestPress) return;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
+          if (t.identifier === suggestPress.id) moved(t.clientX, t.clientY);
+        }
+      }, { passive: true });
+      window.addEventListener("touchend", function (e) {
+        if (!suggestPress) return;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === suggestPress.id) { up(); return; }
+        }
+      }, true);
+      window.addEventListener("touchcancel", function () { if (suggestPress) cancel(); }, true);
+      box.addEventListener("mousedown", function (e) {
+        if (e.button === 0) down(e.target, e.clientX, e.clientY, "mouse");
+      });
+      window.addEventListener("mouseup", function () { if (suggestPress && suggestPress.id === "mouse") up(); }, true);
+    }
+
+    /* 데스크톱 클릭·키보드·보조기기용 (터치·포인터 선택은 위에서 이미 처리했으므로 한 번만) */
+    box.addEventListener("click", function (e) {
+      if (Date.now() - suggestLastCommit < 700) return;
+      var hit = suggestHit(e.target);
+      if (!hit) return;
+      suggestLastCommit = Date.now();
+      commitSuggestPick({ kind: hit.kind, index: hit.index, more: hit.more });
     });
   }
 
@@ -909,11 +1037,17 @@
   function chooseSearchResult(s) {
     var box = $("#suggest");
     if (box) box.hidden = true;
-    /* 선택한 뒤 늦게 도착한 원격 지오코딩 응답이 결과 목록을 다시 열지 않도록 */
+    suggestPending = null;
+    /* 선택한 뒤 늦게 도착한 원격 지오코딩 응답·입력 대기 타이머가 결과 목록을 다시 열지 않도록 */
     searchSeq++;
     clearTimeout(remoteTimer);
+    clearTimeout(searchTimer);
     var q = $("#q");
-    if (q) q.value = s.name;
+    if (q) {
+      q.value = s.name;
+      /* 선택 직후 모바일 키보드를 내리고 검색창 포커스를 풀어 목록이 되살아나지 않게 */
+      try { q.blur(); } catch (e) { /* ignore */ }
+    }
     selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true }, false);
     var z = searchZoom(s);
     if (window.HJ_MAP) {
@@ -998,6 +1132,17 @@
       if (nm === t) sc += 60;
       else if (nm.indexOf(t) === 0) sc += 42;
       else if (nm.indexOf(t) !== -1) sc += 24;
+      /* ‘강항’ → ‘강구항’처럼 가운데 글자 하나가 끼어도 순서대로 다 들어맞으면 후보로
+         (바다 지점에만. ‘강구’가 ‘강서구’ 같은 행정구역에 붙지 않게) */
+      if ((/(항|포|해변|해수욕장|방파제|선착장)$/.test(t) || COASTAL_KINDS[r.kind]) &&
+          t.length >= 2 && nm.length > t.length && nm.charAt(0) === t.charAt(0) &&
+          nm.charAt(nm.length - 1) === t.charAt(t.length - 1)) {
+        var qi = 1;
+        for (var ii = 1; ii < nm.length && qi < t.length; ii++) {
+          if (nm.charAt(ii) === t.charAt(qi)) qi++;
+        }
+        if (qi === t.length) sc += 28;
+      }
       /* 접미사를 떼고 같은 이름(예: 축산항 ↔ 축산)이면 비슷하게 인정 */
       if (t.length >= 2 && normName(r.name) === normName(q)) sc += 26;
       if (wantKind && r.kind === wantKind) sc += 25;
@@ -1022,7 +1167,8 @@
     });
     list.sort(function (a, b) {
       return b._sc - a._sc || kindOrder(a.kind) - kindOrder(b.kind) ||
-        String(a.name).length - String(b.name).length;
+        String(a.name).length - String(b.name).length ||
+        (a.dist === undefined ? 0 : a.dist) - (b.dist === undefined ? 0 : b.dist);
     });
     return list;
   }
@@ -1346,15 +1492,24 @@
     qInput.addEventListener("input", function () {
       clearTimeout(searchTimer);
       var v = qInput.value.trim();
-      if (v.length < 1) { $("#suggest").hidden = true; return; }
+      if (v.length < 1) { $("#suggest").hidden = true; suggestPending = null; return; }
       searchTimer = setTimeout(function () { doSearch(v); }, 260);
     });
     qInput.addEventListener("focus", function () {
       if (qInput.value.trim()) doSearch(qInput.value.trim());
     });
-    document.addEventListener("click", function (e) {
-      if (!e.target.closest(".search-wrap")) $("#suggest").hidden = true;
-    });
+    bindSuggestPress();
+    function closeSuggestOutside(e) {
+      if (!e.target || !e.target.closest || !e.target.closest(".search-wrap")) {
+        suggestPending = null;
+        $("#suggest").hidden = true;
+      }
+    }
+    document.addEventListener("click", closeSuggestOutside);
+    /* 터치에서는 click보다 pointerdown이 먼저 오므로 목록 밖을 누르는 즉시 닫습니다 */
+    document.addEventListener("pointerdown", function (e) {
+      if (!suggestPress) closeSuggestOutside(e);
+    }, true);
 
     $("#mapClearBtn").onclick = function () {
       if (!getFavs().length) return;

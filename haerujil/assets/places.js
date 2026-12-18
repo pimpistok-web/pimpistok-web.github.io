@@ -7467,12 +7467,17 @@ window.HJ_PLACES_SEARCH = (function () {
 
   function norm(s) {
     var t = String(s || "").toLowerCase().replace(/[\s\-·.,()\[\]]/g, "");
-    t = t.replace(SUFFIX, "");
-    t = t.replace(TAIL, "");
+    /* 접미사를 떼고도 두 글자 이상 남을 때만 뗍니다.
+       ‘강항’을 ‘강’으로, ‘강구항’을 ‘강’으로 줄이면 모든 ‘강’ 지명과 엉뚱하게
+       맞아떨어졌습니다(2026-12-18 ‘강항’ 검색 제보). */
+    var a = t.replace(SUFFIX, "");
+    if (a.length >= 2) t = a;
+    var b = t.replace(TAIL, "");
+    if (b.length >= 2) t = b;
     return t;
   }
 
-  function score(name, q) {
+  function score(name, q, kind) {
     var n = norm(name);
     if (!n) return 0;
     if (n === q) return 100;
@@ -7485,6 +7490,20 @@ window.HJ_PLACES_SEARCH = (function () {
       var rest = q.slice(n.length);
       if (/^(항|항구|포|포구|해변|해수욕장|방파제|선착장|등대|갯바위|마을|리|동|읍|면|바다)$/.test(rest)) return 40;
       return 0;
+    }
+    /* ‘강항’ → ‘강구항’처럼 가운데 글자가 하나 끼어도 순서대로 다 들어맞고
+       첫 글자·끝 글자가 같으면(‘강…항’) 후보로 올립니다.
+       바다 지점 이름(항·포·해변…)에만 쓰고 ‘강서구’ 같은 행정구역 이름은 제외합니다 */
+    var m = String(name || "").toLowerCase().replace(/[\s\-·.,()\[\]]/g, "");
+    var seaEnd = /(항|포|해변|해수욕장|방파제|선착장)$/.test(q);
+    var seaKind = /^(항구|해변|방파제|선착장)$/.test(kind || "");
+    if ((seaEnd || seaKind) && m.length > q.length && m.length - q.length <= 3 &&
+        m.charAt(0) === q.charAt(0) && m.charAt(m.length - 1) === q.charAt(q.length - 1)) {
+      var qi = 1;
+      for (var i = 1; i < m.length && qi < q.length; i++) {
+        if (m.charAt(i) === q.charAt(qi)) qi++;
+      }
+      if (qi === q.length) return 46 - (m.length - q.length) * 2;
     }
     return 0;
   }
@@ -7533,9 +7552,9 @@ window.HJ_PLACES_SEARCH = (function () {
       var penalty = k * 8;
       for (var i = 0; i < window.HJ_PLACES.length; i++) {
         var p = window.HJ_PLACES[i];
-        var s = score(p.n, q);
+        var s = score(p.n, q, p.k);
         for (var j = 0; j < p.al.length; j++) {
-          var s2 = score(p.al[j], q) - 3;
+          var s2 = score(p.al[j], q, p.k) - 3;
           if (s2 > s) s = s2;
         }
         /* 지역명이 맞으면 후보에 올리되, 항구·해변·방파제·선착장을 마을·읍면보다 위에 둡니다 */
