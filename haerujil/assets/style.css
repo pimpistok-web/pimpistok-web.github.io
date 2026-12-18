@@ -229,7 +229,7 @@ html[data-theme="light"] .card { background: var(--surface); }
   position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: 14px; box-shadow: var(--shadow);
-  max-height: 320px; overflow: auto; padding: 5px;
+  max-height: min(60dvh, 440px); overflow: auto; padding: 5px;
 }
 .suggest button {
   display: flex; align-items: center; gap: 9px; width: 100%;
