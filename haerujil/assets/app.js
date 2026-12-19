@@ -558,10 +558,10 @@
     var wind = (m.now && m.now.wind !== null && m.now.wind !== undefined) ? m.now.wind : s.windAvg;
     var wave = (m.now && m.now.wave !== null && m.now.wave !== undefined) ? m.now.wave : s.waveMax;
     var pT = s.pressTrend;
-    var baro = (pT === null || pT === undefined) ? "기압 추세 없음"
-      : pT > 1 ? "기압 ↗ 상승 (+" + pT.toFixed(1) + "hPa)"
-      : pT < -1 ? "기압 ↘ 하강 (" + pT.toFixed(1) + "hPa)"
-      : "기압 → 유지";
+    var baro = (pT === null || pT === undefined) ? "추세 없음"
+      : pT > 1 ? "↗ 상승 (+" + pT.toFixed(1) + "hPa)"
+      : pT < -1 ? "↘ 하강 (" + pT.toFixed(1) + "hPa)"
+      : "→ 유지";
     var tip = "만조·간조 전후 2시간에 입질이 집중되는 경향이 있어요. 물 흐름이 멈추는 만조·간조 정각보다 흐름이 살아나는 초들물·초날물을 노려 보세요.";
     if (wave !== null && wave !== undefined && wave >= 1.5) tip = "파고가 " + Number(wave).toFixed(1) + "m로 높아요. 갯바위·방파제 출조는 미루고 안전한 자리만 고르세요.";
     else if (wind !== null && wind !== undefined && wind >= 10) tip = "바람이 " + Number(wind).toFixed(1) + "m/s로 강해 캐스팅과 채비 투척이 어려워요. 방파제 안쪽이나 다른 날을 권해요.";
@@ -1038,6 +1038,16 @@
         if (list) list.innerHTML = banItemsHtml();
       };
     });
+
+    /* 들물·날물 칩: 지금 구간이 보이도록 가로 스크롤을 맞춤 */
+    var phaseBox = $("#phaseChips");
+    var phaseNow = phaseBox ? phaseBox.querySelector(".phase-chip.is-now") : null;
+    if (phaseBox && phaseNow) {
+      var pr = phaseBox.getBoundingClientRect(), cr = phaseNow.getBoundingClientRect();
+      if (cr.right > pr.right - 8 || cr.left < pr.left + 8) {
+        phaseBox.scrollLeft += (cr.left - pr.left) - 12;
+      }
+    }
 
     var gearSearchForm = $("#gearSearchForm");
     if (gearSearchForm) {
