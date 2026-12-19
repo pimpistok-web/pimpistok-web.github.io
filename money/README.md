@@ -5,21 +5,28 @@
 
 - **라이브:** https://pimpistok-web.github.io/money/
 - **소스:** `apps/money-web/` → 배포 시 `deploy-gh-pages/money/`로 동기화
-- **버전:** v2.0.0 (시판 인기 가계부 양식 벤치마킹 고도화)
+- **버전:** v3.0.0 (화이트 네이티브 앱 리뉴얼 — 밝은 라이트 Toss/KakaoBank 감성)
 
 ## 파일 구조
 
 | 파일 | 역할 |
 |---|---|
-| `index.html` | 앱 셸 (홈 · 가계부 · 차계부 · 리포트 · 설정 5탭, 빠른 입력 시트, 공용 모달) |
-| `manifest.json` | PWA 매니페스트 (standalone, 아이콘 192/512) |
-| `sw.js` | Service Worker — network-first 오프라인 캐시 (`money-app-v2.0.0`) |
-| `assets/style.css` | 라이트/다크 테마·모바일 우선 레이아웃 |
+| `index.html` | 앱 셸 (상단 앱바 + 하단 내비 홈·내역·＋·차계부·리포트, 더보기(설정)는 상단 기어, 바텀시트 2종, 공용 모달) |
+| `manifest.json` | PWA 매니페스트 (standalone, theme/background `#F2F4F6`, 아이콘 192/512) |
+| `sw.js` | Service Worker — network-first 오프라인 캐시 (`money-app-v3.0.0`) |
+| `assets/style.css` | 화이트 라이트 기본 테마(다크는 더보기 안에서만)·480px 폰 앱 셸·Pretendard 타이포 |
 | `assets/data.js` | 카테고리·결제수단·유종·소모품 기본값, 날짜/정산주기 유틸, 예시 데이터 생성 |
 | `assets/charts.js` | 외부 CDN 없는 SVG 자체 차트 (도넛 · 일별 막대 · 월별 유류비/연비 · 연간 대시보드) |
 | `assets/sms-parser.js` | 한국 카드사·은행·간편결제 결제 문자(SMS/알림) 파서 — 금액·날짜·할부·가맹점·카테고리 추출 |
 | `assets/app.js` | 상태 저장·계산·렌더·이벤트·백업/복원·문자 일괄 등록 로직 |
 | `assets/icons/` | 앱 아이콘 (192/512/apple-touch/favicon PNG) |
+
+## v3.0.0 화이트 네이티브 앱 리뉴얼
+- **기본은 밝은 라이트 모드** — 캔버스 `#F2F4F6`, 순백 카드(20px 라운드), 포인트 블루 `#3182F6`, 지출 레드 `#F04452`, 차콜 텍스트 `#191F28`. 다크 모드는 `더보기` 맨 아래의 화면 모드에서만 켤 수 있고, 테마를 건드린 적 없는 기존 사용자는 v3에서도 라이트로 열립니다.
+- **웹사이트 느낌 제거 → 네이티브 앱 셸** — 모바일 우선 `max-width: 480px` 중앙 폰 셸(데스크톱 바깥 배경 `#E5E8EB`), 미니멀 상단 앱바(타이틀 + 알림 + 더보기), 거대한 `tabular-nums` 히어로 지출 카드 + 진행 바 + 2열 요약(수입·예산 남은 금액), 아이콘 원형 배지 리스트, 40px 소프트 원형 아이콘.
+- **네이티브 하단 내비게이션** — 프로스트 화이트 바에 `홈 · 내역 · ＋(중앙 원형 추가) · 차계부 · 리포트` 5개. 모든 v2 기능은 그대로 유지(내역 탭: 달력·결제수단·목표 저축·고정지출, 더보기: 정산 주기·결제수단 관리·백업·테마).
+- **바텀시트 3초 입력** — 아래에서 부드럽게 올라오는 26px 라운드 시트, 큰 숫자 입력칸, 알약형 카테고리·결제수단 칩, `+1천~+10만` 버튼·키패드.
+- **Pretendard** 웹폰트(CDN, 한국어 시스템 산세리프 폴백) 적용. PWA 매니페스트 `theme_color`/`background_color` `#F2F4F6`, `display: standalone`.
 
 ## 핵심 기능
 
@@ -44,7 +51,7 @@
 
 ```bash
 rsync -a --delete apps/money-web/ deploy-gh-pages/money/
-cd deploy-gh-pages && git add money index.html && git commit -m "스마트 가계부 · 차계부 올인원 웹앱 배포 (v2.0.0)" && git push origin main
+cd deploy-gh-pages && git add money index.html && git commit -m "스마트 가계부 v3.0.0: 화이트 네이티브 앱 리뉴얼" && git push origin main
 ```
 
-검증: `.verify/verify_money_app.py` (기존 207항목 회귀), `.verify/verify_money_sms.py` (문자 붙여넣기), `.verify/verify_money_v2.py` (v2.0.0 신규 기능 + 모바일/데스크톱 + 라이브)
+검증: `.verify/verify_money_v3.py` (v3.0.0 화이트 네이티브 리뉴얼 + v1·v1.1(SMS)·v2 기능 회귀 196항목, 모바일 390×844 + 데스크톱 1280×800). 이전 스크립트 `verify_money_app.py` · `verify_money_sms.py` · `verify_money_v2.py` 는 v2 시점의 데스크톱 사이드바/상단 테마 버튼을 전제로 한 기록용입니다.

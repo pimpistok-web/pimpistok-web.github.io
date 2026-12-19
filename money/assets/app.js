@@ -124,7 +124,7 @@
     if (state && state.settings) state.settings.theme = theme;
     document.documentElement.dataset.theme = theme;
     var meta = document.getElementById('metaTheme');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#080d19' : '#f3f6fb');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#101418' : '#F2F4F6');
   }
 
   /* ============================================================
@@ -586,12 +586,15 @@
     var el = document.getElementById(id);
     if (!el) return;
     el.innerHTML =
-      '<button class="icon-btn sm" type="button" data-action="month-prev" aria-label="이전 달">‹</button>' +
-      '<div class="month-title">' + periodTitle(ui.month) + '</div>' +
-      '<button class="icon-btn sm" type="button" data-action="month-next" aria-label="다음 달">›</button>' +
-      '<button class="btn btn-soft btn-xs" type="button" data-action="month-today">오늘</button>' +
-      '<div class="spacer"></div>' +
-      '<span class="month-sub">' + esc(sub || '') + '</span>';
+      '<div class="month-nav">' +
+        '<button class="month-arrow" type="button" data-action="month-prev" aria-label="이전 달">‹</button>' +
+        '<div class="month-core">' +
+          '<div class="month-title">' + periodTitle(ui.month) + '</div>' +
+          '<div class="month-sub">' + esc(sub || '') + '</div>' +
+        '</div>' +
+        '<button class="month-arrow" type="button" data-action="month-next" aria-label="다음 달">›</button>' +
+        '<button class="month-today" type="button" data-action="month-today">오늘</button>' +
+      '</div>';
   }
   function templateChipsHTML() {
     if (!state.templates.length) return '<span class="month-sub">자주 쓰는 내역을 빠른 입력에서 ⭐ 저장해 보세요</span>';
@@ -619,22 +622,22 @@
     var banner = document.getElementById('demoBanner');
     if (state.demo) {
       banner.classList.remove('hidden');
-      banner.innerHTML = '<span>🧪 지금은 <b>예시 데이터</b>로 둘러보는 중이에요.</span>' +
-        '<button type="button" class="btn btn-primary btn-xs" data-action="reset-blank">내 데이터로 시작하기</button>';
+      banner.innerHTML = '<span class="demo-dot"></span><span>예시 데이터 사용 중</span>' +
+        '<button type="button" class="demo-reset" data-action="reset-blank">초기화</button>';
     } else {
       banner.classList.add('hidden');
       banner.innerHTML = '';
     }
     monthBarHTML('homeMonthBar', (paydayVal() > 1 ? periodSub(key) + ' · ' : '') + relMonthLabel(key));
 
-    /* --- 히어로 --- */
-    var pillText, pillCls = '', barCls = '', subText;
+    /* --- 히어로: Toss 스타일 잔액/지출 카드 --- */
+    var pillText, pillCls = '', barCls = '', subText, remain = 0;
     if (bud.totalBudget > 0) {
       var pct = bud.totalPct;
       pillText = '예산 ' + Math.round(pct) + '%';
       if (pct >= 100) { pillCls = 'over'; barCls = 'over'; }
       else if (pct >= 80) { pillCls = 'warn'; barCls = 'warn'; }
-      var remain = bud.totalBudget - bud.totalSpent;
+      remain = bud.totalBudget - bud.totalSpent;
       subText = '총 예산 ' + U.won(bud.totalBudget) + ' · ' + (remain >= 0 ? '남은 예산 ' + U.won(remain) : '예산 초과 ' + U.won(-remain));
     } else {
       pillText = '예산 미설정';
@@ -644,14 +647,16 @@
     var heroLabel = U.monthLabel(key) + (paydayVal() > 1 ? ' 정산 (' + periodSub(key) + ')' : '') + ' · 총 지출';
     document.getElementById('homeHero').innerHTML =
       '<div class="hero">' +
-        '<div class="hero-top"><div><div class="hero-label">' + heroLabel + '</div>' +
-          '<div class="hero-amount">' + U.fmt(tot.expense) + '<span>원</span></div></div>' +
+        '<div class="hero-label">' + heroLabel + '</div>' +
+        '<div class="hero-amt-row"><div class="hero-amount">' + U.fmt(tot.expense) + '<span>원</span></div>' +
           '<div class="hero-pill ' + pillCls + '">' + pillText + '</div></div>' +
         (bud.totalBudget > 0 ? '<div class="hero-bar ' + barCls + '"><i style="width:' + barW.toFixed(1) + '%"></i></div>' : '') +
         '<div class="hero-sub">' + esc(subText) + '</div>' +
         '<div class="hero-stats">' +
-          '<div><span>수입</span><b>+' + U.fmt(tot.income) + '원</b></div>' +
-          '<div><span>지출</span><b>−' + U.fmt(tot.expense) + '원</b></div>' +
+          '<div><span>수입</span><b class="in">+' + U.fmt(tot.income) + '원</b></div>' +
+          '<div><span>예산 남은 금액</span><b>' + (bud.totalBudget > 0 ? (remain >= 0 ? U.fmt(remain) + '원' : '−' + U.fmt(-remain) + '원') : '미설정') + '</b></div>' +
+        '</div>' +
+        '<div class="hero-mini">' +
           '<div><span>월말 예상 잔액</span><b>' + (fc.expectedBalance >= 0 ? '+' : '−') + U.fmt(Math.abs(fc.expectedBalance)) + '원</b></div>' +
           '<div><span>일평균 변동지출</span><b>' + U.fmt(Math.round(fc.dailyAvg)) + '원</b></div>' +
         '</div>' +
@@ -667,7 +672,7 @@
 
     /* --- 곧 나가는 돈 --- */
     var alerts = getAlerts();
-    var alertCard = '<div class="card"><div class="card-head"><div class="card-title">🔔 곧 나가는 돈' +
+    var alertCard = '<div class="card"><div class="card-head"><div class="card-title">곧 나가는 돈' +
       (alerts.length ? ' <span class="badge due">' + alerts.length + '건</span>' : '') + '</div>' +
       (alerts.length ? '<button type="button" class="btn btn-soft btn-xs" data-action="open-alerts">모두 보기</button>' : '') + '</div>';
     if (alerts.length) {
@@ -685,7 +690,7 @@
     document.getElementById('homeAlerts').innerHTML = alertCard;
 
     /* --- 예산 미리보기 --- */
-    var budCard = '<div class="card"><div class="card-head"><div class="card-title">📅 이번 달 예산</div>' +
+    var budCard = '<div class="card"><div class="card-head"><div class="card-title">이번 달 예산</div>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="edit-budgets">예산 설정</button></div>';
     if (!bud.rows.length) {
       budCard += emptyState('🎯', '아직 예산이 없어요.<br>카테고리별 monthly 예산을 정해 보세요.', '<button type="button" class="btn btn-primary btn-sm" data-action="edit-budgets">예산 설정하기</button>');
@@ -705,7 +710,7 @@
     document.getElementById('homeBudget').innerHTML = budCard;
 
     /* --- 차계부 미니 --- */
-    var carCard = '<div class="card"><div class="card-head"><div class="card-title">🚗 내 차</div>' +
+    var carCard = '<div class="card"><div class="card-head"><div class="card-title">내 차</div>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="go-car">차계부 →</button></div>';
     if (!state.car.model && !state.car.plate && !Number(state.car.odometer)) {
       carCard += emptyState('🚗', '내 차 정보를 등록하면<br>실연비·소모품 교체 시기를 챙겨드려요.',
@@ -739,7 +744,7 @@
     /* --- 최근 내역 --- */
     var todayNow = todayStr();
     var recent = state.transactions.filter(function (t) { return t.date <= todayNow; }).sort(sortTxDesc).slice(0, 6);
-    var recCard = '<div class="card"><div class="card-head"><div class="card-title">🧾 최근 내역</div>' +
+    var recCard = '<div class="card"><div class="card-head"><div class="card-title">최근 내역</div>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="go-ledger">전체 보기</button></div>';
     if (!recent.length) {
       recCard += emptyState('📝', '아직 기록이 없어요.<br>첫 지출을 3초 만에 기록해 보세요.',
@@ -781,7 +786,7 @@
     var el = document.getElementById('homeGoals');
     if (!el) return;
     var today = todayStr();
-    var html = '<div class="card"><div class="card-head"><div class="card-title">🎯 목표 저축 · 비상금</div>' +
+    var html = '<div class="card"><div class="card-head"><div class="card-title">목표 저축 · 비상금</div>' +
       '<button type="button" class="btn btn-primary btn-xs" data-action="add-goal">＋ 목표 추가</button></div>';
     if (!state.goals.length) {
       html += emptyState('🎯', '비상금·여행·차량유지비처럼<br>모으고 싶은 목표를 정해 보세요.',
@@ -845,7 +850,7 @@
     if (!el) return;
     var key = ui.month;
     var ps = paymentStats(key);
-    var html = '<div class="card-head"><div class="card-title">💳 결제수단별 실적 · 잔액</div>' +
+    var html = '<div class="card-head"><div class="card-title">결제수단별 실적 · 잔액</div>' +
       '<div class="set-actions"><button type="button" class="btn btn-soft btn-xs" data-action="add-payment">＋ 결제수단</button>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="go-settings">관리</button></div></div>';
     if (!ps.rows.length) {
@@ -958,7 +963,7 @@
   function renderBudgetCard() {
     var key = ui.month;
     var bud = budgetStats(key);
-    var html = '<div class="card-head"><div class="card-title">📅 카테고리별 월 예산</div>' +
+    var html = '<div class="card-head"><div class="card-title">카테고리별 월 예산</div>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="edit-budgets">예산 설정</button></div>';
     if (bud.totalBudget > 0) {
       var overallState = bud.state;
@@ -983,7 +988,7 @@
     var key = ui.month;
     var fc = forecastStats(key);
     var bud = budgetStats(key);
-    var html = '<div class="card-head"><div class="card-title">📈 일평균 &amp; 월말 예상</div><span class="card-sub">고정지출·할부 제외</span></div>';
+    var html = '<div class="card-head"><div class="card-title">일평균 &amp; 월말 예상</div><span class="card-sub">고정지출·할부 제외</span></div>';
     if (fc.isFuture) {
       html += '<div class="empty" style="padding:14px 8px"><span class="em-ico">🔮</span>아직 오지 않은 달이에요.<br>기록이 쌓이면 일평균과 월말 예상을 계산해 드려요.</div>';
     } else {
@@ -1015,7 +1020,7 @@
       var va = da ? U.diffDays(da.due, today) : 9999, vb = db ? U.diffDays(db.due, today) : 9999;
       return va - vb;
     });
-    var html = '<div class="card-head"><div class="card-title">🔔 고정지출 · 구독 · 세금 · 할부</div>' +
+    var html = '<div class="card-head"><div class="card-title">고정지출 · 구독 · 세금 · 할부</div>' +
       '<button type="button" class="btn btn-primary btn-xs" data-action="add-recurring">＋ 고정지출</button></div>';
     if (!list.length) {
       html += emptyState('🔔', '월세·통신비·구독·자동차세·보험 만기를 등록하면<br>며칠 전에 미리 알려드려요.',
@@ -1116,7 +1121,7 @@
     var filters = [['all', '전체'], ['expense', '지출'], ['income', '수입'], ['transfer', '이체']];
     var moods = [['all', '전체'], ['good', '😊 만족'], ['neutral', '😐 보통'], ['regret', '😣 후회'], ['none', '태그 없음']];
     var f = ui.ledgerFilter, mf = ui.moodFilter || 'all';
-    var html = '<div class="card-head"><div class="card-title">🧾 ' + periodTitle(key) + ' 전체 내역 <span class="card-sub" id="monthListCount"></span></div>' +
+    var html = '<div class="card-head"><div class="card-title">' + periodTitle(key) + ' 전체 내역 <span class="card-sub" id="monthListCount"></span></div>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="open-quick-date" data-date="' + (key === curMonthKey() ? todayStr() : periodRangeOf(key).start) + '">＋ 기록</button></div>' +
       '<div class="filter-row">' + filters.map(function (x) {
         return '<button type="button" class="chip-toggle' + (f === x[0] ? ' on' : '') + '" data-action="ledger-filter" data-filter="' + x[0] + '">' + x[1] + '</button>';
@@ -1139,7 +1144,7 @@
     var today = todayStr();
     var profileEl = document.getElementById('carProfileCard');
     if (!car.model && !car.plate && !Number(car.odometer)) {
-      profileEl.innerHTML = '<div class="card-head"><div class="card-title">🚗 내 차 프로필</div></div>' +
+      profileEl.innerHTML = '<div class="card-head"><div class="card-title">내 차 프로필</div></div>' +
         emptyState('🚗', '차종·유종·누적 주행거리·타이어 규격을 등록하면<br>실연비와 소모품 교체 시기를 자동으로 계산해 드려요.',
           '<button type="button" class="btn btn-primary btn-sm" data-action="edit-car">내 차 정보 등록</button>');
       profileEl.className = 'card car-hero';
@@ -1208,7 +1213,7 @@
 
   function renderServiceTab() {
     var list = state.car.services.slice().sort(function (a, b) { return b.date === a.date ? 0 : (a.date < b.date ? 1 : -1); });
-    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">🔧 정비 · 세차 · 통행료 기록 <span class="card-sub">' + list.length + '건</span></div>' +
+    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">정비 · 세차 · 통행료 기록 <span class="card-sub">' + list.length + '건</span></div>' +
       '<button type="button" class="btn btn-primary btn-sm" data-action="add-service">＋ 기록 추가</button></div>';
     if (!list.length) {
       html += '<div class="card">' + emptyState('🔧', '엔진오일 교환·타이어·세차·하이패스·자동차세를 기록해 보세요.<br>저장하면 가계부 교통/차량에 자동 반영돼요.',
@@ -1231,7 +1236,7 @@
   function renderConsumTab() {
     var list = sortedConsumables();
     var odo = Number(state.car.odometer) || 0;
-    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">🔩 소모품 교체 주기 게이지</div>' +
+    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">소모품 교체 주기 게이지</div>' +
       '<button type="button" class="btn btn-primary btn-sm" data-action="add-consumable">＋ 항목 추가</button></div>' +
       '<p class="hint" style="margin:-4px 2px 10px">현재 누적 <b>' + U.fmt(odo) + 'km</b> 기준 · 남은 주행거리/기간이 <b>15% 이하</b>면 교체 임박 경고 배지가 붙어요.</p>';
     list.forEach(function (x) {
@@ -1282,7 +1287,7 @@
     var prevKey = U.monthAdd(key, -1);
     var tot = monthTotals(key);
     var prevTot = monthTotals(prevKey);
-    monthBarHTML('reportMonthBar', prevKey ? U.monthLabel(prevKey) + '와 비교' : '');
+    monthBarHTML('reportMonthBar', prevKey ? U.monthLabel(prevKey) + '과 비교' : '');
 
     /* --- 증감 비교 --- */
     var delta = tot.expense - prevTot.expense;
@@ -1307,7 +1312,7 @@
 
     var saveRate = tot.income > 0 ? ((tot.income - tot.expense) / tot.income) * 100 : null;
     document.getElementById('reportCompare').innerHTML =
-      '<div class="card compare-card"><div class="card-head"><div class="card-title">📊 ' + U.monthLabel(key) + ' vs ' + U.monthLabel(prevKey) + '</div>' +
+      '<div class="card compare-card"><div class="card-head"><div class="card-title">' + U.monthLabel(key) + ' vs ' + U.monthLabel(prevKey) + '</div>' +
         '<span class="delta-badge ' + dCls + '">' + dBadge + '</span></div>' +
         '<div class="cmp-grid">' +
           '<div class="cmp-box main"><div class="c-l">' + U.monthLabel(key) + ' 지출</div><div class="c-v">' + U.won(tot.expense) + '</div><div class="c-s">수입 ' + U.won(tot.income) + '</div></div>' +
@@ -1332,7 +1337,7 @@
     }).sort(function (a, b) { return b.value - a.value; });
     var catTotal = catItems.reduce(function (a, b) { return a + b.value; }, 0);
 
-    var donutHtml = '<div class="card-head"><div class="card-title">🍩 카테고리별 지출</div><span class="card-sub">' + catItems.length + '개 카테고리</span></div>';
+    var donutHtml = '<div class="card-head"><div class="card-title">카테고리별 지출</div><span class="card-sub">' + catItems.length + '개 카테고리</span></div>';
     if (!catItems.length) {
       donutHtml += C.empty('이번 달 지출이 아직 없어요');
     } else {
@@ -1345,7 +1350,7 @@
     }
     document.getElementById('reportDonutCard').innerHTML = donutHtml;
 
-    var barsHtml = '<div class="card-head"><div class="card-title">📊 카테고리별 막대</div><span class="card-sub">지출 순</span></div>';
+    var barsHtml = '<div class="card-head"><div class="card-title">카테고리별 막대</div><span class="card-sub">지출 순</span></div>';
     if (!catItems.length) {
       barsHtml += C.empty('지출을 기록하면 막대 차트가 그려져요');
     } else {
@@ -1368,7 +1373,7 @@
     }
     var daySum = days.reduce(function (a, b) { return a + b.value; }, 0);
     document.getElementById('reportDailyCard').innerHTML =
-      '<div class="card-head"><div class="card-title">📅 일별 지출 흐름</div><span class="card-sub">' + periodTitle(key) + (paydayVal() > 1 ? ' · ' + periodSub(key) : '') + ' · ' + days.filter(function (x) { return x.value > 0; }).length + '일 지출</span></div>' +
+      '<div class="card-head"><div class="card-title">일별 지출 흐름</div><span class="card-sub">' + periodTitle(key) + (paydayVal() > 1 ? ' · ' + periodSub(key) : '') + ' · ' + days.filter(function (x) { return x.value > 0; }).length + '일 지출</span></div>' +
       (daySum > 0 ? C.dailyBars(days) : C.empty('이 기간 지출이 아직 없어요'));
 
     /* --- 차계부 유류비 · 연비 추이 --- */
@@ -1385,7 +1390,7 @@
       });
       months.push({ key: mk, label: Number(mk.slice(5)) + '월', cost: cost, kmPerL: den > 0 ? num / den : null });
     }
-    var fuelCard = '<div class="card-head"><div class="card-title">⛽ 월별 유류비 · 연비 추이</div><span class="card-sub">최근 6개월</span></div>' +
+    var fuelCard = '<div class="card-head"><div class="card-title">월별 유류비 · 연비 추이</div><span class="card-sub">최근 6개월</span></div>' +
       (logs.length ? C.fuelTrend(months) : C.empty('주유 기록을 넣으면 월별 유류비·연비 추이가 그려져요')) +
       (logs.length ? '<p class="hint" style="text-align:center">막대 = 월 유류비 · 주황 선 = 그 달 평균 실연비(' + effUnit() + ')</p>' : '');
     document.getElementById('reportFuelCard').innerHTML = fuelCard;
@@ -1405,7 +1410,7 @@
     var fixedPct = fx.total > 0 ? (fx.fixed / fx.total) * 100 : 0;
     var prevRatio = (fx.prevFixed + fx.prevVariable) > 0 ? (fx.prevFixed / (fx.prevFixed + fx.prevVariable)) * 100 : 0;
     var diffRatio = fx.total > 0 ? (fixedPct - prevRatio) : 0;
-    var html = '<div class="card-head"><div class="card-title">📌 고정비 vs 변동비</div><span class="card-sub">' + periodTitle(key) + '</span></div>';
+    var html = '<div class="card-head"><div class="card-title">고정비 vs 변동비</div><span class="card-sub">' + periodTitle(key) + '</span></div>';
     if (!fx.total) {
       html += C.empty('지출을 기록하면 고정비·변동비 비중을 보여드려요');
       el.innerHTML = html; return;
@@ -1429,7 +1434,7 @@
     var el = document.getElementById('reportMoodCard');
     if (!el) return;
     var ms = moodStats(key);
-    var html = '<div class="card-head"><div class="card-title">🛍️ 소비 만족도 · 충동소비 체크</div><span class="card-sub">' + periodTitle(key) + '</span></div>';
+    var html = '<div class="card-head"><div class="card-title">소비 만족도 · 충동소비 체크</div><span class="card-sub">' + periodTitle(key) + '</span></div>';
     if (!ms.totalExpense) {
       html += C.empty('지출을 기록하면 만족도 분석을 보여드려요');
       el.innerHTML = html; return;
@@ -1461,7 +1466,7 @@
     if (!el) return;
     var year = Number(String(key).slice(0, 4));
     var ys = yearStats(year);
-    var html = '<div class="card-head"><div class="card-title">📈 ' + year + '년 연간 대시보드</div><span class="card-sub">' + ys.monthsWithData + '개월 데이터</span></div>';
+    var html = '<div class="card-head"><div class="card-title">' + year + '년 연간 대시보드</div><span class="card-sub">' + ys.monthsWithData + '개월 데이터</span></div>';
     if (!ys.monthsWithData) {
       html += C.empty(year + '년 기록이 아직 없어요');
       el.innerHTML = html; return;
@@ -1486,10 +1491,10 @@
   function renderSettings() {
     var theme = state.settings.theme;
     document.getElementById('settingsTheme').innerHTML =
-      '<div class="card-head"><div class="card-title">🎨 테마</div></div>' +
-      '<div class="set-row"><div class="set-info"><div class="set-title">화면 모드</div><div class="set-desc">라이트/다크 모드를 고르세요. 상단 ☀️/🌙 버튼으로도 바로 바꿀 수 있어요.</div></div>' +
-      '<div class="theme-opt"><button type="button" class="' + (theme !== 'dark' ? 'on' : '') + '" data-action="set-theme" data-theme="light">☀️ 라이트</button>' +
-      '<button type="button" class="' + (theme === 'dark' ? 'on' : '') + '" data-action="set-theme" data-theme="dark">🌙 다크</button></div></div>';
+      '<div class="card-head"><div class="card-title">화면 모드</div></div>' +
+      '<div class="set-row"><div class="set-info"><div class="set-title">기본은 밝은 라이트 모드</div><div class="set-desc">어두운 곳에서만 다크 모드로 바꿔 보세요. 선택은 이 기기에 저장돼요.</div></div>' +
+      '<div class="theme-opt"><button type="button" class="' + (theme !== 'dark' ? 'on' : '') + '" data-action="set-theme" data-theme="light">라이트</button>' +
+      '<button type="button" class="' + (theme === 'dark' ? 'on' : '') + '" data-action="set-theme" data-theme="dark">다크</button></div></div>';
 
     /* 정산 주기 (월급일) */
     var pd = paydayVal();
@@ -1498,7 +1503,7 @@
     var curKeyNow = curMonthKey();
     var curRng = periodRangeOf(curKeyNow);
     document.getElementById('settingsPeriod').innerHTML =
-      '<div class="card-head"><div class="card-title">💰 정산 주기 · 월급일 기준</div></div>' +
+      '<div class="card-head"><div class="card-title">정산 주기 · 월급일 기준</div></div>' +
       '<p class="set-desc" style="margin-bottom:8px">월급날을 정하면 그날부터 다음 달 월급날 전날까지를 한 정산 기간으로 묶어 총지출·예산·리포트를 계산해요. (1일 선택 = 일반 달력 월)</p>' +
       '<div class="set-row" style="padding-top:0"><div class="set-info"><div class="set-title">월급일 (정산 시작일)</div>' +
       '<div class="set-desc">현재 정산 기간: <b>' + curRng.start + ' ~ ' + curRng.end + '</b> (' + U.monthLabel(curKeyNow) + ' 정산)</div></div>' +
@@ -1506,7 +1511,7 @@
 
     /* 결제수단 관리 */
     var pays = payList();
-    var payHtml = '<div class="card-head"><div class="card-title">💳 결제수단 · 카드 관리</div>' +
+    var payHtml = '<div class="card-head"><div class="card-title">결제수단 · 카드 관리</div>' +
       '<button type="button" class="btn btn-primary btn-xs" data-action="add-payment">＋ 결제수단 추가</button></div>' +
       '<p class="set-desc" style="margin-bottom:6px">카드별 월 실적 목표와 계좌·현금 기준 잔액을 설정하면 가계부에 달성 게이지와 현재 잔액이 표시돼요.</p>';
     pays.forEach(function (p) {
@@ -1526,7 +1531,7 @@
     var days = [0, 1, 3, 7];
     var has = state.settings.alertDays || [];
     document.getElementById('settingsAlerts').innerHTML =
-      '<div class="card-head"><div class="card-title">🔔 사전 알림 설정</div></div>' +
+      '<div class="card-head"><div class="card-title">사전 알림 설정</div></div>' +
       '<p class="set-desc" style="margin-bottom:8px">고정지출·구독·세금·보험 만기가 아래 일수 전에 되면 앱을 열 때 팝업으로 알려드려요. (당일 D-Day 포함)</p>' +
       '<div class="set-actions" style="margin-bottom:6px">' + days.map(function (d) {
         return '<button type="button" class="chip-toggle' + (has.indexOf(d) >= 0 ? ' on' : '') + '" data-action="toggle-alert-day" data-day="' + d + '">' + (d === 0 ? '당일' : d + '일 전') + '</button>';
@@ -1535,7 +1540,7 @@
       '<button type="button" class="btn btn-soft btn-sm" data-action="open-alerts">🔔 알림 열기</button></div>';
 
     // 템플릿
-    var tplHtml = '<div class="card-head"><div class="card-title">⭐ 자주 쓰는 내역 (템플릿)</div><span class="card-sub">' + state.templates.length + '개</span></div>';
+    var tplHtml = '<div class="card-head"><div class="card-title">자주 쓰는 내역 (템플릿)</div><span class="card-sub">' + state.templates.length + '개</span></div>';
     if (!state.templates.length) {
       tplHtml += '<p class="set-desc">빠른 입력 화면에서 ⋆「⭐ 저장」을 누르면 여기에 추가돼요.</p>';
     } else {
@@ -1550,7 +1555,7 @@
     document.getElementById('settingsTemplates').innerHTML = tplHtml;
 
     document.getElementById('settingsData').innerHTML =
-      '<div class="card-head"><div class="card-title">💾 데이터 백업 · 복원</div></div>' +
+      '<div class="card-head"><div class="card-title">데이터 백업 · 복원</div></div>' +
       '<div class="set-row"><div class="set-info"><div class="set-title">JSON 전체 백업</div><div class="set-desc">모든 기록·예산·고정지출·차계부·설정을 파일 하나로 저장합니다.</div></div>' +
       '<div class="set-actions"><button type="button" class="btn btn-primary btn-sm" data-action="export-json">⬇️ JSON 백업</button></div></div>' +
       '<div class="set-row"><div class="set-info"><div class="set-title">JSON 복원</div><div class="set-desc">백업 파일을 불러와 되돌립니다. 지금 데이터는 백업 내용으로 바뀌어요.</div></div>' +
@@ -1563,8 +1568,8 @@
       '<div class="set-actions"><button type="button" class="btn btn-danger btn-sm" data-action="reset-blank">🧹 초기화</button></div></div>';
 
     document.getElementById('settingsAbout').innerHTML =
-      '<div class="card-head"><div class="card-title">ℹ️ 정보</div></div>' +
-      '<b>스마트 가계부 · 차계부 올인원</b> v2.0.0<br>' +
+      '<div class="card-head"><div class="card-title">정보</div></div>' +
+      '<b>스마트 가계부 · 차계부 올인원</b> v3.0.0<br>' +
       '💰 월급일 기준 정산 주기 · 💳 카드별 실적 게이지·계좌 잔액 · 🎯 목표 저축 트래커 · 📌 고정비/변동비 자동 분류 · 😊 소비 만족도·충동소비 분석 · 🔥 무지출 챌린지 · 📈 연간 대시보드까지.<br>' +
       '💬 카드·은행 결제 문자를 붙여넣으면 금액·날짜·할부·카테고리를 자동으로 인식해요.<br>' +
       '모든 기록은 이 기기 브라우저의 <b>localStorage</b>에만 저장되고 외부 서버로 전송되지 않습니다. 오프라인(PWA)에서도 열려요.<br>' +
@@ -1574,6 +1579,7 @@
   /* ============================================================
      공통 렌더
      ============================================================ */
+  var VIEW_TITLES = { home: '스마트 가계부', ledger: '내역', car: '차계부', report: '리포트', settings: '더보기' };
   function renderNav() {
     document.querySelectorAll('.view').forEach(function (v) {
       v.classList.toggle('active', v.id === 'view-' + ui.view);
@@ -1581,6 +1587,11 @@
     document.querySelectorAll('.tab, .side-item').forEach(function (b) {
       b.classList.toggle('active', b.dataset.view === ui.view);
     });
+    var titleEl = document.getElementById('topTitle');
+    if (titleEl) titleEl.textContent = VIEW_TITLES[ui.view] || '스마트 가계부';
+    var moreBtn = document.getElementById('topSettingsBtn');
+    if (moreBtn) moreBtn.classList.toggle('active', ui.view === 'settings');
+    document.title = ui.view === 'home' ? '스마트 가계부 · 차계부 올인원' : (VIEW_TITLES[ui.view] || '스마트 가계부') + ' · 스마트 가계부';
   }
   function renderBell() {
     var alerts = getAlerts();
@@ -2225,7 +2236,7 @@
     };
     if (ui.sheet.payment !== 'credit' || ui.sheet.type !== 'expense') ui.sheet.installment = 1;
 
-    document.getElementById('sheetTitle').textContent = tx ? '✏️ 내역 수정' : '⚡ 빠른 입력';
+    document.getElementById('sheetTitle').textContent = tx ? '내역 수정' : '빠른 입력';
     document.getElementById('sheetTemplatesWrap').classList.toggle('hidden', !!tx);
     document.getElementById('sheetTemplates').innerHTML = templateChipsHTML();
     document.getElementById('sheetAmount').value = ui.sheet.amountStr ? U.fmt(U.num(ui.sheet.amountStr)) : '';
@@ -3319,7 +3330,7 @@
         yearStats: yearStats, balanceOf: balanceOf, periodRange: periodRangeOf, periodKeyOf: function (d) { return U.periodKeyOf(d, paydayVal()); },
         isFixedTx: isFixedTx, paydayVal: paydayVal
       },
-      version: '2.0.0'
+      version: '3.0.0'
     };
   }
 

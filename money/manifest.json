@@ -2,18 +2,37 @@
   "id": "./",
   "name": "스마트 가계부 · 차계부 올인원",
   "short_name": "스마트 가계부",
-  "description": "가계부와 차계부가 100% 자동 연동되는 개인용 모바일 PWA — 월급일 정산 주기·카드 실적 게이지·목표 저축·고정비/변동비·소비 만족도·무지출 챌린지·연간 대시보드·3초 빠른 입력·결제 문자 인식·주유 실연비·소모품 게이지·CSV/JSON 백업.",
+  "description": "가계부와 차계부가 100% 자동 연동되는 개인용 모바일 PWA — 밝고 깔끔한 네이티브 앱 UI, 월급일 정산 주기·카드 실적 게이지·목표 저축·고정비/변동비·소비 만족도·무지출 챌린지·연간 대시보드·3초 빠른 입력·결제 문자 인식·주유 실연비·소모품 게이지·CSV/JSON 백업.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f2f5fb",
-  "theme_color": "#3f63f4",
+  "background_color": "#F2F4F6",
+  "theme_color": "#F2F4F6",
   "lang": "ko",
-  "categories": ["finance", "productivity", "lifestyle"],
+  "categories": [
+    "finance",
+    "productivity",
+    "lifestyle"
+  ],
   "icons": [
-    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
