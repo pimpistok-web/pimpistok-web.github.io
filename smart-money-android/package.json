@@ -1,8 +1,8 @@
 {
   "name": "smart-money-android",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
-  "description": "스마트 가계부·차계부 v3.1.0 Android app (Capacitor offline bundle)",
+  "description": "스마트 가계부·차계부 v3.2.0 Android app (Capacitor offline bundle)",
   "scripts": {
     "sync": "cap sync android",
     "build:debug": "cd android && ./gradlew assembleDebug",

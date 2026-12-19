@@ -37,6 +37,81 @@
   var tlState = { search: '', group: 'all' };
   var carQuick = { text: '', parsed: null };
   var carQuickTimer = null;
+  var qpState = { showForm: false, editId: null, draft: null };
+
+  /* ---------- 홈 빠른 입력 칩(quickPresets) 정규화 ---------- */
+  function presetDefaultIcon(name, type, category) {
+    var n = String(name || '');
+    if (/주유|기름|주차/.test(n)) return '⛽';
+    if (/커피|아메리카노|라테|카페/.test(n)) return '☕';
+    if (/편의점/.test(n)) return '🏪';
+    if (/점심|저녁|외식|밥/.test(n)) return '🍽️';
+    if (/버스|지하철|교통/.test(n)) return '🚌';
+    if (/월급|급여/.test(n)) return '💼';
+    return D.catInfo(type, category).icon;
+  }
+  function normalizeQuickPresets(list, fallback) {
+    if (!Array.isArray(list)) return fallback;
+    var out = [];
+    list.forEach(function (t) {
+      if (!t || typeof t !== 'object') return;
+      var name = String(t.name || t.memo || '').trim();
+      if (!name) return;
+      var type = t.type === 'income' ? 'income' : (t.type === 'transfer' ? 'transfer' : 'expense');
+      var cats = D.CATEGORIES[type] || D.CATEGORIES.expense;
+      var category = cats.some(function (c) { return c.name === t.category; }) ? t.category : cats[0].name;
+      var pay = String(t.payment || (type === 'income' ? 'account' : 'credit'));
+      if (!payListDefaultIds().some(function (p) { return p === pay; })) pay = type === 'income' ? 'account' : 'credit';
+      out.push({
+        id: String(t.id || ('qp-' + U.uid())), icon: String(t.icon || presetDefaultIcon(name, type, category)).slice(0, 4),
+        name: name.slice(0, 20), type: type, category: category, payment: pay,
+        amount: Math.max(0, Math.round(Number(t.amount) || 0)), memo: String(t.memo || '').slice(0, 60)
+      });
+    });
+    return out;
+  }
+  function payListDefaultIds() {
+    var ids = (state && Array.isArray(state.payments) && state.payments.length) ? state.payments.map(function (p) { return p.id; }) : D.PAYMENTS.map(function (p) { return p.id; });
+    return ids;
+  }
+
+  /* ---------- 정기 지출 / 자동이체 (recurringItems: 고정 fixed · 변동 variable) ---------- */
+  function normalizeRecurringItems(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var name = String(r.name || '').trim();
+      if (!name) return;
+      var kind = r.kind === 'variable' ? 'variable' : 'fixed';
+      var cats = D.CATEGORIES.expense;
+      var category = cats.some(function (c) { return c.name === r.category; }) ? r.category : (kind === 'variable' ? '주거/통신' : '기타');
+      if (!cats.some(function (c) { return c.name === category; })) category = cats[cats.length - 1].name;
+      var pays = payListDefaultIds();
+      var pay = String(r.payment || 'account');
+      if (pays.indexOf(pay) < 0) pay = pays.indexOf('account') >= 0 ? 'account' : pays[0];
+      var rec = {};
+      if (r.recorded && typeof r.recorded === 'object') {
+        Object.keys(r.recorded).forEach(function (k) {
+          var v = r.recorded[k];
+          if (!v || typeof v !== 'object') return;
+          rec[k] = { txId: v.txId || null, amount: Math.max(0, Math.round(Number(v.amount) || 0)), at: v.at || '' };
+        });
+      }
+      var skipped = {};
+      if (r.skipped && typeof r.skipped === 'object') {
+        Object.keys(r.skipped).forEach(function (k) { if (r.skipped[k]) skipped[k] = true; });
+      }
+      out.push({
+        id: String(r.id || ('ri-' + U.uid())), name: name.slice(0, 30), kind: kind,
+        amount: Math.max(0, Math.round(Number(r.amount) || 0)), category: category, payment: pay,
+        day: Math.max(1, Math.min(31, Math.round(Number(r.day) || 1))),
+        autoRegister: r.autoRegister !== false, active: r.active !== false,
+        memo: String(r.memo || '').slice(0, 40), recorded: rec, skipped: skipped
+      });
+    });
+    return out;
+  }
 
   /* ============================================================
      상태 저장 / 로드
@@ -96,7 +171,7 @@
     return {
       id: String(c.id || U.uid()), name: nm, icon: c.icon || '🔧',
       intervalKm: ikm, intervalMonths: Math.max(0, Math.round(Number(c.intervalMonths) || 0)),
-      lastDate: c.lastDate || '', lastKm: lk, note: c.note || '', custom: !!c.custom, group: grp,
+      lastDate: c.lastDate || '', lastKm: lk, note: c.note || '', custom: !!c.custom, customInterval: !!c.customInterval, group: grp,
       notify: c.notify !== false, notifyKm: nk, notifyDays: nd,
       powertrain: c.powertrain || undefined
     };
@@ -158,8 +233,11 @@
     s.payments = normalizePayments(obj.payments);
     s.goals = normalizeGoals(obj.goals);
     s.transactions = Array.isArray(obj.transactions) ? obj.transactions : [];
-    s.templates = Array.isArray(obj.templates) ? obj.templates : f.templates;
+    s.quickPresets = normalizeQuickPresets(Array.isArray(obj.quickPresets) ? obj.quickPresets : (Array.isArray(obj.templates) ? obj.templates : null), f.quickPresets);
+    s.templates = s.quickPresets;
     s.recurring = Array.isArray(obj.recurring) ? obj.recurring : [];
+    s.recurringItems = normalizeRecurringItems(obj.recurringItems);
+    s.monthlyBudget = Math.max(0, Math.round(Number(obj.monthlyBudget) || 0));
     s.dismissedInstallments = Array.isArray(obj.dismissedInstallments) ? obj.dismissedInstallments : [];
     s.merchantRules = normalizeMerchantRules(obj.merchantRules);
     s.installmentSims = normalizeInstallmentSims(obj.installmentSims);
@@ -174,13 +252,35 @@
       if (!s.car.consumables.some(function (c) { return c.group === 'light'; })) {
         D.LIGHT_DEFAULTS.forEach(function (ld) {
           if (!s.car.consumables.some(function (c) { return c.name === ld.name; })) {
-            s.car.consumables.push({ id: U.uid(), name: ld.name, icon: ld.icon, intervalKm: ld.intervalKm, intervalMonths: ld.intervalMonths, note: ld.note, lastDate: '', lastKm: null, custom: false, group: 'light', notify: true });
+            s.car.consumables.push({ id: U.uid(), name: ld.name, icon: ld.icon, intervalKm: ld.intervalKm, intervalMonths: ld.intervalMonths, note: ld.note, lastDate: '', lastKm: null, custom: false, customInterval: false, group: 'light', notify: true, notifyKm: 1000, notifyDays: 30 });
           }
         });
       }
-      s.car.dismissed = Array.isArray(obj.car.dismissed) ? obj.car.dismissed : [];
       s.car.powertrain = D.POWERTRAINS[obj.car.powertrain] ? obj.car.powertrain : D.powertrainFromFuel(s.car.fuelType);
       if (!D.FUEL_TYPES[s.car.fuelType]) s.car.fuelType = D.powertrainInfo(s.car.powertrain).fuelType;
+      /* v3.2 마이그레이션 — 엔진오일 기본 주기를 최소·보수적 값으로 변경.
+         사용자가 직접 바꿨거나(customInterval) 예전 기본값과 다른 값이면 건드리지 않아요. */
+      (function () {
+        var pt = s.car.powertrain || 'gasoline';
+        var oldDefaults = { gasoline: [15000, 12], hybrid: [15000, 12], diesel: [20000, 12] };
+        var newDefaults = { gasoline: [7500, 6], hybrid: [7500, 6], diesel: [10000, 6] };
+        if (!oldDefaults[pt]) return;
+        var defs = D.powertrainDefaults(pt);
+        s.car.consumables.forEach(function (c) {
+          if (c.customInterval) return;
+          if (!/엔진\s*오일/.test(c.name)) return;
+          var d = defs.filter(function (x) { return x.name === c.name; })[0];
+          var old = oldDefaults[pt], nw = newDefaults[pt];
+          if (c.intervalKm === old[0] && c.intervalMonths === old[1]) {
+            c.intervalKm = d ? d.intervalKm : nw[0]; c.intervalMonths = d ? d.intervalMonths : nw[1];
+            if (d) c.note = d.note;
+          } else if (!(c.intervalKm === nw[0] && c.intervalMonths === nw[1])) {
+            /* v3.1 이하에서 직접 수정해 둔 주기로 추정 → 보존하고 수동 설정으로 표시 */
+            c.customInterval = true;
+          }
+        });
+      })();
+      s.car.dismissed = Array.isArray(obj.car.dismissed) ? obj.car.dismissed : [];
       s.car.monthlyKm = Math.max(0, Math.round(Number(obj.car.monthlyKm) || 0));
       s.car.lastShopRegion = String(obj.car.lastShopRegion || '');
       s.car.notifSnoozeDate = String(obj.car.notifSnoozeDate || '');
@@ -497,6 +597,134 @@
     };
   }
 
+  /* ============================================================
+     v3.2.0 — 월 총 생활비 예산 + 정기 지출/자동이체(고정·변동)
+     ============================================================ */
+  function riMonthKeyOf(key) {
+    var range = periodRangeOf(key);
+    return U.monthKeyOf(range.end);
+  }
+  function riDueDateIn(cm, day) {
+    var y = Number(String(cm).slice(0, 4)), m = Number(String(cm).slice(5, 7)) - 1;
+    return U.ymd(U.safeDate(y, m, Number(day) || 1));
+  }
+  /* 고정 금액(자동이체)은 결제일이 된 달에 한 번만 자동 기록 — 기록표(recorded)와 기존 거래를 모두 확인해서 멱등 */
+  function autoRegisterFixedRecurringItems() {
+    if (!state || !Array.isArray(state.recurringItems) || !state.recurringItems.length) return 0;
+    var today = todayStr();
+    var cm = U.monthKeyOf(today);
+    var added = 0, changed = false;
+    state.recurringItems.forEach(function (r) {
+      if (!r || !r.active || r.kind !== 'fixed' || r.autoRegister === false) return;
+      r.recorded = r.recorded || {};
+      r.skipped = r.skipped || {};
+      if (r.recorded[cm] || r.skipped[cm]) return;
+      var due = riDueDateIn(cm, r.day);
+      if (today < due) return; /* 아직 결제일 전 → 예정(미출금)으로만 예약 */
+      /* 방어적 중복 확인: 이미 같은 항목·같은 달 자동이체 거래가 있으면 다시 만들지 않음 */
+      var existing = state.transactions.filter(function (tx) {
+        return tx.source === 'recurringItem' && tx.recurringItemId === r.id && tx.riPeriod === cm;
+      })[0];
+      if (existing) { r.recorded[cm] = { txId: existing.id, amount: Number(existing.amount) || 0, at: today }; changed = true; return; }
+      var amount = Math.max(0, Math.round(Number(r.amount) || 0));
+      var txId = U.uid();
+      state.transactions.push({
+        id: txId, type: 'expense', date: due, time: '09:00', amount: amount,
+        category: r.category, payment: r.payment, memo: r.name + ' (자동이체)',
+        source: 'recurringItem', recurringItemId: r.id, riPeriod: cm, riKind: 'fixed', autoDebit: true
+      });
+      r.recorded[cm] = { txId: txId, amount: amount, at: today };
+      added++; changed = true;
+    });
+    if (changed) saveState();
+    return added;
+  }
+  function recurringItemPending(cm) {
+    cm = cm || U.monthKeyOf(todayStr());
+    return (state.recurringItems || []).filter(function (r) {
+      return r && r.active && r.kind === 'variable' && !(r.recorded && r.recorded[cm]);
+    });
+  }
+  /* 월 총 생활비 예산 대비 실제 남은 자유 생활비 계산
+     · 고정 자동이체 = 이번 달 고정 recurringItems(완료·예정) + 기존 고정지출 recurring(활성·이번 달)
+     · 변동 정기 지출 = 입력 완료한 실제 금액 + 아직 미입력인 항목은 참고 예상액으로 예약
+     · 일반 지출 = 그 밖의 이번 기간 지출 */
+  function freeBudgetStats(key) {
+    var range = periodRangeOf(key);
+    var cm = riMonthKeyOf(key);
+    var mm = Number(String(cm).slice(5, 7));
+    var today = todayStr();
+    var budget = Math.max(0, Number(state.monthlyBudget) || 0);
+    var fixedAuto = 0, fixedPaid = 0, fixedScheduled = 0, legacyFixed = 0;
+    var variableActual = 0, variableEstimate = 0, variableCount = 0, variablePendingCount = 0;
+    var fixedRows = [], variableRows = [];
+    (state.recurringItems || []).forEach(function (r) {
+      if (!r || !r.active) return;
+      var rec = r.recorded && r.recorded[cm];
+      var due = riDueDateIn(cm, r.day);
+      if (r.kind === 'fixed') {
+        var amt = rec ? (Number(rec.amount) || 0) : Math.max(0, Math.round(Number(r.amount) || 0));
+        fixedAuto += amt;
+        if (rec) fixedPaid += amt; else fixedScheduled += amt;
+        fixedRows.push({ item: r, due: due, paid: !!rec, amount: amt });
+      } else {
+        if (rec) {
+          var actual = Number(rec.amount) || 0;
+          variableActual += actual; variableCount++;
+          variableRows.push({ item: r, due: due, paid: true, amount: actual });
+        } else {
+          var est = Math.max(0, Math.round(Number(r.amount) || 0));
+          variableEstimate += est; variableCount++; variablePendingCount++;
+          variableRows.push({ item: r, due: due, paid: false, amount: est });
+        }
+      }
+    });
+    (state.recurring || []).forEach(function (r) {
+      if (!r || !r.active) return;
+      var inMonth = r.cycle !== 'yearly' || Number(r.month) === mm;
+      if (!inMonth) return;
+      legacyFixed += Math.max(0, Number(r.amount) || 0);
+    });
+    /* 일반 지출: 정기 지출 자동/수동 기록으로 이미 위 줄에 반영된 거래는 제외해 이중 계산 방지 */
+    var riById = {}, legacyActive = {}, legacyMonthSet = {};
+    (state.recurringItems || []).forEach(function (r) { if (r && r.id) riById[r.id] = r; });
+    (state.recurring || []).forEach(function (r) {
+      if (r && r.active) {
+        legacyActive[r.id] = r;
+        if (r.cycle !== 'yearly' || Number(r.month) === mm) legacyMonthSet[r.id] = true;
+      }
+    });
+    var generalSpend = 0;
+    monthTx(key).forEach(function (t) {
+      if (t.type !== 'expense') return;
+      if (t.source === 'recurringItem' && riById[t.recurringItemId]) return;
+      if (t.source === 'recurring' && legacyActive[t.recurringId]) {
+        var lr = legacyActive[t.recurringId];
+        if (lr.cycle !== 'yearly' || Number(lr.month) === Number(U.monthKeyOf(t.date).slice(5, 7))) return;
+      }
+      generalSpend += Number(t.amount) || 0;
+    });
+    var fixedTotal = fixedAuto + legacyFixed;
+    var variableTotal = variableActual + variableEstimate;
+    var committed = fixedTotal + variableTotal + generalSpend;
+    var remaining = budget - committed;
+    var dim = U.diffDays(range.end, range.start) + 1;
+    var elapsed = today < range.start ? 0 : today > range.end ? dim : Math.min(dim, U.diffDays(today, range.start) + 1);
+    var daysLeft = Math.max(0, dim - elapsed);
+    var dailySafe = remaining > 0 ? Math.round(daysLeft > 0 ? remaining / daysLeft : remaining) : 0;
+    var usedPct = budget > 0 ? Math.min(999, Math.max(0, (committed / budget) * 100)) : 0;
+    var status = budget <= 0 ? 'none' : remaining < 0 ? 'over' : (remaining < budget * 0.15 ? 'tight' : 'ok');
+    return {
+      key: key, cm: cm, budget: budget, elapsed: elapsed, dim: dim, daysLeft: daysLeft,
+      fixedAuto: fixedAuto, fixedPaid: fixedPaid, fixedScheduled: fixedScheduled, legacyFixed: legacyFixed, fixedTotal: fixedTotal,
+      variableActual: variableActual, variableEstimate: variableEstimate, variableTotal: variableTotal,
+      variableCount: variableCount, variablePendingCount: variablePendingCount,
+      fixedRows: fixedRows, variableRows: variableRows,
+      generalSpend: generalSpend, committed: committed, remaining: remaining,
+      dailySafe: dailySafe, usedPct: usedPct, status: status, pendingItems: recurringItemPending(cm)
+    };
+  }
+
   /* ---------- 소비 만족도(충동소비) 분석 ---------- */
   function moodStats(key) {
     var tot = monthTotals(key);
@@ -712,7 +940,8 @@
     return 1000;
   }
 
-  /* 소모품 교체 통계 — 다음 교체 km·날짜를 실제 교체 시점(lastKm + 주기, lastDate + 기간)에서 매번 다시 계산
+  /* 소모품 교체 통계 — 실제 교체 이력(lastKm·lastDate)이 있을 때만 다음 교체 km·날짜를 계산해요.
+     교체 이력이 없으면 절대 현재 km 로 임의의 다음 주기를 만들지 않고 「미등록」 상태로 둡니다.
      · nextDueKm   = lastKm + intervalKm
      · dateByTime  = lastDate + intervalMonths
      · dateByKm    = 오늘 + 남은 km / (월 평균 주행거리 ÷ 30)
@@ -720,17 +949,28 @@
   function consumableStats(c) {
     var odo = Number(state.car.odometer) || 0;
     var today = todayStr();
-    var baseKm = c.lastKm;
-    var estimatedKm = false;
-    /* 교체 기록이 없어도 주기(km)가 있는 항목은 현재 주행거리를 기준으로 다음 교체 km를 예상해 보여줌 */
-    if ((baseKm === null || baseKm === undefined || baseKm === '') && Number(c.intervalKm) > 0 && odo > 0) { baseKm = odo; estimatedKm = true; }
-    var hasKm = Number(c.intervalKm) > 0 && baseKm !== null && baseKm !== undefined && baseKm !== '' && odo > 0;
-    var hasTime = Number(c.intervalMonths) > 0 && !!c.lastDate;
-    var nextDueKm = hasKm ? (Number(baseKm) + Number(c.intervalKm)) : null;
+    var hasLastKm = !(c.lastKm === null || c.lastKm === undefined || c.lastKm === '');
+    var hasLastDate = !!c.lastDate;
+    var hasHistory = hasLastKm || hasLastDate;
+    var monthlyKm = monthlyDrivingKm();
+    var notifyKm = (c.notifyKm === null || c.notifyKm === undefined || c.notifyKm === '') ? 1000 : Math.max(0, Number(c.notifyKm) || 0);
+    var notifyDays = (c.notifyDays === null || c.notifyDays === undefined || c.notifyDays === '') ? 30 : Math.max(0, Number(c.notifyDays) || 0);
+    if (!hasHistory) {
+      return {
+        kmLeft: null, kmPct: null, daysLeft: null, timePct: null, pct: null,
+        status: 'unregistered', endDate: null, dateByTime: null, dateByKm: null,
+        nextDueKm: null, nextDueDate: null, monthlyKm: monthlyKm,
+        notifyKm: notifyKm, notifyDays: notifyDays,
+        hasKm: false, hasTime: false, estimatedKm: false, hasHistory: false
+      };
+    }
+    var baseKm = hasLastKm ? Math.round(Number(c.lastKm) || 0) : null;
+    var hasKm = Number(c.intervalKm) > 0 && hasLastKm && odo > 0;
+    var hasTime = Number(c.intervalMonths) > 0 && hasLastDate;
+    var nextDueKm = (Number(c.intervalKm) > 0 && hasLastKm) ? (baseKm + Number(c.intervalKm)) : null;
     var kmLeft = (nextDueKm !== null && odo > 0) ? nextDueKm - odo : null;
     var kmPct = hasKm ? Math.max(0, Math.min(100, (kmLeft / Number(c.intervalKm)) * 100)) : null;
     var dateByTime = hasTime ? U.addMonths(c.lastDate, Number(c.intervalMonths)) : null;
-    var monthlyKm = monthlyDrivingKm();
     var dateByKm = null;
     if (nextDueKm !== null && odo > 0 && monthlyKm > 0) {
       if (kmLeft <= 0) dateByKm = today;
@@ -750,8 +990,6 @@
     if (kmPct !== null) vals.push(kmPct);
     if (timePct !== null) vals.push(timePct);
     var pct = vals.length ? Math.min.apply(null, vals) : null;
-    var notifyKm = (c.notifyKm === null || c.notifyKm === undefined || c.notifyKm === '') ? 1000 : Math.max(0, Number(c.notifyKm) || 0);
-    var notifyDays = (c.notifyDays === null || c.notifyDays === undefined || c.notifyDays === '') ? 30 : Math.max(0, Number(c.notifyDays) || 0);
     var status = 'none';
     if (kmLeft !== null || daysLeft !== null) {
       var over = (kmLeft !== null && kmLeft <= 0) || (daysLeft !== null && daysLeft <= 0);
@@ -763,7 +1001,7 @@
       status: status, endDate: nextDueDate, dateByTime: dateByTime, dateByKm: dateByKm,
       nextDueKm: nextDueKm, nextDueDate: nextDueDate, monthlyKm: monthlyKm,
       notifyKm: notifyKm, notifyDays: notifyDays,
-      hasKm: hasKm, hasTime: hasTime, estimatedKm: estimatedKm
+      hasKm: hasKm, hasTime: hasTime, estimatedKm: false, hasHistory: true
     };
   }
   function carDueItems() {
@@ -771,7 +1009,7 @@
   }
   function sortedConsumables() {
     var list = state.car.consumables.map(function (c) { return { c: c, s: consumableStats(c) }; });
-    var order = { over: 0, soon: 1, ok: 2, none: 3 };
+    var order = { over: 0, soon: 1, ok: 2, none: 3, unregistered: 4 };
     list.sort(function (a, b) { return (order[a.s.status] - order[b.s.status]) || ((a.s.pct == null ? 999 : a.s.pct) - (b.s.pct == null ? 999 : b.s.pct)); });
     return list;
   }
@@ -807,6 +1045,7 @@
   function txBadges(tx) {
     var b = '';
     if (tx.source === 'car') b += '<span class="badge car">🚗 연동</span>';
+    if (tx.source === 'recurringItem') b += tx.riKind === 'variable' ? '<span class="badge warn">📝 변동 정기</span>' : '<span class="badge blue">🔒 자동이체</span>';
     if (tx.source === 'recurring') b += '<span class="badge rec">🔁 고정</span>';
     else if (tx.type === 'expense' && !tx.installment && isFixedTx(tx)) b += '<span class="badge fixed">📌 고정비</span>';
     if (tx.installment) b += '<span class="badge violet">💳 할부</span>';
@@ -854,12 +1093,125 @@
         '<button class="month-today" type="button" data-action="month-today">오늘</button>' +
       '</div>';
   }
-  function templateChipsHTML() {
-    if (!state.templates.length) return '<span class="month-sub">자주 쓰는 내역을 빠른 입력에서 ⭐ 저장해 보세요</span>';
-    return state.templates.map(function (t) {
-      var ci = D.catInfo(t.type, t.category);
-      return '<button type="button" class="tpl-chip" data-action="apply-template" data-id="' + t.id + '">' + ci.icon + ' ' + esc(t.name) + ' <b>' + U.fmt(t.amount) + '</b></button>';
+  function quickPresetsList() {
+    if (!Array.isArray(state.quickPresets)) state.quickPresets = [];
+    return state.quickPresets;
+  }
+  function quickPresetIcon(t) {
+    return (t && t.icon) ? t.icon : D.catInfo(t ? t.type : 'expense', t ? t.category : '기타').icon;
+  }
+  function templateChipsHTML(opts) {
+    opts = opts || {};
+    var list = quickPresetsList();
+    var html = list.map(function (t) {
+      var amtTxt = Number(t.amount) > 0 ? ' <b>' + U.fmt(t.amount) + '</b>' : (t.type === 'income' ? ' <b class="tpl-inc">수입</b>' : '');
+      return '<button type="button" class="tpl-chip" data-action="apply-template" data-id="' + esc(t.id) + '">' +
+        quickPresetIcon(t) + ' ' + esc(t.name) + amtTxt + '</button>';
     }).join('');
+    var manage = '';
+    if (opts.manage) {
+      manage = '<button type="button" class="tpl-chip tpl-manage" data-action="open-quick-presets" data-mode="add" aria-label="빠른 항목 추가">＋ 항목 추가</button>' +
+        '<button type="button" class="tpl-chip tpl-manage tpl-edit" data-action="open-quick-presets" data-mode="list" aria-label="빠른 항목 편집">편집</button>';
+    }
+    if (opts.wrap) {
+      return '<div class="tpl-scroll">' + (html || '<span class="month-sub" style="padding:8px 4px;white-space:nowrap">빠른 항목이 없어요</span>') + '</div>' +
+        '<div class="tpl-manage-wrap">' + manage + '</div>';
+    }
+    return html + manage;
+  }
+
+  /* ---------- v3.2.0 — 홈 빠른 입력 칩(항목) 추가·수정·삭제·순서 변경 ---------- */
+  function openQuickPresetsModal(mode) {
+    qpState.showForm = mode === 'add';
+    qpState.editId = null;
+    renderQuickPresetsModal();
+  }
+  function renderQuickPresetsModal() {
+    var list = quickPresetsList();
+    var html = modalHead('⚡ 홈 빠른 입력 항목 관리', '홈 화면 빠른 입력 칩을 내 생활에 맞게 추가·수정·삭제·순서 변경해요 · ' + list.length + '개');
+    html += '<div class="qp-list" id="qpList">';
+    if (!list.length) {
+      html += '<div class="empty" style="padding:14px 8px"><span class="em-ico">⚡</span>아직 빠른 항목이 없어요.<br>「＋ 항목 추가」로 자주 쓰는 지출·수입을 등록해 보세요.</div>';
+    }
+    list.forEach(function (t, i) {
+      html += '<div class="qp-row" data-qp-id="' + esc(t.id) + '" data-qp-name="' + esc(t.name) + '">' +
+        '<div class="qp-ico">' + quickPresetIcon(t) + '</div>' +
+        '<div class="qp-main"><div class="qp-name">' + esc(t.name) + ' <span class="badge ' + (t.type === 'income' ? 'ok' : 'blue') + '">' + (D.TYPE_LABEL[t.type] || '지출') + '</span></div>' +
+        '<div class="qp-sub">' + esc(t.category) + ' · ' + esc(payInfoOf(t.payment).name) + ' · ' + U.won(t.amount || 0) + (t.memo ? ' · ' + esc(t.memo) : '') + '</div></div>' +
+        '<div class="qp-acts">' +
+        '<button type="button" class="mini-btn" data-action="qp-move-up" data-id="' + esc(t.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="위로">▲</button>' +
+        '<button type="button" class="mini-btn" data-action="qp-move-down" data-id="' + esc(t.id) + '"' + (i === list.length - 1 ? ' disabled' : '') + ' aria-label="아래로">▼</button>' +
+        '<button type="button" class="mini-btn" data-action="qp-edit" data-id="' + esc(t.id) + '" aria-label="수정">✏️</button>' +
+        '<button type="button" class="mini-btn" data-action="qp-delete" data-id="' + esc(t.id) + '" aria-label="삭제">🗑️</button>' +
+        '</div></div>';
+    });
+    html += '</div>';
+    if (qpState.showForm) {
+      var editing = qpState.editId ? list.filter(function (x) { return x.id === qpState.editId; })[0] : null;
+      var t = editing || { icon: '⚡', name: '', type: 'expense', category: D.CATEGORIES.expense[0].name, payment: 'credit', amount: '', memo: '' };
+      var type = t.type === 'income' ? 'income' : 'expense';
+      var cats = D.CATEGORIES[type].map(function (c) { return '<option value="' + esc(c.name) + '"' + (t.category === c.name ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>'; }).join('');
+      var pays = payList().map(function (p) { return '<option value="' + esc(p.id) + '"' + (t.payment === p.id ? ' selected' : '') + '>' + esc(p.icon || '💳') + ' ' + esc(p.name) + '</option>'; }).join('');
+      html += '<div class="qp-form" id="qpForm">' +
+        '<div class="mini-label">' + (editing ? '✏️ 빠른 항목 수정' : '＋ 새 빠른 항목') + '</div>' +
+        '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="qpIcon" style="margin-top:0">아이콘(이모지)</label><input class="input" id="qpIcon" type="text" maxlength="4" value="' + esc(t.icon || '⚡') + '"></div>' +
+        '<div class="form-row"><label class="mini-label" for="qpName" style="margin-top:0">이름</label><input class="input" id="qpName" type="text" placeholder="예: 아메리카노" maxlength="20" value="' + esc(t.name || '') + '"></div></div>' +
+        '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="qpType" style="margin-top:0">구분</label><select class="input" id="qpType"><option value="expense"' + (type === 'expense' ? ' selected' : '') + '>💸 지출</option><option value="income"' + (type === 'income' ? ' selected' : '') + '>💰 수입</option></select></div>' +
+        '<div class="form-row"><label class="mini-label" for="qpAmount" style="margin-top:0">기본 금액(원)</label><input class="input" id="qpAmount" type="text" inputmode="numeric" placeholder="예: 4500" value="' + (t.amount ? U.fmt(t.amount) : '') + '"></div></div>' +
+        '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="qpCat" style="margin-top:0">카테고리</label><select class="input" id="qpCat">' + cats + '</select></div>' +
+        '<div class="form-row"><label class="mini-label" for="qpPay" style="margin-top:0">결제수단</label><select class="input" id="qpPay">' + pays + '</select></div></div>' +
+        '<div class="form-row"><label class="mini-label" for="qpMemo" style="margin-top:0">메모 (선택)</label><input class="input" id="qpMemo" type="text" placeholder="예: 아메리카노" maxlength="60" value="' + esc(t.memo || '') + '"></div>' +
+        '<div class="qp-form-foot"><button type="button" class="btn btn-ghost btn-sm" data-action="qp-form-cancel">취소</button>' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="save-quick-preset">' + (editing ? '수정 저장' : '항목 추가') + '</button></div>' +
+        '</div>';
+    }
+    html += '<div class="modal-foot">' + (qpState.showForm ? '' : '<button type="button" class="btn btn-primary" data-action="qp-form-add">＋ 항목 추가</button>') +
+      '<button type="button" class="btn btn-soft" data-action="modal-close">완료</button></div>';
+    openModal(html);
+  }
+  function saveQuickPresetForm() {
+    var nameEl = document.getElementById('qpName');
+    var name = nameEl ? nameEl.value.trim() : '';
+    if (!name) { showToast('이름을 입력해 주세요'); return; }
+    var icon = (document.getElementById('qpIcon').value || '').trim() || '⚡';
+    var type = document.getElementById('qpType').value === 'income' ? 'income' : 'expense';
+    var amount = Math.max(0, Math.round(U.num(document.getElementById('qpAmount').value)));
+    var category = document.getElementById('qpCat').value;
+    if (!D.CATEGORIES[type].some(function (c) { return c.name === category; })) category = D.CATEGORIES[type][0].name;
+    var payment = document.getElementById('qpPay').value;
+    if (!payList().some(function (p) { return p.id === payment; })) payment = type === 'income' ? 'account' : (payList()[0] ? payList()[0].id : 'credit');
+    var memo = document.getElementById('qpMemo').value.trim();
+    snapshot();
+    var list = quickPresetsList();
+    if (qpState.editId) {
+      var t = list.filter(function (x) { return x.id === qpState.editId; })[0];
+      if (t) Object.assign(t, { icon: icon.slice(0, 4), name: name.slice(0, 20), type: type, category: category, payment: payment, amount: amount, memo: memo.slice(0, 60) });
+      showToast('빠른 항목을 수정했어요');
+    } else {
+      list.push({ id: 'qp-' + U.uid(), icon: icon.slice(0, 4), name: name.slice(0, 20), type: type, category: category, payment: payment, amount: amount, memo: memo.slice(0, 60) });
+      showToast('빠른 항목을 추가했어요 · 홈 칩에 바로 표시돼요');
+    }
+    saveState(); qpState.showForm = false; qpState.editId = null;
+    renderAll(); renderQuickPresetsModal();
+  }
+  function deleteQuickPreset(id) {
+    var list = quickPresetsList();
+    var i = list.findIndex(function (x) { return x.id === id; });
+    if (i < 0) return;
+    snapshot();
+    var nm = list[i].name;
+    list.splice(i, 1);
+    saveState(); renderAll(); renderQuickPresetsModal();
+    showToast('「' + nm + '」 빠른 항목을 삭제했어요', '되돌리기', undoLast);
+  }
+  function moveQuickPreset(id, dir) {
+    var list = quickPresetsList();
+    var i = list.findIndex(function (x) { return x.id === id; });
+    var j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    snapshot();
+    var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+    saveState(); renderAll(); renderQuickPresetsModal();
   }
 
   /* ============================================================
@@ -877,6 +1229,7 @@
     var tot = monthTotals(key);
     var bud = budgetStats(key);
     var fc = forecastStats(key);
+    var fb = freeBudgetStats(key);
     var banner = document.getElementById('demoBanner');
     if (state.demo) {
       banner.classList.remove('hidden');
@@ -889,7 +1242,7 @@
     monthBarHTML('homeMonthBar', (paydayVal() > 1 ? periodSub(key) + ' · ' : '') + relMonthLabel(key));
 
     /* --- 히어로: Toss 스타일 잔액/지출 카드 --- */
-    var pillText, pillCls = '', barCls = '', subText, remain = 0;
+    var pillText, pillCls = '', barCls = '', subText, remain = 0, barW = 0;
     if (bud.totalBudget > 0) {
       var pct = bud.totalPct;
       pillText = '예산 ' + Math.round(pct) + '%';
@@ -897,22 +1250,29 @@
       else if (pct >= 80) { pillCls = 'warn'; barCls = 'warn'; }
       remain = bud.totalBudget - bud.totalSpent;
       subText = '총 예산 ' + U.won(bud.totalBudget) + ' · ' + (remain >= 0 ? '남은 예산 ' + U.won(remain) : '예산 초과 ' + U.won(-remain));
+      barW = Math.min(100, bud.totalPct);
+    } else if (fb.budget > 0) {
+      pillText = '생활비 예산 ' + Math.round(fb.usedPct) + '%';
+      if (fb.status === 'over') { pillCls = 'over'; barCls = 'over'; }
+      else if (fb.status === 'tight') { pillCls = 'warn'; barCls = 'warn'; }
+      subText = '월 총 생활비 예산 ' + U.won(fb.budget) + ' · ' + (fb.remaining >= 0 ? '남은 자유 생활비 ' + U.won(fb.remaining) : '생활비 예산 초과 ' + U.won(-fb.remaining));
+      barW = Math.min(100, fb.usedPct);
     } else {
       pillText = '예산 미설정';
       subText = '카테고리 예산을 설정하면 사용률과 경고를 보여드려요';
     }
-    var barW = bud.totalBudget > 0 ? Math.min(100, bud.totalPct) : 0;
     var heroLabel = U.monthLabel(key) + (paydayVal() > 1 ? ' 정산 (' + periodSub(key) + ')' : '') + ' · 총 지출';
+    var heroBudget = bud.totalBudget > 0 || fb.budget > 0;
     document.getElementById('homeHero').innerHTML =
       '<div class="hero">' +
         '<div class="hero-label">' + heroLabel + '</div>' +
         '<div class="hero-amt-row"><div class="hero-amount">' + U.fmt(tot.expense) + '<span>원</span></div>' +
           '<div class="hero-pill ' + pillCls + '">' + pillText + '</div></div>' +
-        (bud.totalBudget > 0 ? '<div class="hero-bar ' + barCls + '"><i style="width:' + barW.toFixed(1) + '%"></i></div>' : '') +
+        (heroBudget ? '<div class="hero-bar ' + barCls + '"><i style="width:' + barW.toFixed(1) + '%"></i></div>' : '') +
         '<div class="hero-sub">' + esc(subText) + '</div>' +
         '<div class="hero-stats">' +
           '<div><span>수입</span><b class="in">+' + U.fmt(tot.income) + '원</b></div>' +
-          '<div><span>예산 남은 금액</span><b>' + (bud.totalBudget > 0 ? (remain >= 0 ? U.fmt(remain) + '원' : '−' + U.fmt(-remain) + '원') : '미설정') + '</b></div>' +
+          '<div><span>' + (bud.totalBudget > 0 ? '예산 남은 금액' : (fb.budget > 0 ? '남은 자유 생활비' : '예산 남은 금액')) + '</span><b>' + (bud.totalBudget > 0 ? (remain >= 0 ? U.fmt(remain) + '원' : '−' + U.fmt(-remain) + '원') : (fb.budget > 0 ? (fb.remaining >= 0 ? U.fmt(fb.remaining) + '원' : '−' + U.fmt(-fb.remaining) + '원') : '미설정')) + '</b></div>' +
         '</div>' +
         '<div class="hero-mini">' +
           '<div><span>월말 예상 잔액</span><b>' + (fc.expectedBalance >= 0 ? '+' : '−') + U.fmt(Math.abs(fc.expectedBalance)) + '원</b></div>' +
@@ -921,13 +1281,14 @@
       '</div>';
     renderHomeBadges(key);
     renderHomePaceCard(key);
+    renderHomeFreeBudget(key);
 
     /* --- 목표 저축 --- */
     renderGoals();
 
-    /* --- 템플릿 --- */
+    /* --- 템플릿 (빠른 입력 칩 — 사용자 자유 편집) --- */
     var tplEl = document.getElementById('homeTemplates');
-    tplEl.innerHTML = state.templates.length ? '<div class="tpl-row">' + templateChipsHTML() + '</div>' : '';
+    tplEl.innerHTML = '<div class="tpl-row tpl-row-manage" id="quickPresetRow">' + templateChipsHTML({ manage: true, wrap: true }) + '</div>';
 
     /* --- 곧 나가는 돈 --- */
     var alerts = getAlerts();
@@ -1042,6 +1403,69 @@
     if (alerts.length > 4) html += '<p class="hint">외 ' + (alerts.length - 4) + '건 더 있어요 · 알림 벨에서 모두 확인할 수 있어요</p>';
     html += '</div>';
     el.innerHTML = html;
+  }
+
+  /* --- 홈: 월 총 생활비 예산 · 실제 남은 자유 생활비 · 이번 달 입력 대기 (변동 정기 지출) --- */
+  function renderHomeFreeBudget(key) {
+    var box = document.getElementById('homeFreeBudget');
+    var pendBox = document.getElementById('homeRiPending');
+    if (!box) return;
+    var fb = freeBudgetStats(key);
+    var stBadge = fb.status === 'over' ? '<span class="badge due">예산 초과</span>' : fb.status === 'tight' ? '<span class="badge warn">빠듯해요</span>' : '<span class="badge ok">여유</span>';
+    if (!(fb.budget > 0)) {
+      box.innerHTML = '<div class="card free-budget-card unset" id="freeBudgetCard">' +
+        '<div class="card-head"><div class="card-title">💰 월 총 생활비 예산</div>' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="edit-budgets">예산 설정</button></div>' +
+        '<p class="hint" style="margin:0">월 총 생활비 예산을 정하면 고정 자동이체·변동 정기 지출·일반 지출을 빼고 <b>실제 남은 자유 생활비</b>와 <b>하루 권장 금액</b>을 보여드려요.</p>' +
+        '<div class="set-actions" style="margin-top:10px"><button type="button" class="btn btn-primary btn-sm" data-action="edit-budgets">월 총 생활비 예산 설정</button>' +
+        '<button type="button" class="btn btn-soft btn-sm" data-action="open-recurring-items">정기 지출 · 자동이체 관리</button></div>' +
+        '</div>';
+    } else {
+      var fixedCnt = fb.fixedRows.length + (fb.legacyFixed > 0 ? 1 : 0);
+      var varSub = '입력 ' + Math.max(0, fb.variableCount - fb.variablePendingCount) + '건' + (fb.variablePendingCount ? ' · 대기 ' + fb.variablePendingCount + '건(예상 ' + U.fmt(fb.variableEstimate) + '원)' : '');
+      box.innerHTML = '<div class="card free-budget-card" id="freeBudgetCard" data-free-budget-status="' + fb.status + '" data-free-budget-remaining="' + fb.remaining + '">' +
+        '<div class="card-head"><div class="card-title">💰 이번 달 자유 생활비 ' + stBadge + '</div>' +
+          '<div class="set-actions"><button type="button" class="btn btn-soft btn-xs" data-action="open-recurring-items">정기 지출 관리</button>' +
+          '<button type="button" class="btn btn-soft btn-xs" data-action="edit-budgets">예산 수정</button></div></div>' +
+        '<div class="fb-rows">' +
+          '<div class="fb-row total"><span>월 총 생활비 예산</span><b data-fb="budget">' + U.fmt(fb.budget) + '원</b></div>' +
+          '<div class="fb-row minus"><span>− 고정 자동이체 <small>완료·예정 ' + fixedCnt + '건</small></span><b data-fb="fixed">' + U.fmt(fb.fixedTotal) + '원</b></div>' +
+          (fb.fixedRows.length ? '<div class="fb-sub">' + fb.fixedRows.map(function (x) {
+            return '<span class="fb-mini">' + esc(x.item.name) + ' ' + U.fmt(x.amount) + '원 ' + (x.paid ? '<i class="fb-paid">자동이체 완료</i>' : '<i class="fb-sched">' + x.due.slice(5) + ' 예정</i>') + '</span>';
+          }).join('') + (fb.legacyFixed > 0 ? '<span class="fb-mini">기존 고정지출 ' + U.fmt(fb.legacyFixed) + '원</span>' : '') + '</div>' : '') +
+          '<div class="fb-row minus"><span>− 변동 정기 지출 <small>' + varSub + '</small></span><b data-fb="variable">' + U.fmt(fb.variableTotal) + '원</b></div>' +
+          (fb.variableRows.length ? '<div class="fb-sub">' + fb.variableRows.map(function (x) {
+            return '<span class="fb-mini">' + esc(x.item.name) + ' ' + U.fmt(x.amount) + '원 ' + (x.paid ? '<i class="fb-paid">입력 완료</i>' : '<i class="fb-sched">예상 · 입력 대기</i>') + '</span>';
+          }).join('') + '</div>' : '') +
+          '<div class="fb-row minus"><span>− 일반 지출</span><b data-fb="general">' + U.fmt(fb.generalSpend) + '원</b></div>' +
+          '<div class="fb-row result' + (fb.remaining < 0 ? ' over' : '') + '"><span>= 실제 남은 자유 생활비</span><b data-fb="remaining">' + (fb.remaining < 0 ? '−' : '') + U.fmt(Math.abs(fb.remaining)) + '원</b></div>' +
+        '</div>' +
+        '<div class="fb-foot"><span>남은 <b data-fb="daysLeft">' + fb.daysLeft + '</b>일 · 하루 권장 <b data-fb="daily">' + U.fmt(fb.dailySafe) + '원</b></span>' +
+          '<span class="fb-used">' + Math.round(fb.usedPct) + '% 사용' + (fb.remaining < 0 ? ' · ' + U.won(-fb.remaining) + ' 초과' : '') + '</span></div>' +
+        '</div>';
+    }
+    if (pendBox) {
+      var pend = fb.pendingItems;
+      if (!pend.length) { pendBox.innerHTML = ''; }
+      else {
+        var ph = '<div class="card pending-bills-card" id="riPendingCard">' +
+          '<div class="card-head"><div class="card-title">📋 이번 달 입력 대기 (변동 정기 지출) <span class="badge warn">' + pend.length + '건</span></div>' +
+          '<button type="button" class="btn btn-soft btn-xs" data-action="open-recurring-items">정기 지출 관리</button></div>' +
+          '<p class="hint" style="margin-top:0">매달 금액이 달라지는 항목이에요. 실제 금액을 입력하고 <b>금액 입력 후 등록</b>을 누르면 가계부에 기록돼요. (미입력 항목은 참고 예상액으로 자유 생활비에서 미리 빼 두었어요.)</p>' +
+          '<div class="alert-list">';
+        pend.forEach(function (r) {
+          ph += '<div class="alert-row ri-pending-row" data-ri-id="' + r.id + '">' +
+            '<div class="alert-ico">📝</div><div class="alert-main">' +
+            '<div class="alert-name">' + esc(r.name) + ' <span class="badge">매월 ' + r.day + '일' + (r.day >= U.parseYmd(todayStr()).getDate() ? ' · D-' + (r.day - U.parseYmd(todayStr()).getDate()) : '') + '</span></div>' +
+            '<div class="alert-sub">참고 예상액 ' + U.won(r.amount) + ' · ' + esc(r.category) + ' · ' + esc(payInfoOf(r.payment).name) + (r.memo ? ' · ' + esc(r.memo) : '') + '</div>' +
+            '<div class="alert-acts"><button type="button" class="btn btn-primary btn-xs" data-action="ri-enter-amount" data-id="' + r.id + '">금액 입력 후 등록</button>' +
+            '<button type="button" class="btn btn-soft btn-xs" data-action="edit-recurring-item" data-id="' + r.id + '">수정</button></div>' +
+            '</div></div>';
+        });
+        ph += '</div></div>';
+        pendBox.innerHTML = ph;
+      }
+    }
   }
 
   /* --- 홈 배지 스트립: 무지출 챌린지 · 고정비 비중 · 만족도 --- */
@@ -1603,6 +2027,33 @@
     return list;
   }
 
+  function cycleTextForConsumable(c) {
+    var parts = [];
+    if (Number(c.intervalKm) > 0) parts.push(U.fmt(c.intervalKm) + 'km');
+    if (Number(c.intervalMonths) > 0) parts.push(c.intervalMonths + '개월');
+    return parts.length ? parts.join(' / ') : '';
+  }
+  function pendingConsumCardHTML(c) {
+    var groupId = consGroupOf(c);
+    var part = partKeywordFor(c.name);
+    var histCnt = consHistoryFor(c).length;
+    var hasCycle = Number(c.intervalKm) > 0 || Number(c.intervalMonths) > 0;
+    var cyc = cycleTextForConsumable(c);
+    return '<div class="cons-card pending" data-cons-id="' + c.id + '" data-status="unregistered" data-group="' + groupId + '">' +
+      '<div class="cons-head cons-head-btn" data-action="open-cons-history" data-id="' + c.id + '" role="button" tabindex="0" title="교체 이력 보기">' +
+        '<div class="cons-name">' + (c.icon || '🔧') + ' ' + esc(c.name) +
+        ' <span class="cons-group-tag">' + esc(consGroupName(groupId)) + '</span>' + (c.notify === false ? ' <span class="badge">🔕 알림 꺼짐</span>' : '') + '</div>' +
+        '<span class="badge">미등록</span></div>' +
+      '<p class="cons-nohist">' + (hasCycle ? '교체 이력 없음 · 마지막 교체 km/날짜를 입력하면 다음 주기를 알려드려요' : '교체 이력 없음 · 수시 교체 항목이에요. 마지막 교체 km/날짜를 기록해 두면 이력이 쌓여요') + '</p>' +
+      '<div class="gauge"><div class="gauge-top"><span>' + (hasCycle ? '주기 ' + cyc : '주기 미설정 · 수시 교체') + '</span><span>기준 미설정</span></div>' +
+      '<div class="pbar ok"><i style="width:0%"></i></div></div>' +
+      '<div class="cons-foot"><div class="cons-last">' + (c.note ? esc(c.note) : '') + '</div><div class="cons-acts">' +
+        '<button type="button" class="btn btn-primary btn-xs" data-action="cons-register" data-id="' + c.id + '">교체 이력 등록</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="open-cons-history" data-id="' + c.id + '">📜 이력 ' + (histCnt || (c.lastDate ? 1 : 0)) + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="edit-consumable" data-id="' + c.id + '">주기 설정</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="open-shop-finder" data-part="' + esc(part) + '">정비소 찾기</button>' +
+      '</div></div></div>';
+  }
   function renderConsumTab() {
     var allList = sortedConsumables();
     var odo = Number(state.car.odometer) || 0;
@@ -1618,7 +2069,9 @@
       if (activeGroup === 'custom') return g === 'custom' || !!x.c.custom;
       return g === activeGroup;
     });
-    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">소모품 교체 체크리스트 <span class="badge blue">' + ptw.icon + ' ' + esc(ptw.name) + ' ' + D.powertrainDefaults(ptw.id).length + '종</span>' +
+    var main = list.filter(function (x) { return x.s.hasHistory; });
+    var pending = list.filter(function (x) { return !x.s.hasHistory; });
+    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">소모품 교체 체크리스트 <span class="badge blue">' + ptw.icon + ' ' + esc(ptw.name) + ' · 핵심 ' + ptw.defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종</span>' +
       (due ? ' <span class="badge due">' + due + '건 주의</span>' : '') + '</div>' +
       '<div class="set-actions">' +
         '<button type="button" class="btn btn-soft btn-xs" data-action="open-interval-ref">차종별 교체주기 보기</button>' +
@@ -1631,7 +2084,8 @@
         }).join('') +
       '</div>' +
       '<p class="hint" style="margin:0 2px 10px">현재 누적 <b>' + U.fmt(odo) + 'km</b> · 월 평균 주행 <b>' + U.fmt(mKm) + 'km</b> 기준 · ' +
-      '<b>다음 교체 km = 마지막 교체 km + 주기</b>, 예상 교체일은 <b>주기 개월 또는 주행거리 도달일 중 먼저 오는 날</b>로 자동 계산해요. 항목 이름을 누르면 그동안의 교체 이력(날짜·km·비용·메모)을 볼 수 있어요.</p>';
+      '<b>다음 교체 km = 마지막 교체 km + 주기</b>, 예상 교체일은 <b>주기 개월 또는 주행거리 도달일 중 먼저 오는 날</b>로 자동 계산해요. ' +
+      '<b>교체 이력이 없는 항목은 다음 주기를 임의로 계산하지 않고</b> 아래 「기록이 필요한 부품」에 모아 두었어요. 항목 이름을 누르면 그동안의 교체 이력(날짜·km·비용·메모)을 볼 수 있어요.</p>';
     if (!list.length) {
       html += '<div class="card">' + emptyState('🧰', activeGroup === 'custom'
         ? '아직 직접 추가한 항목이 없어요.<br>트렁크 가스쇼바, 사이드미러, 블랙박스 SD카드처럼<br>세세한 것까지 내 항목으로 추가해 보세요.'
@@ -1639,7 +2093,10 @@
         '<button type="button" class="btn btn-primary btn-sm" data-action="add-consumable">＋ 내 항목 추가</button>') + '</div>';
       return html;
     }
-    list.forEach(function (x) {
+    if (!main.length && pending.length) {
+      html += '<div class="card" style="padding:13px 14px"><div class="empty" style="padding:4px 4px"><span class="em-ico">🧾</span>아직 교체 이력이 등록된 부품이 없어요.<br>아래 「기록이 필요한 부품」에서 마지막 교체 km·날짜를 등록하면<br>다음 교체 km와 예상 날짜를 계산해 드려요.</div></div>';
+    }
+    main.forEach(function (x) {
       var c = x.c, st = x.s;
       var badge = st.status === 'over' ? '<span class="badge due">교체 필요</span>'
         : st.status === 'soon' ? '<span class="badge warn">임박</span>'
@@ -1686,7 +2143,14 @@
         '<button type="button" class="btn btn-ghost btn-xs" data-action="open-shop-finder" data-part="' + esc(part) + '">정비소 찾기</button>' +
         '</div></div></div>';
     });
-    html += '<p class="ic-disclaimer">교체 필요·임박 항목은 앱을 열 때 「정비·교체 알림」 팝업으로 알려드려요. 앱이 꺼져 있을 때도 오는 OS 푸시 알림은 추후 Capacitor LocalNotifications 기능으로 추가할 수 있어요.</p>';
+    if (pending.length) {
+      html += '<details class="cons-pending" id="consPending"' + (main.length === 0 ? ' open' : '') + '>' +
+        '<summary><span class="badge">미등록</span> 기록이 필요한 부품 <small>' + pending.length + '개</small></summary>' +
+        '<p class="hint" style="margin:8px 2px">아직 교체 이력이 없는 항목이에요. 다음 주기를 임의로 만들지 않고 여기에 모아 두었어요. 「교체 이력 등록」으로 마지막 교체 km·날짜를 입력하면 다음 교체 시점을 계산해 드려요.</p>' +
+        pending.map(function (x) { return pendingConsumCardHTML(x.c); }).join('') +
+        '</details>';
+    }
+    html += '<p class="ic-disclaimer">교체 필요·임박 항목은 앱을 열 때 「정비·교체 알림」 팝업으로 알려드려요. 교체 이력이 없는 「미등록」 항목은 다음 주기를 계산하지 않으며 알림 팝업에도 넣지 않아요. 앱이 꺼져 있을 때도 오는 OS 푸시 알림은 추후 Capacitor LocalNotifications 기능으로 추가할 수 있어요.</p>';
     return html;
   }
 
@@ -1842,7 +2306,7 @@
           '<span class="major-amt"><b>' + U.fmt(g.total) + '원</b><small>' + share.toFixed(1) + '%</small></span>' +
           '<span class="major-chev">▾</span>' +
         '</button>' +
-        (g.budget > 0 && g.pace ? '<div class="major-pace ' + g.pace.status + '">' + (g.pace.status === 'over' ? '🔴 예산 초과 +' + U.won(Math.abs(g.pace.remaining)) : g.pace.status === 'fast' ? '🟠 지출 빠름 · ' : '') + '대분류 예산 ' + U.fmt(g.budget) + '원 · 월말 예상 ' + U.fmt(g.pace.projectedEnd) + '원 · 하루 권장 ' + U.fmt(g.pace.dailySafeAllowance) + '원</div>' : '') +
+        (g.budget > 0 && g.pace ? '<div class="major-pace ' + g.pace.status + '">' + (g.pace.status === 'over' ? '🔴 예산 초과 +' + U.won(Math.abs(g.pace.remaining)) : g.pace.status === 'fast' ? '🟠 지출 빠름 · ' : '') + '대분류 예산 ' + U.fmt(g.budget) + '원 · 월말 예상 ' + U.fmt(g.pace.projectedEnd) + '원' + (g.pace.status !== 'over' && g.pace.projectedOver > 0 ? ' (+' + U.fmt(g.pace.projectedOver) + '원 초과 예상)' : '') + ' · 하루 권장 ' + U.fmt(g.pace.dailySafeAllowance) + '원</div>' : '') +
         '<div class="major-sub' + (open ? '' : ' hidden') + '" data-major-body="' + g.id + '">' +
           g.items.map(function (it) {
             var sh = g.total > 0 ? (it.amount / g.total) * 100 : 0;
@@ -2004,17 +2468,18 @@
       '<div class="set-row" style="border-bottom:none;padding-bottom:0"><div class="set-info"><div class="set-title">지금 알림 확인</div><div class="set-desc">등록된 고정지출·할부·자동차보험 만기 중 다가오는 항목을 바로 확인해요.</div></div>' +
       '<button type="button" class="btn btn-soft btn-sm" data-action="open-alerts">🔔 알림 열기</button></div>';
 
-    // 템플릿
-    var tplHtml = '<div class="card-head"><div class="card-title">자주 쓰는 내역 (템플릿)</div><span class="card-sub">' + state.templates.length + '개</span></div>';
-    if (!state.templates.length) {
-      tplHtml += '<p class="set-desc">빠른 입력 화면에서 ⋆「⭐ 저장」을 누르면 여기에 추가돼요.</p>';
+    // 템플릿 (빠른 입력 칩)
+    var qpList = quickPresetsList();
+    var tplHtml = '<div class="card-head"><div class="card-title">홈 빠른 입력 항목 (자주 쓰는 내역)</div><span class="card-sub">' + qpList.length + '개</span>' +
+      '<button type="button" class="btn btn-primary btn-xs" data-action="open-quick-presets" data-mode="list">⚡ 항목 편집</button></div>';
+    if (!qpList.length) {
+      tplHtml += '<p class="set-desc">홈 빠른 입력 줄의 「＋ 항목 추가」를 누르면 여기에 추가돼요.</p>';
     } else {
-      state.templates.forEach(function (t) {
-        var ci = D.catInfo(t.type, t.category);
-        tplHtml += '<div class="rec-item"><div class="rec-ico">' + ci.icon + '</div><div class="rec-main"><div class="rec-name">' + esc(t.name) + '</div>' +
+      qpList.forEach(function (t) {
+        tplHtml += '<div class="rec-item"><div class="rec-ico">' + quickPresetIcon(t) + '</div><div class="rec-main"><div class="rec-name">' + esc(t.name) + '</div>' +
           '<div class="rec-sub">' + (D.TYPE_LABEL[t.type] || '지출') + ' · ' + esc(t.category) + ' · ' + esc(payInfoOf(t.payment).name) + (t.memo ? ' · ' + esc(t.memo) : '') + '</div></div>' +
           '<div class="rec-right"><div class="rec-amt">' + U.won(t.amount) + '</div></div>' +
-          '<button type="button" class="mini-btn" data-action="delete-template" data-id="' + t.id + '" aria-label="템플릿 삭제">🗑️</button></div>';
+          '<button type="button" class="mini-btn" data-action="delete-template" data-id="' + t.id + '" aria-label="빠른 항목 삭제">🗑️</button></div>';
       });
     }
     document.getElementById('settingsTemplates').innerHTML = tplHtml;
@@ -2035,10 +2500,11 @@
 
     document.getElementById('settingsAbout').innerHTML =
       '<div class="card-head"><div class="card-title">정보</div></div>' +
-      '<b>스마트 가계부 · 차계부 올인원</b> v3.1.0<br>' +
+      '<b>스마트 가계부 · 차계부 올인원</b> v3.2.0<br>' +
       '💰 월급일 기준 정산 주기 · 💳 카드별 실적 게이지·계좌 잔액 · 🎯 목표 저축 트래커 · 📌 고정비/변동비 자동 분류 · 😊 소비 만족도·충동소비 분석 · 🔥 무지출 챌린지 · 📈 연간 대시보드.<br>' +
+      '⚡ 홈 빠른 입력 칩 자유 편집(추가·수정·삭제·순서) · 💰 월 총 생활비 예산 + 고정 자동이체·변동 정기 지출·일반 지출을 빼는 「실제 남은 자유 생활비」 계산.<br>' +
       '🧮 카드 할부 계산기(수수료·월별 청구 합계) · 🔄 결제 문자 상호명 자동 치환 규칙 · 📝 수입·지출 메모 강화.<br>' +
-      '🚗 차종 5종(가솔린·디젤·하이브리드·전기·수소) 맞춤 교체주기 체크리스트 · 실제 교체 기준 다음 교체 km·날짜 자동 재계산 · 정비·교체 알림 팝업 · 📍 내 위치 정비소·최저가 찾기.<br>' +
+      '🚗 차종 5종(가솔린·디젤·하이브리드·전기·수소) 맞춤 교체주기 체크리스트 · 실제 교체 이력이 있을 때만 다음 교체 km·날짜 계산(이력 없으면 「미등록」) · 엔진오일 최소·보수적 기본 주기(가솔린·하이브리드 7,500km/6개월, 디젤 10,000km/6개월) · 정비·교체 알림 팝업 · 📍 내 위치 정비소·최저가 찾기.<br>' +
       '💬 카드·은행 결제 문자를 붙여넣으면 금액·날짜·할부·카테고리를 자동으로 인식해요.<br>' +
       '모든 기록은 이 기기 브라우저의 <b>localStorage</b>에만 저장되고 외부 서버로 전송되지 않습니다. 오프라인(PWA)에서도 열려요.<br>' +
       '앱처럼 쓰려면: 안드로이드 크롬 <b>⋮ → 홈 화면에 추가</b> · 아이폰 사파리 <b>공유 → 홈 화면에 추가</b>';
@@ -2400,7 +2866,7 @@
     }).join('');
     var ptwChips = D.POWERTRAIN_ORDER.map(function (id) {
       var pt = D.POWERTRAINS[id];
-      return '<button type="button" class="ptw-chip' + (d.powertrain === id ? ' on' : '') + '" data-action="cpf-powertrain" data-pt="' + id + '"><b>' + pt.icon + ' ' + esc(pt.name) + '</b><small>' + esc(pt.desc) + ' · ' + pt.defaults.length + '종</small></button>';
+      return '<button type="button" class="ptw-chip' + (d.powertrain === id ? ' on' : '') + '" data-action="cpf-powertrain" data-pt="' + id + '"><b>' + pt.icon + ' ' + esc(pt.name) + '</b><small>' + esc(pt.desc) + ' · 핵심 ' + pt.defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종</small></button>';
     }).join('');
     var changed = d.powertrain !== (c.powertrain || 'gasoline');
     var ptw = D.powertrainInfo(d.powertrain);
@@ -2410,8 +2876,8 @@
       '<div class="mini-label">차종(연료 / 구동방식) <small>5종 중 선택</small></div>' +
       '<div class="ptw-grid" id="cpfPowertrain">' + ptwChips + '</div>' +
       '<div class="ptw-info' + (changed ? ' warn' : '') + '" id="cpfPowertrainInfo">' + (changed
-        ? '저장하면 소모품 체크리스트가 <b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> 기본 교체주기 <b>' + D.powertrainDefaults(d.powertrain).length + '종</b>으로 새로 설정돼요. (저장할 때 다시 확인해요)'
-        : '현재 차종: <b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> · 기본 교체주기 ' + D.powertrainDefaults(d.powertrain).length + '종') + '</div>' +
+        ? '저장하면 소모품 체크리스트가 <b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> 기본 교체주기 <b>핵심 ' + ptw.defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종 (총 ' + D.powertrainDefaults(d.powertrain).length + '종)</b>으로 새로 설정돼요. (저장할 때 다시 확인해요)'
+        : '현재 차종: <b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> · 기본 교체주기 <b>핵심 ' + ptw.defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종 (총 ' + D.powertrainDefaults(d.powertrain).length + '종)</b>') + '</div>' +
       '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfPlate" style="margin-top:0">번호판 메모</label><input class="input" id="cpfPlate" type="text" placeholder="예: 부산 12가 3456" maxlength="30" value="' + esc(d.plate) + '"></div>' +
       '<div class="form-row"><label class="mini-label" for="cpfFuel" style="margin-top:0">유종 (주유·충전 단위)</label><select class="input" id="cpfFuel">' + fuels + '</select></div></div>' +
       '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfOdo" style="margin-top:0">현재 누적 주행거리(km)</label><input class="input" id="cpfOdo" type="text" inputmode="numeric" placeholder="0" value="' + esc(d.odometer) + '"></div>' +
@@ -2432,7 +2898,7 @@
       var ptw = D.powertrainInfo(d.powertrain);
       openModal(
         modalHead('차종(파워트레인) 변경 확인', '소모품 체크리스트를 ' + ptw.icon + ' ' + esc(ptw.name) + ' 기본 교체주기로 바꿀까요?') +
-        '<p style="font-size:13.5px;line-height:1.65;color:var(--text)"><b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> 기본 교체주기는 <b>' + D.powertrainDefaults(d.powertrain).length + '종</b>이에요 (등화·와이퍼 공통 항목 포함).<br>기존 체크리스트의 마지막 교체 km·날짜 기록은 새 기본값으로 초기화돼요.</p>' +
+        '<p style="font-size:13.5px;line-height:1.65;color:var(--text)"><b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> 기본 교체주기는 <b>핵심 ' + ptw.defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종 (총 ' + D.powertrainDefaults(d.powertrain).length + '종)</b>이에요.<br>기존 체크리스트의 마지막 교체 km·날짜 기록은 새 기본값으로 초기화돼요.</p>' +
         '<div class="modal-foot" style="flex-wrap:wrap"><button type="button" class="btn btn-ghost" data-action="cpf-apply-cancel">취소</button>' +
         '<button type="button" class="btn btn-soft" data-action="cpf-apply-keep">차종만 바꾸고 기존 항목 유지</button>' +
         '<button type="button" class="btn btn-primary" data-action="cpf-apply-replace">기본 주기로 변경</button></div>'
@@ -2466,7 +2932,7 @@
     }
     saveState(); closeModal(); carProfileDraft = null; renderAll();
     var ptw = D.powertrainInfo(c.powertrain);
-    showToast('내 차 정보를 저장했어요' + (replaceCons ? ' · ' + ptw.name + ' 기본 교체주기 ' + D.powertrainDefaults(c.powertrain).length + '종 적용' : ''));
+    showToast('내 차 정보를 저장했어요' + (replaceCons ? ' · ' + ptw.name + ' 핵심 ' + ptw.defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종 적용' : ''));
   }
 
   function ensureConsumableByName(name) {
@@ -2475,7 +2941,7 @@
     var defs = D.powertrainDefaults(state.car.powertrain || 'gasoline');
     var def = defs.filter(function (d) { return d.name === name; })[0];
     if (!def) return null;
-    c = { id: U.uid(), name: def.name, icon: def.icon, intervalKm: def.intervalKm, intervalMonths: def.intervalMonths, note: def.note, lastDate: '', lastKm: null, custom: false, group: def.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: state.car.powertrain || 'gasoline' };
+    c = { id: U.uid(), name: def.name, icon: def.icon, intervalKm: def.intervalKm, intervalMonths: def.intervalMonths, note: def.note, lastDate: '', lastKm: null, custom: false, customInterval: false, group: def.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: state.car.powertrain || 'gasoline' };
     state.car.consumables.push(c);
     saveState();
     return c;
@@ -2488,7 +2954,7 @@
     if (!def) { showToast('직접 추가한 항목은 차종 기본값이 없어요'); return; }
     snapshot();
     c.intervalKm = def.intervalKm; c.intervalMonths = def.intervalMonths;
-    c.notifyKm = 1000; c.notifyDays = 30; c.notify = true;
+    c.notifyKm = 1000; c.notifyDays = 30; c.notify = true; c.customInterval = false;
     saveState(); closeModal(); renderAll();
     openConsumableModal(c);
     showToast('「' + c.name + '」 주기를 ' + D.powertrainInfo(state.car.powertrain).name + ' 차종 기본값으로 복원했어요', '되돌리기', undoLast);
@@ -2500,12 +2966,12 @@
     var existing = state.car.consumables || [];
     var list = defs.map(function (d) {
       var old = existing.filter(function (x) { return x.name === d.name; })[0];
-      return { id: old ? old.id : U.uid(), name: d.name, icon: d.icon, intervalKm: d.intervalKm, intervalMonths: d.intervalMonths, note: d.note, lastDate: old ? (old.lastDate || '') : '', lastKm: old && old.lastKm != null ? old.lastKm : null, custom: false, group: d.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt };
+      return { id: old ? old.id : U.uid(), name: d.name, icon: d.icon, intervalKm: d.intervalKm, intervalMonths: d.intervalMonths, note: d.note, lastDate: old ? (old.lastDate || '') : '', lastKm: old && old.lastKm != null ? old.lastKm : null, custom: false, customInterval: false, group: d.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt };
     });
     existing.forEach(function (x) { if (x.custom && !list.some(function (n) { return n.name === x.name; })) list.push(x); });
     state.car.consumables = list;
     saveState(); closeModal(); renderAll();
-    showToast('전체 교체주기를 ' + D.powertrainInfo(pt).name + ' 차종 기본값 ' + defs.length + '종으로 복원했어요', '되돌리기', undoLast);
+    showToast('전체 교체주기를 ' + D.powertrainInfo(pt).name + ' 차종 기본값(핵심 ' + D.powertrainInfo(pt).defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종)으로 복원했어요', '되돌리기', undoLast);
   }
   function openIntervalRefModal() {
     var ptw = D.powertrainInfo(state.car.powertrain);
@@ -2522,7 +2988,7 @@
         '</div>';
     }).join('');
     openModal(
-      modalHead('📋 ' + ptw.icon + ' ' + esc(ptw.name) + ' 차종별 기본 교체주기표', D.INTERVAL_SOURCE + ' · 기본 ' + mergedRef.length + '종') +
+      modalHead('📋 ' + ptw.icon + ' ' + esc(ptw.name) + ' 차종별 기본 교체주기표', D.INTERVAL_SOURCE + ' · 핵심 ' + ptw.defaults.length + '종 + 등화·와이퍼 ' + D.LIGHT_DEFAULTS.length + '종 (총 ' + mergedRef.length + '종)') +
       '<div class="ic-note" style="margin-top:0"><b>기준</b> · ' + esc(D.INTERVAL_SOURCE) + ' (주행거리·경과 시간 중 먼저 오는 시점)</div>' +
       '<div class="ref-list">' + rows + '</div>' +
       '<div class="ic-note"><b>가혹 조건</b> · ' + esc(D.INTERVAL_SEVERE) + '</div>' +
@@ -2553,17 +3019,20 @@
     return rot;
   }
 
-  function openConsDoneModal(c) {
+  function openConsDoneModal(c, opts) {
     if (!c) return;
+    var register = !!(opts && opts.register);
     var odo = Number(state.car.odometer) || 0;
-    var isTireRep = isTireReplaceName(c.name);
+    var isTireRep = isTireReplaceName(c.name) && !register;
     var rotInt = rotationIntervalKm();
     var pays = payList().map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === 'credit' ? ' selected' : '') + '>' + esc(p.icon || '💳') + ' ' + esc(p.name) + '</option>'; }).join('');
     openModal(
-      modalHead('✅ ' + (c.icon || '🔧') + ' ' + esc(c.name) + ' 교체 완료 체크', '실제 교체한 주행거리·날짜로 다음 교체 km와 예상 날짜를 자동 계산해요') +
+      modalHead((register ? '📝 ' : '✅ ') + (c.icon || '🔧') + ' ' + esc(c.name) + (register ? ' 교체 이력 등록' : ' 교체 완료 체크'),
+        register ? '마지막으로 교체한 km·날짜를 입력하면 다음 교체 시점을 계산해요 (둘 중 하나만 넣어도 돼요)' : '실제 교체한 주행거리·날짜로 다음 교체 km와 예상 날짜를 자동 계산해요') +
       '<input type="hidden" id="cdConsId" value="' + c.id + '">' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdKm" style="margin-top:0">실제 교체 주행거리(km)</label><input class="input" id="cdKm" type="text" inputmode="numeric" placeholder="예: 350000" value="' + (odo || '') + '"></div>' +
-      '<div class="form-row"><label class="mini-label" for="cdDate" style="margin-top:0">교체 날짜</label><input class="input" id="cdDate" type="date" value="' + todayStr() + '"></div></div>' +
+      '<input type="hidden" id="cdMode" value="' + (register ? 'register' : 'done') + '">' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdKm" style="margin-top:0">' + (register ? '마지막 교체 km (선택)' : '실제 교체 주행거리(km)') + '</label><input class="input" id="cdKm" type="text" inputmode="numeric" placeholder="' + (register ? '예: 351000 · 모르면 비워두세요' : '예: 350000') + '" value="' + (register ? '' : (odo || '')) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cdDate" style="margin-top:0">' + (register ? '마지막 교체 날짜 (선택)' : '교체 날짜') + '</label><input class="input" id="cdDate" type="date" value="' + (register ? '' : todayStr()) + '"></div></div>' +
       '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdCost" style="margin-top:0">비용(원, 선택)</label><input class="input" id="cdCost" type="text" inputmode="numeric" placeholder="예: 480000"></div>' +
       '<div class="form-row"><label class="mini-label" for="cdPay" style="margin-top:0">결제수단 (현금/카드/계좌)</label><select class="input" id="cdPay">' + pays + '</select></div></div>' +
       '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdShop" style="margin-top:0">정비소명 (선택)</label><input class="input" id="cdShop" type="text" placeholder="예: 타이어프로" maxlength="40"></div>' +
@@ -2572,7 +3041,7 @@
       '<label class="sms-check" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;margin-top:4px"><input type="checkbox" id="cdTx" checked style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)"><span>비용을 입력하면 <b>가계부 교통/차량 지출</b>과 정비 기록에도 자동으로 남길게요</span></label>' +
       '<div class="sheet-preview" id="cdPreview"></div>' +
       '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
-      '<button type="button" class="btn btn-primary" data-action="save-cons-done">교체 완료 저장</button></div>'
+      '<button type="button" class="btn btn-primary" data-action="save-cons-done">' + (register ? '교체 이력 저장' : '교체 완료 저장') + '</button></div>'
     );
     updateConsDonePreview();
   }
@@ -2582,10 +3051,29 @@
     var id = document.getElementById('cdConsId').value;
     var c = state.car.consumables.filter(function (x) { return x.id === id; })[0];
     if (!c) return;
-    var km = Math.round(U.num(document.getElementById('cdKm').value));
-    var date = document.getElementById('cdDate').value || todayStr();
-    var nextKm = km + (Number(c.intervalKm) || 0);
-    var temp = { id: c.id, name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, lastKm: km, lastDate: date, note: c.note };
+    var modeEl = document.getElementById('cdMode');
+    var register = modeEl && modeEl.value === 'register';
+    var kmRaw = document.getElementById('cdKm').value.trim();
+    var km = kmRaw === '' ? null : Math.round(U.num(kmRaw));
+    var date = document.getElementById('cdDate').value || '';
+    if (register) {
+      if (km === null && !date) {
+        el.innerHTML = '<span class="muted">마지막 교체 km 또는 날짜를 입력하면 다음 주기를 계산해 드려요. (교체한 적이 없다면 그대로 두셔도 돼요)</span>';
+        return;
+      }
+      var tempR = { id: c.id, name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, lastKm: km, lastDate: date, note: c.note };
+      var stR = consumableStats(tempR);
+      var partsR = [];
+      if (km !== null && Number(c.intervalKm) > 0) partsR.push('주기 <b>' + U.fmt(c.intervalKm) + 'km / ' + c.intervalMonths + '개월</b> 기준 → 다음 교체 <b>' + U.fmt(km + Number(c.intervalKm)) + 'km</b>');
+      else if (km !== null) partsR.push('수시 교체 항목 · 다음 교체 <b>수시</b>');
+      if (stR.nextDueDate) partsR.push('예상 <b>' + esc(stR.nextDueDate) + '</b>' + (stR.dateByTime && stR.dateByKm ? (stR.nextDueDate === stR.dateByTime ? ' (기간 기준)' : ' (주행거리 기준)') : stR.dateByTime ? ' (기간 기준)' : ' (주행거리 기준)'));
+      el.innerHTML = partsR.length ? partsR.join(' · ') : '교체 이력을 저장해요';
+      return;
+    }
+    var kmD = km === null ? 0 : km;
+    var dateD = date || todayStr();
+    var nextKm = kmD + (Number(c.intervalKm) || 0);
+    var temp = { id: c.id, name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, lastKm: kmD, lastDate: dateD, note: c.note };
     var st = consumableStats(temp);
     var html = (Number(c.intervalKm) > 0
       ? '주기 <b>' + U.fmt(c.intervalKm) + 'km / ' + c.intervalMonths + '개월</b> 기준 → 다음 교체 <b>' + U.fmt(nextKm) + 'km</b>'
@@ -2593,11 +3081,11 @@
       (st.nextDueDate ? ' · 예상 <b>' + esc(st.nextDueDate) + '</b>' + (st.dateByTime && st.dateByKm ? (st.nextDueDate === st.dateByTime ? ' (기간 기준)' : ' (주행거리 기준)') : '') : '');
     if (isTireReplaceName(c.name)) {
       var rotInt = rotationIntervalKm();
-      var rotNext = km + rotInt;
+      var rotNext = kmD + rotInt;
       html += '<br>다음 교체 예정: <b>' + U.fmt(rotNext) + 'km</b> (+' + U.fmt(rotInt) + 'km · 타이어 위치교환)' +
         (Number(c.intervalKm) > 0 ? ' · 타이어 교체 다음 ' + U.fmt(nextKm) + 'km' : '');
       var rotNote = document.getElementById('cdRotationNext');
-      if (rotNote) rotNote.textContent = '다음 위치교환: ' + U.fmt(rotNext) + 'km (' + U.fmt(km) + ' + ' + U.fmt(rotInt) + 'km)';
+      if (rotNote) rotNote.textContent = '다음 위치교환: ' + U.fmt(rotNext) + 'km (' + U.fmt(kmD) + ' + ' + U.fmt(rotInt) + 'km)';
     }
     el.innerHTML = html;
   }
@@ -2605,8 +3093,11 @@
     var id = document.getElementById('cdConsId').value;
     var c = state.car.consumables.filter(function (x) { return x.id === id; })[0];
     if (!c) return;
-    var km = Math.round(U.num(document.getElementById('cdKm').value));
-    var date = document.getElementById('cdDate').value || todayStr();
+    var modeEl = document.getElementById('cdMode');
+    var register = modeEl && modeEl.value === 'register';
+    var kmRaw = document.getElementById('cdKm').value.trim();
+    var km = kmRaw === '' ? null : Math.round(U.num(kmRaw));
+    var dateRaw = document.getElementById('cdDate').value;
     var cost = Math.round(U.num(document.getElementById('cdCost').value));
     var shop = (document.getElementById('cdShop') || {}).value ? document.getElementById('cdShop').value.trim() : '';
     var memo = document.getElementById('cdMemo').value.trim();
@@ -2614,35 +3105,44 @@
     var alsoTx = document.getElementById('cdTx') && document.getElementById('cdTx').checked;
     var rotEl = document.getElementById('cdRotation');
     var alsoRot = rotEl && rotEl.checked;
-    if (!(km > 0)) { showToast('실제 교체 주행거리를 입력해 주세요'); return; }
+    if (register) {
+      if (km === null && !dateRaw) { showToast('마지막 교체 km 또는 날짜 중 하나는 입력해 주세요'); return; }
+      if (km !== null && !(km > 0)) { showToast('마지막 교체 km를 확인해 주세요'); return; }
+    } else if (!(km > 0)) {
+      showToast('실제 교체 주행거리를 입력해 주세요'); return;
+    }
+    var date = dateRaw || (register ? '' : todayStr());
     snapshot();
     c.lastKm = km;
     c.lastDate = date;
-    if (km > (Number(state.car.odometer) || 0)) state.car.odometer = km;
+    if (km !== null && km > (Number(state.car.odometer) || 0)) state.car.odometer = km;
     var addedTx = false;
     var svcId = 'svc-' + U.uid();
     var txId = null;
+    var txDate = date || todayStr();
     if (cost > 0 && alsoTx) {
       txId = U.uid();
       state.transactions.push({
-        id: txId, type: 'expense', date: date, time: nowHM(), amount: cost, category: '교통/차량', payment: payment,
+        id: txId, type: 'expense', date: txDate, time: nowHM(), amount: cost, category: '교통/차량', payment: payment,
         memo: c.name + ' 교체' + (shop ? ' · ' + shop : '') + (memo ? ' · ' + memo : ''), source: 'car', carKind: 'maintenance', refId: svcId
       });
       addedTx = true;
     }
     /* 비용 유무와 상관없이 교체 이력(타임라인)은 항상 저장 */
-    state.car.services.push({ id: svcId, kind: 'maintenance', item: c.name + ' 교체', date: date, odometer: km, amount: cost || 0, payment: payment, shop: shop, memo: memo, txId: txId, consumableId: c.id });
+    state.car.services.push({ id: svcId, kind: 'maintenance', item: c.name + ' 교체', date: txDate, odometer: km || 0, amount: cost || 0, payment: payment, shop: shop, memo: memo, txId: txId, consumableId: c.id });
     var rotNext = null;
-    if (isTireReplaceName(c.name) && alsoRot) {
-      var rot = applyTireRotationFrom(km, date);
+    if (!register && isTireReplaceName(c.name) && alsoRot && km !== null) {
+      var rot = applyTireRotationFrom(km, date || todayStr());
       rotNext = km + (Number(rot.intervalKm) || 15000);
     }
     saveState(); closeModal();
-    ui.selectedDate = date; ui.month = U.periodKeyOf(date, paydayVal());
+    ui.selectedDate = txDate; ui.month = U.periodKeyOf(txDate, paydayVal());
     renderAll();
     var st = consumableStats(c);
-    var msg = c.name + ' 교체 완료 · 다음 ' + (st.nextDueKm !== null ? U.fmt(st.nextDueKm) + 'km' : '주기 없음') +
-      (rotNext !== null ? ' · 위치교환 다음 ' + U.fmt(rotNext) + 'km' : '') + (addedTx ? ' · 가계부 지출 기록' : '');
+    var msg = register
+      ? c.name + ' 교체 이력 등록 · ' + (st.nextDueKm !== null ? '다음 ' + U.fmt(st.nextDueKm) + 'km' : (st.nextDueDate ? '다음 ' + st.nextDueDate : '이력 저장 완료')) + (addedTx ? ' · 가계부 지출 기록' : '')
+      : c.name + ' 교체 완료 · 다음 ' + (st.nextDueKm !== null ? U.fmt(st.nextDueKm) + 'km' : '주기 없음') +
+        (rotNext !== null ? ' · 위치교환 다음 ' + U.fmt(rotNext) + 'km' : '') + (addedTx ? ' · 가계부 지출 기록' : '');
     showToast(msg, '되돌리기', undoLast, 4500);
   }
 
@@ -2739,6 +3239,10 @@
       '<div class="shop-loc-row"><input class="input" id="shopRegion" type="text" placeholder="예: 부산 금정구, 동래구, 서면" value="' + esc(region) + '" aria-label="지역 입력">' +
       '<button type="button" class="btn btn-primary btn-sm" data-action="shop-gps">📍 내 위치</button></div>' +
       '<p class="hint" id="shopGpsNote">' + (shopState.gpsNote ? esc(shopState.gpsNote) : 'GPS 버튼을 누르면 현재 위치를 불러와 가장 가까운 정비소를 찾아요.') + '</p>' +
+      '<div class="shop-gps-actions' + (shopState.gpsErr ? '' : ' hidden') + '" id="shopGpsActions">' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="shop-retry-gps">🔄 다시 시도</button>' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="shop-focus-region">✏️ 지역 직접 입력</button>' +
+      '</div>' +
       '<div class="mini-label">바로 확인하기 <small>지역 · 항목이 바뀌면 링크도 자동으로 바뀌어요</small></div>' +
       '<div class="shop-links" id="shopLinks">' + shopLinksHTML() + '</div>' +
       '<div class="ic-disclaimer">실시간 최저가와 평점은 지도/비교 사이트에서 내 위치 기준으로 바로 확인하실 수 있어요.</div>';
@@ -2747,7 +3251,7 @@
     var preset = part || '엔진오일';
     var custom = '';
     if (D.SHOP_PARTS.indexOf(preset) < 0) { custom = preset; preset = '직접 검색'; }
-    shopState = { part: preset, region: shopRegionDefault(), custom: custom, gpsNote: '', lat: null, lng: null };
+    shopState = { part: preset, region: shopRegionDefault(), custom: custom, gpsNote: '', gpsErr: false, lat: null, lng: null };
     openModal(
       modalHead('📍 내 위치 정비소 · 최저가 찾기', '부품을 고르고 지역이나 GPS 위치를 기준으로 지도·공임·최저가를 바로 확인하세요') +
       '<div id="shopBody"></div>' +
@@ -2759,24 +3263,29 @@
     var el = document.getElementById('shopLinks');
     if (el) el.innerHTML = shopLinksHTML();
   }
+  function setShopGpsNote(msg, isError) {
+    shopState.gpsNote = msg;
+    shopState.gpsErr = !!isError;
+    var n = document.getElementById('shopGpsNote');
+    if (n) n.textContent = msg;
+    var act = document.getElementById('shopGpsActions');
+    if (act) act.classList.toggle('hidden', !isError);
+  }
   function shopUseGps() {
-    var noteEl = document.getElementById('shopGpsNote');
     if (!navigator.geolocation) {
-      if (noteEl) noteEl.textContent = '이 브라우저에서는 GPS 위치를 사용할 수 없어요. 지역을 직접 입력해 주세요.';
+      setShopGpsNote('이 브라우저에서는 GPS 위치를 사용할 수 없어요. 아래 지역을 직접 입력해 주세요.', true);
       return;
     }
-    if (noteEl) noteEl.textContent = '현재 위치를 불러오는 중…';
+    setShopGpsNote('현재 위치를 불러오는 중… (위치 권한 허용 창이 뜨면 「허용」을 눌러 주세요)', false);
     navigator.geolocation.getCurrentPosition(function (pos) {
       var lat = pos.coords.latitude, lng = pos.coords.longitude;
       shopState.lat = lat; shopState.lng = lng;
       var coord = lat.toFixed(4) + ', ' + lng.toFixed(4);
       function applyRegion(r) {
         shopState.region = r;
-        shopState.gpsNote = 'GPS 현재 위치: ' + r + ' (' + coord + ')';
         var inp = document.getElementById('shopRegion');
         if (inp) inp.value = r;
-        var n = document.getElementById('shopGpsNote');
-        if (n) n.textContent = shopState.gpsNote;
+        setShopGpsNote('GPS 현재 위치: ' + r + ' (' + coord + ')', false);
         shopRefreshLinks();
       }
       var done = false;
@@ -2802,11 +3311,16 @@
           .catch(function () { clearTimeout(timer); if (!done) { done = true; applyRegion(coord); } });
       } catch (e) { applyRegion(coord); }
     }, function (err) {
-      var msg = err && err.code === 1 ? '위치 권한이 거부됐어요. 아래 지역을 직접 입력해 주세요.' : '위치를 불러오지 못했어요. 아래 지역을 직접 입력해 주세요.';
-      shopState.gpsNote = msg;
-      var n = document.getElementById('shopGpsNote');
-      if (n) n.textContent = msg;
-    }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+      var code = err && err.code;
+      var msg = code === 1
+        ? '위치 권한이 거부됐어요. 앱 설정 → 권한 → 위치에서 허용해 주세요. 아래에 지역을 직접 입력해도 돼요.'
+        : code === 3
+          ? '위치 확인 시간이 초과됐어요. 「다시 시도」를 누르거나 아래 지역을 직접 입력해 주세요.'
+          : code === 2
+            ? '지금은 위치 정보를 가져올 수 없어요. 잠시 후 「다시 시도」를 누르거나 아래 지역을 직접 입력해 주세요.'
+            : '위치를 불러오지 못했어요. 「다시 시도」를 누르거나 아래 지역을 직접 입력해 주세요.';
+      setShopGpsNote(msg, true);
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   }
 
   /* ---------- 항목별 교체 이력 타임라인 ---------- */
@@ -2829,7 +3343,7 @@
     var html = modalHead('📜 ' + (c.icon || '🔧') + ' ' + esc(c.name) + ' 교체 이력', sub);
     html += '<div class="hist-summary">' +
       '<div><span>마지막 교체</span><b>' + (c.lastKm !== null && c.lastKm !== '' && c.lastKm !== undefined ? U.fmt(c.lastKm) + 'km' : '—') + ' · ' + esc(c.lastDate || '날짜 미입력') + '</b></div>' +
-      '<div><span>다음 교체</span><b>' + (st.nextDueKm !== null ? U.fmt(st.nextDueKm) + 'km' : '수시 교체') + (st.nextDueDate ? ' · ' + esc(st.nextDueDate) : '') + '</b></div>' +
+      '<div><span>다음 교체</span><b>' + (st.nextDueKm !== null ? U.fmt(st.nextDueKm) + 'km' : (st.hasHistory ? '수시 교체' : '미등록 (교체 이력 없음)')) + (st.nextDueDate ? ' · ' + esc(st.nextDueDate) : '') + '</b></div>' +
       '<div><span>주기 · 알림</span><b>' + ((c.intervalKm ? U.fmt(c.intervalKm) + 'km' : '') + (c.intervalKm && c.intervalMonths ? ' / ' : '') + (c.intervalMonths ? c.intervalMonths + '개월' : '') || '주기 미설정') + ' · ' + (c.notify === false ? '🔕 알림 꺼짐' : '🔔 알림 켜짐') + '</b></div>' +
       '</div>';
     if (!hist.length) {
@@ -2914,9 +3428,18 @@
     var el = document.getElementById('carRoadmap');
     if (!el) return;
     var odo = Number(state.car.odometer) || 0;
-    var items = state.car.consumables.map(function (c) { return { c: c, s: consumableStats(c) }; })
-      .filter(function (x) { return x.s.nextDueKm !== null; })
-      .sort(function (a, b) { return (a.s.kmLeft - b.s.kmLeft) || (a.s.nextDueKm - b.s.nextDueKm); });
+    var all = state.car.consumables.map(function (c) { return { c: c, s: consumableStats(c) }; });
+    var items = all
+      .filter(function (x) { return x.s.hasHistory && (x.s.nextDueKm !== null || x.s.nextDueDate !== null); })
+      .sort(function (a, b) {
+        var ka = a.s.kmLeft === null ? 1e12 : a.s.kmLeft, kb = b.s.kmLeft === null ? 1e12 : b.s.kmLeft;
+        if (ka !== kb) return ka - kb;
+        return String(a.s.nextDueDate || '').localeCompare(String(b.s.nextDueDate || ''));
+      });
+    /* 교체 이력이 없는(미등록) 항목 — 주기가 있는 부품만 「기록이 필요한 부품」에 모아 둠. 다음 주기를 임의로 계산하지 않음 */
+    var pending = all
+      .filter(function (x) { return !x.s.hasHistory && (Number(x.c.intervalKm) > 0 || Number(x.c.intervalMonths) > 0); })
+      .sort(function (a, b) { return (Number(b.c.intervalKm) || 0) - (Number(a.c.intervalKm) || 0); });
     var html = '<div class="card roadmap-card"><div class="card-head"><div class="card-title">🧭 앞으로 교체해야 할 부품 <span class="badge blue">현재 ' + U.fmt(odo) + 'km</span></div>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="edit-car">현재 km 변경</button></div>';
     if (!(odo > 0)) {
@@ -2925,26 +3448,43 @@
       el.innerHTML = html + '</div>';
       return;
     }
-    if (!items.length) {
-      html += '<p class="hint" style="margin-top:0">주기가 설정된 항목이 없어요. 「소모품」 체크리스트에서 항목 주기를 설정해 보세요.</p></div>';
-      el.innerHTML = html;
-      return;
+    if (items.length) {
+      html += '<p class="hint" style="margin-top:0">남은 km 순으로 정렬했어요 · <b>교체 필요(초과) → 임박 → 예정</b> 순서로 보여드려요. 「교체 이력 등록」으로 실제 마지막 교체 km·날짜를 넣으면 여기에 나타나요.</p>' +
+        '<div class="roadmap-list">';
+      items.forEach(function (x) {
+        var c = x.c, s = x.s;
+        var badge = s.status === 'over' ? '<span class="badge due">교체 필요</span>' : s.status === 'soon' ? '<span class="badge warn">임박</span>' : '<span class="badge">예정</span>';
+        var leftTxt = s.kmLeft !== null ? (s.kmLeft <= 0 ? U.fmt(-s.kmLeft) + 'km 초과' : '남은 ' + U.fmt(s.kmLeft) + 'km') : (s.daysLeft !== null ? (s.daysLeft <= 0 ? (-s.daysLeft) + '일 지남' : '남은 ' + s.daysLeft + '일') : '');
+        var leftCls = (s.kmLeft !== null && s.kmLeft <= 0) || (s.daysLeft !== null && s.daysLeft <= 0) ? 'urgent' : (s.kmLeft !== null && s.kmLeft <= (s.notifyKm != null ? s.notifyKm : 1000)) || (s.daysLeft !== null && s.daysLeft <= (s.notifyDays != null ? s.notifyDays : 30)) || (s.pct !== null && s.pct <= 15) ? 'soon' : '';
+        html += '<div class="roadmap-row' + (s.status === 'over' ? ' crit' : s.status === 'soon' ? ' warn' : '') + '" data-cons-id="' + c.id + '" data-status="' + s.status + '" data-remaining-km="' + (s.kmLeft === null ? '' : s.kmLeft) + '">' +
+          '<div class="rm-ico">' + (c.icon || '🔧') + '</div>' +
+          '<div class="rm-main"><div class="rm-name">' + esc(c.name) + ' ' + badge + '</div>' +
+          '<div class="rm-sub">' + (s.nextDueKm !== null ? '예상 교체 <b>' + U.fmt(s.nextDueKm) + 'km</b> · ' : '') + '<span class="' + leftCls + '">' + leftTxt + '</span>' + (s.nextDueDate ? ' · ' + esc(s.nextDueDate) : '') + '</div></div>' +
+          '<button type="button" class="btn btn-soft btn-xs" data-action="cons-done" data-id="' + c.id + '">교체 완료 체크</button>' +
+          '</div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="card" style="padding:12px 12px;background:var(--card2);box-shadow:none"><div class="empty" style="padding:4px"><span class="em-ico">🧾</span>아직 교체 이력이 등록된 부품이 없어요.<br>아래 「기록이 필요한 부품」에서 마지막 교체 km·날짜를 등록하면<br>남은 km 순으로 다음 교체 시점을 보여드려요.</div></div>';
     }
-    html += '<p class="hint" style="margin-top:0">남은 km 순으로 정렬했어요 · <b>교체 필요(초과) → 임박 → 다음 10,000~20,000km → 이후 예정</b> 순서로 보여드려요.</p>' +
-      '<div class="roadmap-list">';
-    items.forEach(function (x) {
-      var c = x.c, s = x.s;
-      var badge = s.status === 'over' ? '<span class="badge due">교체 필요</span>' : s.status === 'soon' ? '<span class="badge warn">임박</span>' : '<span class="badge">예정</span>';
-      var leftTxt = s.kmLeft <= 0 ? U.fmt(-s.kmLeft) + 'km 초과' : '남은 ' + U.fmt(s.kmLeft) + 'km';
-      var leftCls = s.kmLeft <= 0 ? 'urgent' : (s.kmLeft <= (s.notifyKm != null ? s.notifyKm : 1000) || (s.pct !== null && s.pct <= 15)) ? 'soon' : '';
-      html += '<div class="roadmap-row' + (s.status === 'over' ? ' crit' : s.status === 'soon' ? ' warn' : '') + '" data-cons-id="' + c.id + '" data-status="' + s.status + '" data-remaining-km="' + s.kmLeft + '">' +
-        '<div class="rm-ico">' + (c.icon || '🔧') + '</div>' +
-        '<div class="rm-main"><div class="rm-name">' + esc(c.name) + ' ' + badge + '</div>' +
-        '<div class="rm-sub">예상 교체 <b>' + U.fmt(s.nextDueKm) + 'km</b> · <span class="' + leftCls + '">' + leftTxt + '</span>' + (s.nextDueDate ? ' · ' + esc(s.nextDueDate) : '') + (s.estimatedKm ? ' · 기록 없음(현재 km 기준 예상)' : '') + '</div></div>' +
-        '<button type="button" class="btn btn-soft btn-xs" data-action="cons-done" data-id="' + c.id + '">교체 완료 체크</button>' +
-        '</div>';
-    });
-    html += '</div></div>';
+    if (pending.length) {
+      html += '<details class="roadmap-pending" id="roadmapPending" open>' +
+        '<summary>기록이 필요한 부품 <span class="badge">미등록 ' + pending.length + '개</span></summary>' +
+        '<p class="hint" style="margin:6px 2px 8px">아직 교체 이력이 없어 다음 주기를 계산하지 않았어요. 실제 마지막 교체 km·날짜를 등록하면 다음 교체 km·예상일을 알려드려요.</p>' +
+        '<div class="roadmap-list pending-list">';
+      pending.forEach(function (x) {
+        var c = x.c;
+        var cyc = cycleTextForConsumable(c);
+        html += '<div class="roadmap-row pending" data-cons-id="' + c.id + '" data-status="unregistered">' +
+          '<div class="rm-ico">' + (c.icon || '🔧') + '</div>' +
+          '<div class="rm-main"><div class="rm-name">' + esc(c.name) + ' <span class="badge">미등록</span></div>' +
+          '<div class="rm-sub rm-nohist">교체 이력 없음 · 마지막 교체 km/날짜를 입력하면 다음 주기를 알려드려요' + (cyc ? ' <span class="rm-cycle">(주기 ' + cyc + ')</span>' : '') + '</div></div>' +
+          '<button type="button" class="btn btn-soft btn-xs" data-action="cons-register" data-id="' + c.id + '">교체 이력 등록</button>' +
+          '</div>';
+      });
+      html += '</div></details>';
+    }
+    html += '</div>';
     el.innerHTML = html;
   }
 
@@ -3177,12 +3717,13 @@
     document.title = ui.view === 'home' ? '스마트 가계부 · 차계부 올인원' : (VIEW_TITLES[ui.view] || '스마트 가계부') + ' · 스마트 가계부';
   }
   function renderBell() {
-    var total = getAlerts().length + getPaceAlerts().length + carDueItems().length;
+    var total = getAlerts().length + getPaceAlerts().length + carDueItems().length + recurringItemPending().length;
     var badge = document.getElementById('bellBadge');
     if (total) { badge.textContent = String(total); badge.classList.remove('hidden'); }
     else badge.classList.add('hidden');
   }
   function renderAll() {
+    autoRegisterFixedRecurringItems();
     renderNav();
     renderBell();
     renderHome();
@@ -3320,6 +3861,19 @@
       });
       html += '</div>';
     }
+    /* 변동 정기 지출 — 이번 달 입력 대기 */
+    var riPend = recurringItemPending();
+    if (riPend.length) {
+      html += '<div class="mini-label" style="margin-top:12px">📋 이번 달 입력 대기 (변동 정기 지출) <span class="badge warn">' + riPend.length + '건</span></div><div class="alert-list">';
+      riPend.forEach(function (r) {
+        html += '<div class="alert-row ri-pending-row" data-alert-kind="ri-pending" data-ri-id="' + r.id + '">' +
+          '<div class="alert-ico">📝</div><div class="alert-main">' +
+          '<div class="alert-name">' + esc(r.name) + ' <span class="badge">매월 ' + r.day + '일</span></div>' +
+          '<div class="alert-sub">참고 예상액 ' + U.won(r.amount) + ' · ' + esc(r.category) + ' · ' + esc(payInfoOf(r.payment).name) + '</div>' +
+          '<div class="alert-acts"><button type="button" class="btn btn-primary btn-xs" data-action="ri-enter-amount" data-id="' + r.id + '">금액 입력 후 등록</button></div></div></div>';
+      });
+      html += '</div>';
+    }
     html += '<div class="modal-foot"><button type="button" class="btn btn-soft" data-action="modal-close">나중에 확인</button></div>';
     openModal(html, { kind: 'alerts' });
   }
@@ -3352,6 +3906,7 @@
   function openBudgetModal() {
     var key = curMonthKey();
     var bud = budgetStats(key);
+    var fb = freeBudgetStats(key);
     var byCat = {};
     bud.rows.forEach(function (r) { byCat[r.cat.name] = r; });
     var rows = D.CATEGORIES.expense.map(function (c, i) {
@@ -3373,8 +3928,16 @@
       return '<div class="form-row"><label class="mini-label" for="gbud-' + g.id + '" style="margin-top:0">' + g.icon + ' ' + esc(g.name) + ' <small>중분류 합계 ' + (sumCat ? U.fmt(sumCat) + '원' : '0원') + '</small></label>' +
         '<input class="input" id="gbud-' + g.id + '" data-group-budget="' + g.id + '" type="text" inputmode="numeric" placeholder="' + (sumCat ? U.fmt(sumCat) : '대분류 예산 (선택)') + '" value="' + (v ? U.fmt(v) : '') + '" autocomplete="off"></div>';
     }).join('');
+    var fbHint = fb.budget > 0
+      ? '고정 자동이체 ' + U.fmt(fb.fixedTotal) + '원 · 변동 정기 지출 ' + U.fmt(fb.variableTotal) + '원 · 일반 지출 ' + U.fmt(fb.generalSpend) + '원 → 실제 남은 자유 생활비 <b>' + U.fmt(fb.remaining) + '원</b>'
+      : '월 총 생활비 예산을 정하면 고정 자동이체·변동 정기 지출·일반 지출을 빼고 실제 남은 자유 생활비와 하루 권장 금액을 계산해 드려요.';
     openModal(
       modalHead('🎯 카테고리별 월 예산', '예산 소진 속도(페이스)까지 알려드려요 · 남은 기간보다 지출이 빠르면 🟠 지출 빠름, 예산을 넘으면 🔴 예산 초과') +
+      '<div class="form-row"><label class="mini-label" for="monthlyBudgetInput" style="margin-top:0">💰 월 총 생활비 예산 (선택)</label>' +
+      '<input class="input" id="monthlyBudgetInput" data-monthly-budget type="text" inputmode="numeric" placeholder="예: 1000000" value="' + (state.monthlyBudget ? U.fmt(state.monthlyBudget) : '') + '" autocomplete="off">' +
+      '<div class="hint" id="mbHint">' + fbHint + '</div></div>' +
+      '<div class="set-actions" style="margin-bottom:8px"><button type="button" class="btn btn-soft btn-xs" data-action="open-recurring-items">📋 정기 지출 · 자동이체 관리</button></div>' +
+      '<div class="divider"></div>' +
       '<div class="card-sub" style="margin:2px 0 6px">대분류별 예산 합계 (선택)</div>' +
       '<div class="form-grid-2">' + gRows + '</div>' +
       '<div class="divider"></div>' +
@@ -3401,8 +3964,10 @@
     snapshot();
     state.budgets = nb;
     state.groupBudgets = ng;
+    var mbEl = document.getElementById('monthlyBudgetInput');
+    state.monthlyBudget = mbEl ? Math.max(0, Math.round(U.num(mbEl.value))) : (Number(state.monthlyBudget) || 0);
     saveState(); closeModal(); renderAll();
-    showToast('예산을 저장했어요');
+    showToast(state.monthlyBudget > 0 ? '예산을 저장했어요 · 월 총 생활비 ' + U.won(state.monthlyBudget) : '예산을 저장했어요');
   }
 
   /* ---------- 정산 주기(월급일) 변경 ---------- */
@@ -3624,6 +4189,211 @@
     );
   }
 
+  /* ---------- v3.2.0 — 정기 지출 / 자동이체 관리 (고정 · 변동) ---------- */
+  function riKindName(kind) { return kind === 'variable' ? '변동 금액' : '고정 금액(자동이체)'; }
+  function recordFixedRecurringOnce(r, dateOverride) {
+    var today = todayStr();
+    var cm = U.monthKeyOf(today);
+    r.recorded = r.recorded || {};
+    if (r.recorded[cm]) return null;
+    if (r.skipped && r.skipped[cm]) delete r.skipped[cm];
+    var amount = Math.max(0, Math.round(Number(r.amount) || 0));
+    var due = riDueDateIn(cm, r.day);
+    var date = dateOverride || (today >= due ? due : today);
+    var txId = U.uid();
+    state.transactions.push({
+      id: txId, type: 'expense', date: date, time: '09:00', amount: amount,
+      category: r.category, payment: r.payment, memo: r.name + ' (자동이체)',
+      source: 'recurringItem', recurringItemId: r.id, riPeriod: cm, riKind: 'fixed', autoDebit: true
+    });
+    r.recorded[cm] = { txId: txId, amount: amount, at: today };
+    return txId;
+  }
+  function openRecurringItemsModal() {
+    var today = todayStr();
+    var cm = U.monthKeyOf(today);
+    var list = (state.recurringItems || []).slice().sort(function (a, b) {
+      if (a.kind !== b.kind) return a.kind === 'fixed' ? -1 : 1;
+      return a.day - b.day;
+    });
+    var fb = freeBudgetStats(curMonthKey());
+    var fixedSum = fb.fixedRows.reduce(function (a, x) { return a + x.amount; }, 0);
+    var html = modalHead('📋 정기 지출 · 자동이체 관리', '고정 금액(자동이체)과 변동 금액(매달 입력)을 나눠 관리해요 · ' + U.monthLabel(cm));
+    html += '<div class="ri-summary">' +
+      '<div><span>이번 달 고정 자동이체</span><b data-ri-sum="fixed">' + U.fmt(fixedSum) + '원</b></div>' +
+      '<div><span>변동 정기 지출 (입력·예상)</span><b data-ri-sum="variable">' + U.fmt(fb.variableTotal) + '원</b></div>' +
+      '<div><span>이번 달 입력 대기</span><b data-ri-sum="pending">' + fb.pendingItems.length + '건</b></div>' +
+      '</div>';
+    html += '<div class="set-actions" style="margin-bottom:8px">' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="add-recurring-item" data-kind="fixed">🔒 고정 자동이체 추가</button>' +
+      '<button type="button" class="btn btn-soft btn-sm" data-action="add-recurring-item" data-kind="variable">📝 변동 정기 지출 추가</button></div>';
+    if (!list.length) {
+      html += emptyState('📋', '아직 등록된 정기 지출이 없어요.<br>예: <b>보험료 120,000원 · 고정 · 매월 5일 자동이체</b><br>예: <b>관리비 · 변동 · 참고 예상 150,000원 · 매월 20일</b>', '');
+    } else {
+      html += '<div class="ri-list" id="riList">';
+      list.forEach(function (r) {
+        var rec = r.recorded && r.recorded[cm];
+        var due = riDueDateIn(cm, r.day);
+        var isFixed = r.kind === 'fixed';
+        var badge = '';
+        if (!r.active) badge = '<span class="badge">일시정지</span>';
+        else if (isFixed) badge = rec ? '<span class="badge ok">✅ 자동이체 완료</span>' : (today >= due ? '<span class="badge warn">이번 달 예정</span>' : '<span class="badge">이번 달 예정 (미출금)</span>');
+        else badge = rec ? '<span class="badge ok">✅ 입력 완료</span>' : '<span class="badge warn">금액 입력 대기</span>';
+        html += '<div class="ri-row' + (r.active ? '' : ' paused') + ' ' + r.kind + '" data-ri-id="' + r.id + '" data-ri-kind="' + r.kind + '">' +
+          '<div class="ri-ico">' + (isFixed ? '🔒' : '📝') + '</div>' +
+          '<div class="ri-main"><div class="ri-name">' + esc(r.name) + ' ' + badge + '</div>' +
+          '<div class="ri-sub">' + (isFixed ? '고정 금액' : '변동 금액 · 참고 예상') + ' ' + U.won(r.amount) + ' · 매월 ' + r.day + '일 · ' + esc(r.category) + ' · ' + esc(payInfoOf(r.payment).name) + (isFixed ? (r.autoRegister === false ? ' · 자동 등록 꺼짐' : ' · 자동 등록 ON') : '') + (r.memo ? ' · ' + esc(r.memo) : '') + '</div></div>' +
+          '<div class="ri-acts-mini">' +
+            '<button type="button" class="mini-btn" data-action="toggle-recurring-item" data-id="' + r.id + '" aria-label="' + (r.active ? '일시정지' : '다시 켜기') + '">' + (r.active ? '⏸' : '▶') + '</button>' +
+            '<button type="button" class="mini-btn" data-action="edit-recurring-item" data-id="' + r.id + '" aria-label="수정">✏️</button>' +
+            '<button type="button" class="mini-btn" data-action="delete-recurring-item" data-id="' + r.id + '" aria-label="삭제">🗑️</button>' +
+          '</div>' +
+          ((isFixed && !rec && r.active) || (!isFixed && !rec && r.active) ? '<div class="ri-acts-main">' +
+            (isFixed && !rec && r.active ? '<button type="button" class="btn btn-soft btn-xs" data-action="ri-record-now" data-id="' + r.id + '">이번 달 등록</button>' : '') +
+            (!isFixed && !rec && r.active ? '<button type="button" class="btn btn-primary btn-xs" data-action="ri-enter-amount" data-id="' + r.id + '">금액 입력 후 등록</button>' : '') +
+          '</div>' : '') +
+          '</div>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="ic-note"><b>고정 금액</b>은 결제일이 되면 그 달에 <b>한 번만</b> 자동으로 가계부에 기록돼요 (여러 번 새로고침해도 중복 없음). 결제일 전에는 「이번 달 예정(미출금)」으로 남은 자유 생활비에서 미리 빼 두고, <b>변동 금액</b>은 가짜 금액을 자동 기록하지 않고 「이번 달 입력 대기」로 표시해요.</div>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-primary" data-action="modal-close">닫기</button></div>';
+    openModal(html);
+  }
+  function openRecurringItemModal(item, kindDefault) {
+    var isEdit = !!item;
+    var r = item || { name: '', kind: kindDefault === 'variable' ? 'variable' : 'fixed', amount: '', category: kindDefault === 'variable' ? '주거/통신' : '기타', payment: 'account', day: 1, autoRegister: true, memo: '' };
+    var cats = D.CATEGORIES.expense.map(function (c) { return '<option value="' + esc(c.name) + '"' + (r.category === c.name ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>'; }).join('');
+    var pays = payList().map(function (p) { return '<option value="' + esc(p.id) + '"' + (r.payment === p.id ? ' selected' : '') + '>' + esc(p.icon || '💳') + ' ' + esc(p.name) + '</option>'; }).join('');
+    var isFixed = r.kind !== 'variable';
+    openModal(
+      modalHead((isEdit ? '✏️ 정기 지출 수정' : '📋 정기 지출 추가'), '고정 금액은 자동이체로 자동 기록 · 변동 금액은 매달 실제 금액을 입력해요') +
+      '<input type="hidden" id="riId" value="' + (isEdit ? esc(r.id) : '') + '">' +
+      '<div class="form-row"><label class="mini-label" for="riKind" style="margin-top:0">구분</label><select class="input" id="riKind">' +
+        '<option value="fixed"' + (isFixed ? ' selected' : '') + '>🔒 고정 금액 (자동이체 — 보험료·구독료·월세)</option>' +
+        '<option value="variable"' + (!isFixed ? ' selected' : '') + '>📝 변동 금액 (매달 입력 — 관리비·전기·가스·수도)</option>' +
+      '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="riName" style="margin-top:0">이름</label><input class="input" id="riName" type="text" placeholder="예: 보험료, 관리비" maxlength="30" value="' + esc(r.name || '') + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riAmountInput" id="riAmountLabel" style="margin-top:0">' + (isFixed ? '금액(원)' : '참고 예상액(원, 선택)') + '</label><input class="input" id="riAmountInput" type="text" inputmode="numeric" placeholder="' + (isFixed ? '예: 120000' : '예: 150000') + '" value="' + (r.amount ? U.fmt(r.amount) : '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="riDay" style="margin-top:0">결제일 · 기준일 (1~31)</label><input class="input" id="riDay" type="number" min="1" max="31" value="' + (r.day || 1) + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riCategory" style="margin-top:0">카테고리</label><select class="input" id="riCategory">' + cats + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="riPayment" style="margin-top:0">결제수단</label><select class="input" id="riPayment">' + pays + '</select></div></div>' +
+      '<label class="sms-check ' + (isFixed ? '' : 'hidden') + '" id="riAutoWrap" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;margin-top:4px"><input type="checkbox" id="riAuto"' + (r.autoRegister !== false ? ' checked' : '') + ' style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)"><span><b>자동 등록 ON</b> — 결제일이 되면 가계부에 자동이체 지출로 한 번만 기록해요</span></label>' +
+      '<div class="form-row"><label class="mini-label" for="riMemo" style="margin-top:0">메모 (선택)</label><input class="input" id="riMemo" type="text" placeholder="예: 매월 5일 자동이체" maxlength="40" value="' + esc(r.memo || '') + '"></div>' +
+      '<p class="hint" id="riKindHint">' + (isFixed ? '결제일이 지나면 그 달에 한 번 자동 기록되고, 결제일 전에는 예정 금액으로 남은 자유 생활비에서 미리 빼 둬요.' : '가짜 금액을 자동 기록하지 않아요. 이번 달 「입력 대기」에 뜨면 실제 금액을 입력해 등록하세요. 참고 예상액은 미입력 동안 자유 생활비 예상에만 쓰여요.') + '</p>' +
+      '<div class="modal-foot">' + (isEdit ? '<button type="button" class="btn btn-ghost" data-action="delete-recurring-item" data-id="' + r.id + '" style="margin-right:auto;color:var(--red)">삭제</button>' : '') +
+      '<button type="button" class="btn btn-ghost" data-action="modal-close">취소</button><button type="button" class="btn btn-primary" data-action="save-recurring-item">' + (isEdit ? '수정 저장' : '등록하기') + '</button></div>'
+    );
+  }
+  function saveRecurringItem() {
+    var id = document.getElementById('riId').value;
+    var kind = document.getElementById('riKind').value === 'variable' ? 'variable' : 'fixed';
+    var name = document.getElementById('riName').value.trim();
+    var amount = Math.round(U.num(document.getElementById('riAmountInput').value));
+    var day = Math.max(1, Math.min(31, Math.round(U.num(document.getElementById('riDay').value)) || 1));
+    var category = document.getElementById('riCategory').value;
+    var payment = document.getElementById('riPayment').value;
+    var autoEl = document.getElementById('riAuto');
+    var autoRegister = autoEl ? !!autoEl.checked : true;
+    var memo = document.getElementById('riMemo').value.trim();
+    if (!name) { showToast('이름을 입력해 주세요'); return; }
+    if (kind === 'fixed' && amount <= 0) { showToast('고정 금액을 입력해 주세요'); return; }
+    snapshot();
+    if (id) {
+      var r = state.recurringItems.filter(function (x) { return x.id === id; })[0];
+      if (r) Object.assign(r, { name: name, kind: kind, amount: Math.max(0, amount), day: day, category: category, payment: payment, autoRegister: autoRegister, memo: memo });
+      showToast('정기 지출을 수정했어요');
+    } else {
+      state.recurringItems.push({ id: 'ri-' + U.uid(), name: name, kind: kind, amount: Math.max(0, amount), day: day, category: category, payment: payment, autoRegister: autoRegister, active: true, memo: memo, recorded: {}, skipped: {} });
+      showToast(kind === 'fixed' ? '고정 자동이체를 등록했어요 · 결제일이 되면 자동 기록돼요' : '변동 정기 지출을 등록했어요 · 이번 달 입력 대기 카드에 표시돼요');
+    }
+    saveState(); closeModal(); renderAll();
+    openRecurringItemsModal();
+  }
+  function deleteRecurringItem(id) {
+    var r = (state.recurringItems || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    openConfirm({
+      title: '정기 지출 삭제',
+      message: '<b>' + esc(r.name) + '</b> (' + (r.kind === 'variable' ? '변동 금액' : '고정 금액') + ' · 매월 ' + r.day + '일)을 삭제할까요?<br>이미 가계부에 기록된 지출은 남아 있어요.',
+      confirmLabel: '삭제', danger: true,
+      onConfirm: function () {
+        snapshot();
+        state.recurringItems = state.recurringItems.filter(function (x) { return x.id !== id; });
+        saveState(); closeModal(); renderAll(); showToast('정기 지출을 삭제했어요', '되돌리기', undoLast);
+      }
+    });
+  }
+  function toggleRecurringItem(id) {
+    var r = (state.recurringItems || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    snapshot();
+    r.active = !r.active;
+    saveState(); renderAll();
+    showToast(r.name + (r.active ? ' 다시 켰어요' : ' 일시정지했어요'), '되돌리기', undoLast);
+    openRecurringItemsModal();
+  }
+  function recordRecurringItemNow(id) {
+    var r = (state.recurringItems || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    snapshot();
+    var txId = recordFixedRecurringOnce(r);
+    if (!txId) { showToast('이번 달은 이미 등록됐어요'); return; }
+    saveState(); renderAll();
+    showToast(r.name + ' ' + U.won(r.amount) + ' 이번 달 자동이체로 등록했어요', '되돌리기', undoLast);
+    openRecurringItemsModal();
+  }
+  function openRiEnterModal(id) {
+    var r = (state.recurringItems || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    var today = todayStr();
+    var cm = U.monthKeyOf(today);
+    var rec = r.recorded && r.recorded[cm];
+    var recTx = rec && rec.txId ? state.transactions.filter(function (t) { return t.id === rec.txId; })[0] : null;
+    var pays = payList().map(function (p) { return '<option value="' + esc(p.id) + '"' + (r.payment === p.id ? ' selected' : '') + '>' + esc(p.icon || '💳') + ' ' + esc(p.name) + '</option>'; }).join('');
+    openModal(
+      modalHead('📝 ' + esc(r.name) + ' 이번 달 금액 입력', U.monthLabel(cm) + ' · 참고 예상액 ' + U.won(r.amount) + ' · 매월 ' + r.day + '일') +
+      '<input type="hidden" id="riEnterId" value="' + r.id + '">' +
+      (rec ? '<div class="ic-note">이번 달은 이미 <b>' + U.won(rec.amount) + '</b>(으)로 등록됐어요. 금액을 고치면 기존 기록을 새 금액으로 업데이트해요.</div>' : '') +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riEnterAmount" style="margin-top:0">실제 금액(원)</label><input class="input" id="riEnterAmount" type="text" inputmode="numeric" placeholder="예: 162000" value="' + (rec ? U.fmt(rec.amount) : (r.amount ? U.fmt(r.amount) : '')) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="riEnterDate" style="margin-top:0">날짜</label><input class="input" id="riEnterDate" type="date" value="' + ((recTx && recTx.date) || today) + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riEnterPay" style="margin-top:0">결제수단</label><select class="input" id="riEnterPay">' + pays + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="riEnterMemo" style="margin-top:0">메모 (선택)</label><input class="input" id="riEnterMemo" type="text" placeholder="예: 12월 관리비" maxlength="40" value="' + esc(recTx ? String(recTx.memo || '').replace(r.name, '').replace(/^\s*·\s*/, '') : '') + '"></div></div>' +
+      '<p class="hint">저장하면 가계부에 <b>지출</b>로 기록되고 「이번 달 입력 대기」에서 사라져요.</p>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
+      '<button type="button" class="btn btn-primary" data-action="save-ri-enter">금액 입력 후 등록</button></div>'
+    );
+  }
+  function saveRiEnterAmount() {
+    var id = document.getElementById('riEnterId').value;
+    var r = (state.recurringItems || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    var amount = Math.round(U.num(document.getElementById('riEnterAmount').value));
+    var date = document.getElementById('riEnterDate').value || todayStr();
+    var payment = document.getElementById('riEnterPay').value;
+    var extraMemo = document.getElementById('riEnterMemo').value.trim();
+    if (!(amount > 0)) { showToast('실제 금액을 입력해 주세요'); return; }
+    snapshot();
+    var today = todayStr();
+    var cm = U.monthKeyOf(today);
+    r.recorded = r.recorded || {};
+    var prev = r.recorded[cm];
+    var existing = prev && prev.txId ? state.transactions.filter(function (t) { return t.id === prev.txId; })[0] : null;
+    var txId = existing ? existing.id : U.uid();
+    var memo = r.name + (extraMemo ? ' · ' + extraMemo : '');
+    if (existing) {
+      Object.assign(existing, { date: date, amount: amount, payment: payment, category: r.category, memo: memo });
+    } else {
+      state.transactions.push({
+        id: txId, type: 'expense', date: date, time: nowHM(), amount: amount, category: r.category, payment: payment,
+        memo: memo, source: 'recurringItem', recurringItemId: r.id, riPeriod: cm, riKind: 'variable'
+      });
+    }
+    r.recorded[cm] = { txId: txId, amount: amount, at: today };
+    saveState(); closeModal(); renderAll();
+    showToast(r.name + ' ' + U.won(amount) + ' 등록 완료 · 남은 자유 생활비에 반영했어요', '되돌리기', undoLast);
+  }
+
   /* ---------- 주유 기록 모달 ---------- */
   function openFuelModal() {
     var ft = D.fuelInfo(state.car.fuelType);
@@ -3825,10 +4595,14 @@
     snapshot();
     if (id) {
       var c = state.car.consumables.filter(function (x) { return x.id === id; })[0];
-      if (c) Object.assign(c, { name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note, group: group, notify: notify, notifyKm: notifyKm, notifyDays: notifyDays });
+      if (c) {
+        var intervalChanged = (Number(c.intervalKm) !== intervalKm || Number(c.intervalMonths) !== intervalMonths);
+        Object.assign(c, { name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note, group: group, notify: notify, notifyKm: notifyKm, notifyDays: notifyDays });
+        if (intervalChanged) c.customInterval = true;
+      }
       showToast('주기·알림 설정을 저장했어요');
     } else {
-      state.car.consumables.push({ id: U.uid(), name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note, custom: true, group: group, notify: notify, notifyKm: notifyKm, notifyDays: notifyDays });
+      state.car.consumables.push({ id: U.uid(), name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note, custom: true, customInterval: true, group: group, notify: notify, notifyKm: notifyKm, notifyDays: notifyDays });
       showToast('내 항목을 추가했어요 · 「' + consGroupName(group) + '」 분류에 저장');
     }
     saveState(); closeModal(); renderAll();
@@ -3879,7 +4653,7 @@
 
     document.getElementById('sheetTitle').textContent = tx ? '내역 수정' : '빠른 입력';
     document.getElementById('sheetTemplatesWrap').classList.toggle('hidden', !!tx);
-    document.getElementById('sheetTemplates').innerHTML = templateChipsHTML();
+    document.getElementById('sheetTemplates').innerHTML = templateChipsHTML({ manage: true });
     document.getElementById('sheetAmount').value = ui.sheet.amountStr ? U.fmt(U.num(ui.sheet.amountStr)) : '';
     document.getElementById('sheetDate').value = ui.sheet.date;
     document.getElementById('sheetTime').value = ui.sheet.time;
@@ -3990,7 +4764,7 @@
   }
 
   function applyTemplateToSheet(tplId) {
-    var tpl = state.templates.filter(function (t) { return t.id === tplId; })[0];
+    var tpl = quickPresetsList().filter(function (t) { return t.id === tplId; })[0];
     if (!tpl) return;
     if (!ui.sheet) openQuick({ template: tpl });
     else {
@@ -4011,12 +4785,12 @@
     var amt = U.num(s.amountStr);
     if (amt <= 0) { showToast('금액을 먼저 입력해 주세요'); return; }
     snapshot();
-    var tpl = { id: U.uid(), name: (s.memo || s.category).slice(0, 16), type: s.type, category: s.category, payment: s.payment, amount: Math.round(amt), memo: s.memo || s.category };
-    state.templates.push(tpl);
+    var tpl = { id: 'qp-' + U.uid(), icon: D.catInfo(s.type, s.category).icon, name: (s.memo || s.category).slice(0, 16), type: s.type, category: s.category, payment: s.payment, amount: Math.round(amt), memo: s.memo || s.category };
+    quickPresetsList().push(tpl);
     saveState();
-    document.getElementById('sheetTemplates').innerHTML = templateChipsHTML();
+    document.getElementById('sheetTemplates').innerHTML = templateChipsHTML({ manage: true });
     renderHome();
-    showToast('자주 쓰는 내역에 저장했어요 · 다음부터 원클릭 입력');
+    showToast('홈 빠른 입력 항목에 저장했어요 · 다음부터 원클릭 입력');
   }
 
   function saveSheet() {
@@ -4094,6 +4868,13 @@
         if (!r.paid) return;
         Object.keys(r.paid).forEach(function (k) { if (r.paid[k] && r.paid[k].txId === tx.id) delete r.paid[k]; });
       });
+    }
+    if (tx.source === 'recurringItem') {
+      var riDel = (state.recurringItems || []).filter(function (r) { return r.id === tx.recurringItemId; })[0];
+      if (riDel && tx.riPeriod) {
+        if (tx.riKind !== 'variable') { riDel.skipped = riDel.skipped || {}; riDel.skipped[tx.riPeriod] = true; }
+        if (riDel.recorded && riDel.recorded[tx.riPeriod] && riDel.recorded[tx.riPeriod].txId === tx.id) delete riDel.recorded[tx.riPeriod];
+      }
     }
     saveState(); renderAll();
     showToast('삭제했어요', '되돌리기', undoLast);
@@ -4728,6 +5509,38 @@
       case 'edit-budgets': openBudgetModal(); break;
       case 'save-budgets': saveBudgets(); break;
       case 'add-recurring': openRecurringModal(null); break;
+      case 'open-recurring-items': openRecurringItemsModal(); break;
+      case 'add-recurring-item': openRecurringItemModal(null, el.dataset.kind || 'fixed'); break;
+      case 'edit-recurring-item': {
+        var riE = (state.recurringItems || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (riE) openRecurringItemModal(riE);
+        break;
+      }
+      case 'save-recurring-item': saveRecurringItem(); break;
+      case 'delete-recurring-item': deleteRecurringItem(el.dataset.id); break;
+      case 'toggle-recurring-item': toggleRecurringItem(el.dataset.id); break;
+      case 'ri-record-now': recordRecurringItemNow(el.dataset.id); break;
+      case 'ri-enter-amount': openRiEnterModal(el.dataset.id); break;
+      case 'save-ri-enter': saveRiEnterAmount(); break;
+      case 'open-quick-presets': openQuickPresetsModal(el.dataset.mode || 'list'); break;
+      case 'qp-form-add': qpState.showForm = true; qpState.editId = null; renderQuickPresetsModal(); break;
+      case 'qp-edit': qpState.showForm = true; qpState.editId = el.dataset.id; renderQuickPresetsModal(); break;
+      case 'qp-form-cancel': qpState.showForm = false; qpState.editId = null; renderQuickPresetsModal(); break;
+      case 'save-quick-preset': saveQuickPresetForm(); break;
+      case 'qp-delete': deleteQuickPreset(el.dataset.id); break;
+      case 'qp-move-up': moveQuickPreset(el.dataset.id, -1); break;
+      case 'qp-move-down': moveQuickPreset(el.dataset.id, 1); break;
+      case 'cons-register': {
+        var crg = state.car.consumables.filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (crg) openConsDoneModal(crg, { register: true });
+        break;
+      }
+      case 'shop-retry-gps': shopUseGps(); break;
+      case 'shop-focus-region': {
+        var rg = document.getElementById('shopRegion');
+        if (rg) { rg.focus(); try { rg.select(); } catch (e) {} }
+        break;
+      }
       case 'edit-recurring': {
         var rr = state.recurring.filter(function (x) { return x.id === el.dataset.id; })[0];
         if (rr) openRecurringModal(rr);
@@ -4803,8 +5616,9 @@
       case 'delete-template': {
         var tplId = el.dataset.id;
         snapshot();
-        state.templates = state.templates.filter(function (t) { return t.id !== tplId; });
-        saveState(); renderAll(); showToast('템플릿을 삭제했어요', '되돌리기', undoLast);
+        var tplIdx = quickPresetsList().findIndex(function (t) { return t.id === tplId; });
+        if (tplIdx >= 0) quickPresetsList().splice(tplIdx, 1);
+        saveState(); renderAll(); showToast('빠른 항목을 삭제했어요', '되돌리기', undoLast);
         break;
       }
       case 'go-car': switchView('car'); break;
@@ -5133,6 +5947,29 @@
       }
       else if (t.id === 'sKind') updateServiceConsWrap();
       else if (t.id === 'paydaySelect') changePayday(t.value);
+      else if (t.id === 'qpType') {
+        var qtype = t.value === 'income' ? 'income' : 'expense';
+        var qcat = document.getElementById('qpCat');
+        if (qcat) {
+          var prevCat = qcat.value;
+          qcat.innerHTML = D.CATEGORIES[qtype].map(function (c) { return '<option value="' + esc(c.name) + '">' + c.icon + ' ' + esc(c.name) + '</option>'; }).join('');
+          if (D.CATEGORIES[qtype].some(function (c) { return c.name === prevCat; })) qcat.value = prevCat;
+        }
+        var qpay = document.getElementById('qpPay');
+        if (qpay) qpay.value = qtype === 'income' ? 'account' : 'credit';
+      }
+      else if (t.id === 'riKind') {
+        var isFixedK = t.value !== 'variable';
+        var aw = document.getElementById('riAutoWrap'); if (aw) aw.classList.toggle('hidden', !isFixedK);
+        var al = document.getElementById('riAmountLabel'); if (al) al.textContent = isFixedK ? '금액(원)' : '참고 예상액(원, 선택)';
+        var kh = document.getElementById('riKindHint');
+        if (kh) kh.textContent = isFixedK ? '결제일이 지나면 그 달에 한 번 자동 기록되고, 결제일 전에는 예정 금액으로 남은 자유 생활비에서 미리 빼 둬요.' : '가짜 금액을 자동 기록하지 않아요. 이번 달 「입력 대기」에 뜨면 실제 금액을 입력해 등록하세요. 참고 예상액은 미입력 동안 자유 생활비 예상에만 쓰여요.';
+      }
+      else if (t.id === 'monthlyBudgetInput') {
+        var mbv = Math.round(U.num(t.value));
+        var hint = document.getElementById('mbHint');
+        if (hint) hint.innerHTML = '<b>' + U.fmt(Math.max(0, mbv)) + '원</b> 저장 후 고정 자동이체·변동 정기 지출·일반 지출을 빼고 실제 남은 자유 생활비를 계산해 드려요.';
+      }
       else if (t.id === 'restoreFile') handleRestoreFile(t.files && t.files[0]);
       else if (t.id === 'icAmount') {
         var amt = Math.round(U.num(t.value));
@@ -5224,8 +6061,10 @@
         yearStats: yearStats, balanceOf: balanceOf, periodRange: periodRangeOf, periodKeyOf: function (d) { return U.periodKeyOf(d, paydayVal()); },
         isFixedTx: isFixedTx, paydayVal: paydayVal,
         monthlyDrivingKm: monthlyDrivingKm, instCalcParams: instCalcParams, instCalcBreakdown: instCalcBreakdown,
-        paceFrom: paceFrom, budgetPace: budgetPace, getPaceAlerts: getPaceAlerts, majorStats: majorStats
+        paceFrom: paceFrom, budgetPace: budgetPace, getPaceAlerts: getPaceAlerts, majorStats: majorStats,
+        freeBudgetStats: freeBudgetStats, recurringItemPending: recurringItemPending, autoRegisterFixedRecurringItems: autoRegisterFixedRecurringItems
       },
+      quickPresets: { open: openQuickPresetsModal },
       instCalc: { open: openInstCalcModal, params: instCalcParams },
       car: {
         dueItems: carDueItems, showAlert: openCarAlertModal, maybeShowAlert: maybeShowCarAlerts,
@@ -5234,7 +6073,7 @@
       },
       shop: { open: openShopFinder, state: function () { return shopState; } },
       rules: { find: findMerchantRule },
-      version: '3.1.0'
+      version: '3.2.0'
     };
   }
 

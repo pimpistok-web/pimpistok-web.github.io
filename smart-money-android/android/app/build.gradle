@@ -1,6 +1,6 @@
 apply plugin: 'com.android.application'
 
-// 스마트 가계부 · 차계부 v3.1.0 (versionCode 310)
+// 스마트 가계부 · 차계부 v3.2.0 (versionCode 320)
 
 android {
     namespace = "io.github.pimpistok.money"
@@ -9,8 +9,8 @@ android {
         applicationId "io.github.pimpistok.money"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 310
-        versionName "3.1.0"
+        versionCode 320
+        versionName "3.2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

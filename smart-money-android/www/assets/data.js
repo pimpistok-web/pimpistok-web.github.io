@@ -179,7 +179,7 @@
     gasoline: {
       id: 'gasoline', name: '가솔린', icon: '⛽', fuelType: 'gasoline', desc: '휘발유 내연기관',
       defaults: [
-        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 15000, intervalMonths: 12, note: '통상 15,000km·12개월 (터보 10,000km, 가혹 7,500km·6개월)' },
+        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 7500, intervalMonths: 6, note: '최소·보수적 기준 · 가혹 조건 7,500km / 통상 10,000~15,000km 참고' },
         { name: '에어클리너', icon: '🌬️', intervalKm: 40000, intervalMonths: 0, note: '매 10,000km 점검 · 40,000km 교체' },
         { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
         { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
@@ -195,7 +195,7 @@
     diesel: {
       id: 'diesel', name: '디젤', icon: '🛢️', fuelType: 'diesel', desc: '경유 내연기관',
       defaults: [
-        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 20000, intervalMonths: 12, note: '통상 20,000km·12개월 (스마트스트림 D2.2, 가혹 10,000km·6개월)' },
+        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 10000, intervalMonths: 6, note: '최소·보수적 기준 · 가혹 조건 10,000km / 통상 15,000~20,000km 참고' },
         { name: '연료필터', icon: '⛽', intervalKm: 60000, intervalMonths: 0, note: '쏘렌토 D2.2: 30,000km 점검 · 60,000km 교체 · 물 배출 일일 점검' },
         { name: '요소수(SCR)', icon: '💧', intervalKm: 0, intervalMonths: 0, note: '부족 경고 시 즉시 보충 · 통상 10,000km당 8~10L' },
         { name: 'DPF 점검', icon: '🌫️', intervalKm: 0, intervalMonths: 0, note: '정기 교체 없음 · 경고등 점등·출력 저하 시 점검/클리닝' },
@@ -213,7 +213,7 @@
     hybrid: {
       id: 'hybrid', name: '하이브리드', icon: '🔋', fuelType: 'hybrid', desc: '엔진 + 전동 모터',
       defaults: [
-        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 15000, intervalMonths: 12, note: '하이브리드 2.0 통상 15,000km·12개월 (가혹 7,500km·6개월)' },
+        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 7500, intervalMonths: 6, note: '최소·보수적 기준 · 가혹 조건 7,500km / 통상 10,000~15,000km 참고 (하이브리드)' },
         { name: 'HSG 구동벨트', icon: '🔗', intervalKm: 105000, intervalMonths: 48, note: '점검 15,000km·12개월 · 교체 105,000km·48개월' },
         { name: '점화플러그', icon: '⚡', intervalKm: 165000, intervalMonths: 0, note: '2.0 HEV 165,000km' },
         { name: '하이브리드 배터리 냉각팬 필터', icon: '❄️', intervalKm: 30000, intervalMonths: 24, note: '고전압 배터리 냉각 덕트 · 설명서 수시 청소, 정비소 권장 30,000km' },
@@ -302,11 +302,11 @@
   function powertrainConsumables(id) {
     var pt = powertrainInfo(id);
     return powertrainDefaults(id).map(function (c) {
-      return { id: uid(), name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, note: c.note, lastDate: '', lastKm: null, custom: false, group: c.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt.id };
+      return { id: uid(), name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, note: c.note, lastDate: '', lastKm: null, custom: false, customInterval: false, group: c.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt.id };
     });
   }
-  var INTERVAL_SOURCE = '현대·기아 취급설명서 참고 기준 · 2026-12 확인 (통상 조건)';
-  var INTERVAL_SEVERE = '가혹 조건(짧은 거리 반복·정체·혹한/혹서·비포장·급가감속·견인 등)은 주기를 더 짧게 잡으세요 — 예: 엔진오일 15,000km → 7,500km·6개월, 디젤 20,000km → 10,000km·6개월.';
+  var INTERVAL_SOURCE = '현대·기아 취급설명서 참고 기준 · 2026-12 확인 (엔진오일 기본값 = 최소·보수적 기준, 통상 조건 참고 병기)';
+  var INTERVAL_SEVERE = '가혹 조건(짧은 거리 반복·정체·혹한/혹서·비포장·급가감속·견인 등)을 기준으로 엔진오일 기본 주기를 최소·보수적 값으로 잡았어요 — 가솔린·하이브리드 7,500km·6개월(통상 10,000~15,000km 참고), 디젤 10,000km·6개월(통상 15,000~20,000km 참고). 주행 환경에 따라 「주기 설정」에서 더 짧게도 바꿀 수 있어요.';
   var INTERVAL_DISCLAIMER = '차종·연식·엔진·트림·주행 환경에 따라 다를 수 있으니 내 차 취급설명서를 우선 확인하세요. 타이어 위치교환은 설명서 10,000km 기준이지만 이 앱은 타이어 매장 권장(4개 교체 후 15,000km)을 기본값으로 하며 항목별로 직접 수정할 수 있어요.';
   function powertrainFromFuel(fuelType) {
     if (fuelType === 'diesel') return 'diesel';
@@ -355,12 +355,15 @@
   /* ---------- 정비소·최저가 찾기 부품 목록 ---------- */
   var SHOP_PARTS = ['엔진오일', '연료필터', '배터리', '타이어', '브레이크 패드', '에어컨 필터', '미션오일', '냉각수', '와이퍼', '공임비 비교', '직접 검색'];
 
-  var DEFAULT_TEMPLATES = [
-    { id: 'tpl-coffee', name: '아메리카노', type: 'expense', category: '카페', payment: 'credit', amount: 4500, memo: '아메리카노' },
-    { id: 'tpl-cvs', name: '편의점', type: 'expense', category: '식비', payment: 'debit', amount: 5000, memo: '편의점' },
-    { id: 'tpl-lunch', name: '점심 외식', type: 'expense', category: '외식', payment: 'credit', amount: 10000, memo: '점심' },
-    { id: 'tpl-fuel', name: '주유', type: 'expense', category: '교통/차량', payment: 'credit', amount: 60000, memo: '주유' }
+  /* ---------- 홈 빠른 입력 칩 (사용자 자유 편집 quickPresets) ---------- */
+  var DEFAULT_QUICK_PRESETS = [
+    { id: 'qp-coffee', icon: '☕', name: '아메리카노', type: 'expense', category: '카페', payment: 'credit', amount: 4500, memo: '아메리카노' },
+    { id: 'qp-cvs', icon: '🏪', name: '편의점', type: 'expense', category: '식비', payment: 'debit', amount: 5000, memo: '편의점' },
+    { id: 'qp-lunch', icon: '🍽️', name: '점심 외식', type: 'expense', category: '외식', payment: 'credit', amount: 10000, memo: '점심' },
+    { id: 'qp-fuel', icon: '⛽', name: '주유', type: 'expense', category: '교통/차량', payment: 'credit', amount: 60000, memo: '주유' }
   ];
+  /* 하위 호환 별칭 (v3.1 이하 templates) */
+  var DEFAULT_TEMPLATES = DEFAULT_QUICK_PRESETS;
 
   function catInfo(type, name) {
     var list = CATEGORIES[type] || CATEGORIES.expense;
@@ -399,17 +402,21 @@
 
   /* ---------- 기본(빈) 상태 ---------- */
   function freshState() {
+    var qp = DEFAULT_QUICK_PRESETS.map(function (t) { return Object.assign({}, t); });
     return {
       version: 3,
       demo: false,
       settings: { theme: 'light', alertDays: [0, 1, 3, 7], payday: 1 },
       budgets: {},
       groupBudgets: {},
+      monthlyBudget: 0,
       payments: defaultPayments(),
       goals: [],
       transactions: [],
-      templates: DEFAULT_TEMPLATES.map(function (t) { return Object.assign({ id: uid() }, t); }),
+      quickPresets: qp,
+      templates: qp,
       recurring: [],
+      recurringItems: [],
       dismissedInstallments: [],
       merchantRules: [],
       installmentSims: [],
@@ -764,7 +771,7 @@
     FIXED_CATS: FIXED_CATS, MOODS: MOODS, FUEL_TYPES: FUEL_TYPES,
     MAJOR_GROUPS: MAJOR_GROUPS,
     SERVICE_KINDS: SERVICE_KINDS, RECURRING_TYPES: RECURRING_TYPES,
-    DEFAULT_CONSUMABLES: DEFAULT_CONSUMABLES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES,
+    DEFAULT_CONSUMABLES: DEFAULT_CONSUMABLES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES, DEFAULT_QUICK_PRESETS: DEFAULT_QUICK_PRESETS,
     POWERTRAINS: POWERTRAINS, POWERTRAIN_ORDER: POWERTRAIN_ORDER, LIGHT_DEFAULTS: LIGHT_DEFAULTS,
     CONS_GROUPS: CONS_GROUPS, INTERVAL_SOURCE: INTERVAL_SOURCE, INTERVAL_SEVERE: INTERVAL_SEVERE, INTERVAL_DISCLAIMER: INTERVAL_DISCLAIMER,
     CARD_INSTALLMENT_PRESETS: CARD_INSTALLMENT_PRESETS, SHOP_PARTS: SHOP_PARTS,

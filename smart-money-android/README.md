@@ -1,17 +1,17 @@
-# 스마트 가계부 · 차계부 v3.1.0 — Android (Capacitor)
+# 스마트 가계부 · 차계부 v3.2.0 — Android (Capacitor)
 
-`apps/money-web/`(https://pimpistok-web.github.io/money/)의 v3.1.0 웹 앱(할부 계산기·결제 문자 상호명 규칙·차종 5종 맞춤 교체주기·한 줄 간편 입력·타이어 위치교환 연동·정비소 찾기·예산 페이스 경고·대분류 분석 포함)을 **Capacitor 8**으로 감싼 안드로이드 앱 프로젝트입니다.
+`apps/money-web/`(https://pimpistok-web.github.io/money/)의 v3.2.0 웹 앱(홈 빠른 입력 칩 자유 편집·교체 이력 없는 항목 「미등록」·엔진오일 최소·보수적 기본 주기·월 총 생활비/고정 자동이체/변동 정기 지출·위치 권한 포함)을 **Capacitor 8**으로 감싼 안드로이드 앱 프로젝트입니다.
 웹 자산을 APK 안에 통째로 번들(`www/` → `android/app/src/main/assets/public`)하므로 **브라우저 주소창 없이** 네이티브 앱처럼 열리고 **오프라인에서도 동작**합니다.
 
 | 항목 | 값 |
 |---|---|
 | 앱 이름 | 스마트 가계부 |
 | 패키지 ID (applicationId) | `io.github.pimpistok.money` |
-| 버전 | `3.1.0` (`versionCode 310`) — 2026-12-19 v3.1.0 기능 전체 반영 |
-| 테마 | v3.1.0 밝은 라이트(#F2F4F6) 고정 — 첫 실행 시 라이트, 상태바/스플래시/배경 모두 #F2F4F6 |
+| 버전 | `3.2.0` (`versionCode 320`) — 2026-12-19 v3.2.0 기능 전체 반영 |
+| 테마 | v3.2.0 밝은 라이트(#F2F4F6) 고정 — 첫 실행 시 라이트, 상태바/스플래시/배경 모두 #F2F4F6 |
 | 아이콘 | `icon-512.png`에서 생성한 레거시(mipmap-*) + 어댑티브(그라데이션 배경 + 차·지갑 전경) 아이콘 |
 | 스플래시 | 밝은 #F2F4F6 배경 + 중앙 앱 아이콘 (port/land 5해상도 + drawable) |
-| 네이티브 기능 | Android 하드웨어 뒤로가기(열린 시트/모달 닫기 → 홈 → 종료), 시스템 바 라이트 스타일 |
+| 네이티브 기능 | Android 하드웨어 뒤로가기(열린 시트/모달 닫기 → 홈 → 종료), 시스템 바 라이트 스타일, **위치 권한**(`ACCESS_FINE_LOCATION`·`ACCESS_COARSE_LOCATION`, `MainActivity.onGeolocationPermissionsShowPrompt` → Android 시스템 권한 대화상자) |
 
 ## 폴더 구조
 
@@ -31,16 +31,16 @@ smart-money-android/
 `main`에 `smart-money-android/**` 변경이 푸시되거나 **Actions → 스마트 가계부 Android APK 빌드 → Run workflow**로 실행합니다.
 
 1. `npm ci` → `npx cap sync android`
-2. `./gradlew assembleDebug` → `smart-money-v3.1.0.apk` (디버그 서명, 바로 설치 가능)
-3. Actions 아티팩트 업로드 + GitHub Release `v3.1.0-android`에 첨부
+2. `./gradlew assembleDebug` → `smart-money-v3.2.0.apk` (디버그 서명, 바로 설치 가능)
+3. Actions 아티팩트 업로드 + GitHub Release `v3.2.0-android`에 첨부
 
 ### 1탭 다운로드 주소
 
 ```
-https://github.com/pimpistok-web/pimpistok-web.github.io/releases/download/v3.1.0-android/smart-money-v3.1.0.apk
+https://github.com/pimpistok-web/pimpistok-web.github.io/releases/download/v3.2.0-android/smart-money-v3.2.0.apk
 ```
 
-- 미러(저장소에 포함된 `release/smart-money-v3.1.0.apk`, GitHub Pages): https://pimpistok-web.github.io/smart-money-android/release/smart-money-v3.1.0.apk
+- 미러(저장소에 포함된 `release/smart-money-v3.2.0.apk`, GitHub Pages): https://pimpistok-web.github.io/smart-money-android/release/smart-money-v3.2.0.apk
 
 ### 안드로이드 설치 (3단계)
 
@@ -51,7 +51,7 @@ https://github.com/pimpistok-web/pimpistok-web.github.io/releases/download/v3.1.
 ## 서명 안내
 
 - 지금 배포되는 APK는 **디버그 서명**이라 테스트 설치에는 문제없지만 Play Store에는 올릴 수 없습니다.
-- Play Store용 서명된 `.aab`는 저장소 **Settings → Secrets and variables → Actions**에 아래 4개를 넣으면 워크플로가 자동으로 `bundleRelease`를 실행해 `smart-money-v3.1.0.aab`를 아티팩트·Release에 올립니다.
+- Play Store용 서명된 `.aab`는 저장소 **Settings → Secrets and variables → Actions**에 아래 4개를 넣으면 워크플로가 자동으로 `bundleRelease`를 실행해 `smart-money-v3.2.0.aab`를 아티팩트·Release에 올립니다.
 
 | Secret | 내용 |
 |---|---|
@@ -74,7 +74,7 @@ gh secret set ANDROID_KEY_PASSWORD -R pimpistok-web/pimpistok-web.github.io
 ## 웹 앱 업데이트 시
 
 `www/`는 `apps/money-web/`의 사본에 앱 전용 `assets/capacitor-extras.js`와 `index.html` 마지막의 스크립트 한 줄을 더한 것입니다.
-웹 앱을 고친 뒤에는 `apps/money-web/`을 `smart-money-android/www/`로 다시 복사하고, `capacitor-extras.js`와 `<script src="assets/capacitor-extras.js?v=3.1.0"></script>` 한 줄을 다시 넣은 다음 버전(`package.json`, `android/app/build.gradle`의 `versionCode`/`versionName`, 워크플로의 태그)을 올려 푸시합니다.
+웹 앱을 고친 뒤에는 `apps/money-web/`을 `smart-money-android/www/`로 다시 복사하고, `capacitor-extras.js`와 `<script src="assets/capacitor-extras.js?v=3.2.0"></script>` 한 줄을 다시 넣은 다음 버전(`package.json`, `android/app/build.gradle`의 `versionCode`/`versionName`, 워크플로의 태그)을 올려 푸시합니다.
 
 ## 로컬 빌드 (참고)
 
