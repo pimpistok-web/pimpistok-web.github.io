@@ -19,7 +19,7 @@
 smart-money-android/
 ├─ package.json / package-lock.json   # Capacitor 8.7.1 + @capacitor/app, @capacitor/splash-screen
 ├─ capacitor.config.json              # appId, appName, SystemBars(LIGHT), SplashScreen 설정
-├─ www/                               # 웹 앱 번들 (apps/money-web 복사 + assets/native-bridge.js)
+├─ www/                               # 웹 앱 번들 (apps/money-web 복사 + assets/capacitor-extras.js)
 ├─ android/                           # Capacitor Android 프로젝트 (패치 완료)
 └─ README.md
 ```
@@ -39,6 +39,8 @@ smart-money-android/
 ```
 https://github.com/pimpistok-web/pimpistok-web.github.io/releases/download/v3.0.0-android/smart-money-v3.0.0.apk
 ```
+
+- 미러(저장소에 포함된 `release/smart-money-v3.0.0.apk`, GitHub Pages): https://pimpistok-web.github.io/smart-money-android/release/smart-money-v3.0.0.apk
 
 ### 안드로이드 설치 (3단계)
 
@@ -71,8 +73,8 @@ gh secret set ANDROID_KEY_PASSWORD -R pimpistok-web/pimpistok-web.github.io
 
 ## 웹 앱 업데이트 시
 
-`www/`는 `apps/money-web/`의 사본에 앱 전용 `assets/native-bridge.js`와 `index.html` 마지막의 스크립트 한 줄을 더한 것입니다.
-웹 앱을 고친 뒤에는 `apps/money-web/`을 `smart-money-android/www/`로 다시 복사하고, `native-bridge.js`와 `<script src="assets/native-bridge.js?v=3.0.0"></script>` 한 줄을 다시 넣은 다음 버전(`package.json`, `android/app/build.gradle`의 `versionCode`/`versionName`, 워크플로의 태그)을 올려 푸시합니다.
+`www/`는 `apps/money-web/`의 사본에 앱 전용 `assets/capacitor-extras.js`와 `index.html` 마지막의 스크립트 한 줄을 더한 것입니다.
+웹 앱을 고친 뒤에는 `apps/money-web/`을 `smart-money-android/www/`로 다시 복사하고, `capacitor-extras.js`와 `<script src="assets/capacitor-extras.js?v=3.0.0"></script>` 한 줄을 다시 넣은 다음 버전(`package.json`, `android/app/build.gradle`의 `versionCode`/`versionName`, 워크플로의 태그)을 올려 푸시합니다.
 
 ## 로컬 빌드 (참고)
 
