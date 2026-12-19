@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>스마트 가계부 · 차계부 올인원</title>
+<meta name="description" content="가계부와 차계부가 100% 자동 연동되는 개인용 모바일 PWA. 3초 빠른 입력·카드 할부·달력·카테고리 예산·고정지출 알림·주유 실연비·소모품 교체 게이지·리포트·CSV/JSON 백업까지." />
+<meta name="theme-color" content="#F2F4F6" id="metaTheme" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="스마트 가계부" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="assets/style.css?v=3.0.0" />
+<script>
+  /* 첫 페인트 전에 저장된 테마를 적용해 깜빡임을 막습니다. (기본 = 밝은 라이트) */
+  (function () {
+    try {
+      var raw = localStorage.getItem('moneyapp.v1');
+      var th = raw ? JSON.parse(raw).settings.theme : null;
+      if (th === 'dark') document.documentElement.dataset.theme = 'dark';
+      else document.documentElement.dataset.theme = 'light';
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ══════════════ 상단 앱바 ══════════════ -->
+  <header class="topbar">
+    <div class="tb-brand">
+      <img class="brand-logo" src="assets/icons/favicon-64.png" width="30" height="30" alt="" />
+      <div class="brand-txt">
+        <h1 id="topTitle">스마트 가계부</h1>
+        <p id="todayLabel">—</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="bellBtn" class="icon-btn" type="button" data-action="open-alerts" aria-label="다가오는 결제 알림" title="다가오는 결제 알림">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+        <span id="bellBadge" class="bell-badge hidden">0</span>
+      </button>
+      <button id="topSettingsBtn" class="icon-btn" type="button" data-view="settings" aria-label="더보기 · 설정" title="더보기 · 설정">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="content" id="content">
+
+    <!-- ══════════════ 홈 ══════════════ -->
+    <section id="view-home" class="view active" aria-label="홈">
+      <div id="demoBanner" class="demo-banner hidden"></div>
+      <div class="month-bar" id="homeMonthBar"></div>
+      <div id="homeHero"></div>
+      <div id="homeBadges"></div>
+      <div class="sms-entry">
+        <button type="button" id="smsEntryHomeBtn" class="sms-entry-btn" data-action="open-sms">
+          <span class="sms-entry-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.2 9.2 0 0 1-3.2-.6L3 21l1.7-4.6A8.1 8.1 0 0 1 3.6 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8.4 8.4z"/></svg></span>
+          <span class="sms-entry-txt"><b>문자 붙여넣기</b><small>카드·은행 결제 자동 인식</small></span>
+          <span class="sms-entry-chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+        </button>
+      </div>
+      <div id="homeTemplates" class="tpl-home"></div>
+      <div class="home-grid">
+        <div id="homeRecent" class="h-col"></div>
+        <div id="homeAlerts" class="h-col"></div>
+        <div id="homeBudget" class="h-col"></div>
+        <div id="homeGoals" class="h-col"></div>
+        <div id="homeCar" class="h-col"></div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 내역 (달력·예산) ══════════════ -->
+    <section id="view-ledger" class="view" aria-label="내역 달력과 예산">
+      <div class="month-bar" id="ledgerMonthBar"></div>
+      <div class="sms-entry">
+        <button type="button" id="smsEntryLedgerBtn" class="sms-entry-btn" data-action="open-sms">
+          <span class="sms-entry-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.2 9.2 0 0 1-3.2-.6L3 21l1.7-4.6A8.1 8.1 0 0 1 3.6 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8.4 8.4z"/></svg></span>
+          <span class="sms-entry-txt"><b>문자 붙여넣기</b><small>카드·은행 결제 자동 인식</small></span>
+          <span class="sms-entry-chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+        </button>
+      </div>
+      <div id="ledgerSummary" class="stat-strip cols-3"></div>
+      <div class="ledger-top">
+        <div class="card calendar-card">
+          <div class="cal-head">
+            <div class="cal-title">월간 달력</div>
+            <div class="cal-legend"><span class="lg inc">+수입</span><span class="lg exp">−지출</span></div>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+          </div>
+          <div id="calendarGrid" class="cal-grid"></div>
+        </div>
+        <div class="ledger-side">
+          <div id="dayPanel" class="card day-panel"></div>
+          <div id="budgetCard" class="card"></div>
+          <div id="forecastCard" class="card"></div>
+          <div id="paymentsCard" class="card"></div>
+        </div>
+      </div>
+      <div id="recurringCard" class="card"></div>
+      <div id="monthListCard" class="card"></div>
+    </section>
+
+    <!-- ══════════════ 차계부 ══════════════ -->
+    <section id="view-car" class="view" aria-label="차계부">
+      <div id="carProfileCard" class="card car-hero"></div>
+      <div id="carStats" class="stat-strip"></div>
+      <div class="seg car-seg" id="carSeg" role="tablist" aria-label="차계부 항목">
+        <button class="seg-btn active" type="button" role="tab" data-car-tab="fuel">주유·충전</button>
+        <button class="seg-btn" type="button" role="tab" data-car-tab="service">정비·기타</button>
+        <button class="seg-btn" type="button" role="tab" data-car-tab="consum">소모품</button>
+      </div>
+      <div id="carTabBody"></div>
+    </section>
+
+    <!-- ══════════════ 리포트 ══════════════ -->
+    <section id="view-report" class="view" aria-label="리포트">
+      <div class="month-bar" id="reportMonthBar"></div>
+      <div id="reportCompare"></div>
+      <div class="report-grid">
+        <div class="card" id="reportDonutCard"></div>
+        <div class="card" id="reportCatCard"></div>
+        <div class="card" id="reportDailyCard"></div>
+        <div class="card" id="reportFuelCard"></div>
+        <div class="card" id="reportFixedCard"></div>
+        <div class="card" id="reportMoodCard"></div>
+        <div class="card report-wide" id="reportAnnualCard"></div>
+      </div>
+    </section>
+
+    <!-- ══════════════ 더보기 · 설정 ══════════════ -->
+    <section id="view-settings" class="view" aria-label="더보기와 설정">
+      <div id="settingsPeriod" class="card"></div>
+      <div id="settingsPayments" class="card"></div>
+      <div id="settingsAlerts" class="card"></div>
+      <div id="settingsTemplates" class="card"></div>
+      <div id="settingsData" class="card"></div>
+      <div id="settingsAbout" class="card about-card"></div>
+      <div id="settingsTheme" class="card"></div>
+    </section>
+
+  </main>
+
+  <!-- ══════════════ 네이티브 하단 내비게이션 ══════════════ -->
+  <nav class="tabbar" aria-label="하단 메뉴">
+    <button class="tab active" type="button" data-view="home">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.6 12 3.2l9 7.4"/><path d="M5.6 9.4V20.8h12.8V9.4"/><path d="M9.6 20.8v-6.2h4.8v6.2"/></svg>
+      <span>홈</span>
+    </button>
+    <button class="tab" type="button" data-view="ledger">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4.6" width="17.6" height="16.2" rx="3.2"/><path d="M3.2 9.4h17.6M8 2.8v3.4M16 2.8v3.4"/></svg>
+      <span>내역</span>
+    </button>
+    <div class="nav-fab-slot">
+      <button id="fab" class="nav-fab" type="button" data-action="open-quick" aria-label="빠른 입력 열기">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <button class="tab" type="button" data-view="car">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15.8v-3.6l1.9-4.9a1.5 1.5 0 0 1 1.4-.95h8.4a1.5 1.5 0 0 1 1.4.95l1.9 4.9v3.6"/><path d="M3.4 15.8h17.2v3a.7.7 0 0 1-.7.7h-1.4a.7.7 0 0 1-.7-.7v-.9H6.2v.9a.7.7 0 0 1-.7.7H4.1a.7.7 0 0 1-.7-.7z"/><circle cx="7.6" cy="13.4" r="1"/><circle cx="16.4" cy="13.4" r="1"/></svg>
+      <span>차계부</span>
+    </button>
+    <button class="tab" type="button" data-view="report">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V4M19 20v-6"/><path d="M3 20h18"/></svg>
+      <span>리포트</span>
+    </button>
+  </nav>
+
+  <!-- ══════════════ 빠른 입력 바텀시트 ══════════════ -->
+  <div id="sheetOverlay" class="overlay hidden">
+    <div class="sheet" id="quickSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="sheetTitle">빠른 입력</h2>
+        <button class="icon-btn soft" type="button" data-action="sheet-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="sheet-body">
+        <button type="button" class="sheet-sms-btn" data-action="open-sms">
+          <span class="sms-entry-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.2 9.2 0 0 1-3.2-.6L3 21l1.7-4.6A8.1 8.1 0 0 1 3.6 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8.4 8.4z"/></svg></span>
+          <span class="sms-entry-txt"><b>문자 붙여넣기로 자동 입력</b><small>카드·은행 결제 인식</small></span>
+        </button>
+        <div id="sheetTemplatesWrap">
+          <div class="mini-label">자주 쓰는 내역</div>
+          <div id="sheetTemplates" class="tpl-row"></div>
+        </div>
+
+        <div class="seg type-seg" id="sheetTypeSeg" role="tablist" aria-label="입출금 구분">
+          <button class="seg-btn active" type="button" data-type="expense">지출</button>
+          <button class="seg-btn" type="button" data-type="income">수입</button>
+          <button class="seg-btn" type="button" data-type="transfer">이체</button>
+        </div>
+
+        <div class="amount-wrap">
+          <span class="amount-cur">₩</span>
+          <label class="sr-only" for="sheetAmount">금액</label>
+          <input id="sheetAmount" class="amount-input" type="text" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="금액 입력" />
+          <span class="amount-unit">원</span>
+        </div>
+        <div class="quick-amt-row">
+          <button type="button" class="qamt" data-add-amt="1000">+1천</button>
+          <button type="button" class="qamt" data-add-amt="5000">+5천</button>
+          <button type="button" class="qamt" data-add-amt="10000">+1만</button>
+          <button type="button" class="qamt" data-add-amt="50000">+5만</button>
+          <button type="button" class="qamt" data-add-amt="100000">+10만</button>
+          <button type="button" class="qamt qamt-key" id="keypadToggle" data-action="toggle-keypad">키패드</button>
+        </div>
+        <div id="sheetKeypad" class="keypad hidden" aria-label="숫자 키패드">
+          <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+          <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+          <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+          <button type="button" data-key="00">00</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="한 글자 지우기">⌫</button>
+        </div>
+
+        <div class="mini-label">카테고리</div>
+        <div id="sheetCats" class="cat-grid" role="group" aria-label="카테고리 선택"></div>
+
+        <div class="mini-label">결제수단</div>
+        <div id="sheetPays" class="pay-grid" role="group" aria-label="결제수단 선택"></div>
+
+        <div id="sheetFixedRow" class="chip-field">
+          <span class="mini-label">비용 성격</span>
+          <div class="chip-row" id="sheetFixedChips" role="group" aria-label="고정비 변동비 선택">
+            <button type="button" class="chip-toggle" data-fixed="variable">변동비</button>
+            <button type="button" class="chip-toggle" data-fixed="fixed">고정비</button>
+          </div>
+        </div>
+        <div id="sheetMoodRow" class="chip-field">
+          <span class="mini-label">소비 만족도 <small>선택</small></span>
+          <div class="chip-row" id="sheetMoodChips" role="group" aria-label="소비 만족도 선택">
+            <button type="button" class="chip-toggle" data-mood="good">😊 만족</button>
+            <button type="button" class="chip-toggle" data-mood="neutral">😐 보통</button>
+            <button type="button" class="chip-toggle" data-mood="regret">😣 후회</button>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label class="mini-label" for="sheetDate">날짜</label>
+            <input type="date" id="sheetDate" class="input" />
+          </div>
+          <div>
+            <label class="mini-label" for="sheetTime">시간</label>
+            <input type="time" id="sheetTime" class="input" />
+          </div>
+        </div>
+
+        <div id="sheetInstallRow" class="install-row">
+          <label class="mini-label" for="sheetInstallment">카드 할부</label>
+          <select id="sheetInstallment" class="input"></select>
+          <p class="hint" id="sheetInstallHint"></p>
+        </div>
+
+        <div class="memo-row">
+          <div class="memo-field">
+            <label class="sr-only" for="sheetMemo">메모</label>
+            <input id="sheetMemo" class="input" type="text" placeholder="메모 (예: 점심 김치찌개)" maxlength="60" />
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" id="saveTemplateBtn" data-action="save-template" title="현재 내용을 자주 쓰는 내역으로 저장">저장</button>
+        </div>
+        <p id="sheetEditNote" class="hint hidden"></p>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn btn-ghost" data-action="sheet-close">취소</button>
+        <button type="button" id="sheetSaveBtn" class="btn btn-primary btn-save" data-action="sheet-save">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ 결제 문자 붙여넣기 시트 ══════════════ -->
+  <div id="smsOverlay" class="overlay hidden">
+    <div class="sheet sms-sheet" id="smsSheet" role="dialog" aria-modal="true" aria-labelledby="smsTitle">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="smsTitle">결제 문자 붙여넣기</h2>
+        <button class="icon-btn soft" type="button" data-action="sms-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="sheet-body" id="smsBody">
+        <textarea id="smsInput" class="sms-input" rows="4" placeholder="카드·은행 결제 문자를 여러 개 한 번에 붙여넣으세요.&#10;예) [Web발신] 신한카드(1234) 승인 김*성 18,500원 일시불 12/18 19:20 스타벅스" aria-label="결제 문자 붙여넣기"></textarea>
+        <div class="sms-tools">
+          <button type="button" class="btn btn-soft btn-sm" data-action="sms-paste">클립보드에서 붙여넣기</button>
+          <button type="button" class="btn btn-soft btn-sm" data-action="sms-example">예시 문자로 테스트</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="sms-parse">문자 분석</button>
+        </div>
+        <p class="hint">승인·취소·입출금 문자를 자동으로 구분하고 금액·날짜·할부·카테고리를 추천해요. 미리보기에서 고친 뒤 한 번에 등록하세요.</p>
+        <div id="smsResult"></div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn btn-ghost" data-action="sms-close">닫기</button>
+        <button type="button" id="smsSaveBtn" class="btn btn-primary" data-action="sms-save" disabled>선택한 0건 한 번에 등록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ 공용 모달 ══════════════ -->
+  <div id="modalOverlay" class="overlay hidden">
+    <div id="modalCard" class="modal-card" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- ══════════════ 토스트 ══════════════ -->
+  <div id="toast" class="toast hidden" role="status">
+    <span id="toastMsg"></span>
+    <button id="toastAction" type="button" class="toast-act hidden"></button>
+  </div>
+
+  <input type="file" id="restoreFile" accept="application/json,.json" hidden />
+</div>
+
+<script src="assets/data.js?v=3.0.0"></script>
+<script src="assets/charts.js?v=3.0.0"></script>
+<script src="assets/sms-parser.js?v=3.0.0"></script>
+<script src="assets/app.js?v=3.0.0"></script>
+<script src="assets/native-bridge.js?v=3.0.0"></script>
+</body>
+</html>
