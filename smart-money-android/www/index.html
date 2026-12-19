@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=3.0.0" />
+<link rel="stylesheet" href="assets/style.css?v=3.1.0" />
 <script>
   /* 첫 페인트 전에 저장된 테마를 적용해 깜빡임을 막습니다. (기본 = 밝은 라이트) */
   (function () {
@@ -60,10 +60,18 @@
       <div class="month-bar" id="homeMonthBar"></div>
       <div id="homeHero"></div>
       <div id="homeBadges"></div>
+      <div id="homePaceCard"></div>
       <div class="sms-entry">
         <button type="button" id="smsEntryHomeBtn" class="sms-entry-btn" data-action="open-sms">
           <span class="sms-entry-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.2 9.2 0 0 1-3.2-.6L3 21l1.7-4.6A8.1 8.1 0 0 1 3.6 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8.4 8.4z"/></svg></span>
           <span class="sms-entry-txt"><b>문자 붙여넣기</b><small>카드·은행 결제 자동 인식</small></span>
+          <span class="sms-entry-chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+        </button>
+      </div>
+      <div class="sms-entry">
+        <button type="button" id="instCalcHomeBtn" class="sms-entry-btn inst-entry-btn" data-action="open-inst-calc">
+          <span class="sms-entry-ico inst">🧮</span>
+          <span class="sms-entry-txt"><b>카드 할부 계산기</b><small>월 납부액 · 총 수수료 · 월별 청구 합계 시뮬레이션</small></span>
           <span class="sms-entry-chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
         </button>
       </div>
@@ -113,12 +121,25 @@
     <!-- ══════════════ 차계부 ══════════════ -->
     <section id="view-car" class="view" aria-label="차계부">
       <div id="carProfileCard" class="card car-hero"></div>
+      <div id="carRoadmap"></div>
+      <div id="carQuickInput">
+        <div class="card car-quick-card">
+          <div class="card-head"><div class="card-title">⚡ 한 줄 간편 입력</div><span class="card-sub">말로 쓰듯 한 줄로 기록</span></div>
+          <div class="car-quick-row">
+            <input id="carQuickText" class="input" type="text" placeholder="예: 어제 타이어 4개 교체 48만원 타이어프로 현금 얼라인먼트 장착비 포함" autocomplete="off" aria-label="한 줄 간편 입력" />
+            <button type="button" class="btn btn-primary btn-sm" data-action="car-quick-parse">분석</button>
+          </div>
+          <p class="hint">주행거리(35만km) · 부품(타이어·엔진오일·전조등…) · 금액(48만원) · 결제(현금/카드/계좌) · 날짜(오늘/어제/12/18) · 정비소·메모를 자동으로 나눠요.</p>
+          <div id="carQuickPreview"></div>
+        </div>
+      </div>
       <div id="carStats" class="stat-strip"></div>
       <div class="seg car-seg" id="carSeg" role="tablist" aria-label="차계부 항목">
         <button class="seg-btn active" type="button" role="tab" data-car-tab="fuel">주유·충전</button>
         <button class="seg-btn" type="button" role="tab" data-car-tab="service">정비·기타</button>
         <button class="seg-btn" type="button" role="tab" data-car-tab="consum">소모품</button>
       </div>
+      <div id="carShopCard"></div>
       <div id="carTabBody"></div>
     </section>
 
@@ -127,6 +148,8 @@
       <div class="month-bar" id="reportMonthBar"></div>
       <div id="reportCompare"></div>
       <div class="report-grid">
+        <div class="card" id="reportCalcCard"></div>
+        <div class="card" id="reportMajorCard"></div>
         <div class="card" id="reportDonutCard"></div>
         <div class="card" id="reportCatCard"></div>
         <div class="card" id="reportDailyCard"></div>
@@ -142,6 +165,7 @@
       <div id="settingsPeriod" class="card"></div>
       <div id="settingsPayments" class="card"></div>
       <div id="settingsAlerts" class="card"></div>
+      <div id="settingsMerchantRules" class="card"></div>
       <div id="settingsTemplates" class="card"></div>
       <div id="settingsData" class="card"></div>
       <div id="settingsAbout" class="card about-card"></div>
@@ -220,6 +244,16 @@
           <button type="button" data-key="00">00</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="한 글자 지우기">⌫</button>
         </div>
 
+        <div class="memo-block" id="sheetMemoBlock">
+          <label class="mini-label" for="sheetMemo">메모 <small>선택 · 수입·지출 모두 입력할 수 있어요</small></label>
+          <div class="memo-row">
+            <div class="memo-field">
+              <input id="sheetMemo" class="input memo-input" type="text" placeholder="메모 (예: 점심 김치찌개 · 수입은 입금처)" maxlength="60" />
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" id="saveTemplateBtn" data-action="save-template" title="현재 내용을 자주 쓰는 내역으로 저장">템플릿</button>
+          </div>
+        </div>
+
         <div class="mini-label">카테고리</div>
         <div id="sheetCats" class="cat-grid" role="group" aria-label="카테고리 선택"></div>
 
@@ -257,14 +291,6 @@
           <label class="mini-label" for="sheetInstallment">카드 할부</label>
           <select id="sheetInstallment" class="input"></select>
           <p class="hint" id="sheetInstallHint"></p>
-        </div>
-
-        <div class="memo-row">
-          <div class="memo-field">
-            <label class="sr-only" for="sheetMemo">메모</label>
-            <input id="sheetMemo" class="input" type="text" placeholder="메모 (예: 점심 김치찌개)" maxlength="60" />
-          </div>
-          <button type="button" class="btn btn-soft btn-sm" id="saveTemplateBtn" data-action="save-template" title="현재 내용을 자주 쓰는 내역으로 저장">저장</button>
         </div>
         <p id="sheetEditNote" class="hint hidden"></p>
       </div>
@@ -314,10 +340,10 @@
   <input type="file" id="restoreFile" accept="application/json,.json" hidden />
 </div>
 
-<script src="assets/data.js?v=3.0.0"></script>
-<script src="assets/charts.js?v=3.0.0"></script>
-<script src="assets/sms-parser.js?v=3.0.0"></script>
-<script src="assets/app.js?v=3.0.0"></script>
-<script src="assets/capacitor-extras.js?v=3.0.0"></script>
+<script src="assets/data.js?v=3.1.0"></script>
+<script src="assets/charts.js?v=3.1.0"></script>
+<script src="assets/sms-parser.js?v=3.1.0"></script>
+<script src="assets/app.js?v=3.1.0"></script>
+<script src="assets/capacitor-extras.js?v=3.1.0"></script>
 </body>
 </html>

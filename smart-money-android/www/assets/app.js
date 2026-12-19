@@ -19,6 +19,8 @@
     moodFilter: 'all',
     search: '',
     carTab: 'fuel',
+    consGroup: 'all',
+    majorOpen: {},
     sheet: null,
     alertsShown: false
   };
@@ -27,10 +29,78 @@
   var toastFn = null;
   var confirmCb = null;
   var smsState = { items: [], raw: '', timer: null };
+  var instCalc = { name: '', amount: '', months: 12, presetId: 'shinhan', rate: 13.9, cardId: 'credit' };
+  var shopState = { part: '엔진오일', region: '', custom: '', gpsNote: '', lat: null, lng: null };
+  var carProfileDraft = null;
+  var carAlertOpen = false;
+  var lastClosedModalKind = '';
+  var tlState = { search: '', group: 'all' };
+  var carQuick = { text: '', parsed: null };
+  var carQuickTimer = null;
 
   /* ============================================================
      상태 저장 / 로드
      ============================================================ */
+  function normalizeMerchantRules(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var raw = String(r.rawPattern || '').trim();
+      var disp = String(r.displayName || '').trim();
+      if (!raw || !disp) return;
+      out.push({
+        id: String(r.id || ('mr-' + U.uid())), rawPattern: raw.slice(0, 40), displayName: disp.slice(0, 60),
+        category: String(r.category || '기타'), memo: String(r.memo || '').slice(0, 40),
+        matchType: r.matchType === 'exact' ? 'exact' : 'contains',
+        enabled: r.enabled !== false, updatedAt: r.updatedAt || ''
+      });
+    });
+    return out;
+  }
+  function normalizeInstallmentSims(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (s) { return s && typeof s === 'object' && Number(s.amount) > 0; }).map(function (s) {
+      return {
+        id: String(s.id || ('ics-' + U.uid())), name: String(s.name || '').slice(0, 40),
+        amount: Math.max(0, Math.round(Number(s.amount) || 0)), months: Math.max(1, Math.min(24, Math.round(Number(s.months) || 1))),
+        rate: Math.max(0, Number(s.rate) || 0), presetId: String(s.presetId || 'custom'), cardId: String(s.cardId || 'all'),
+        monthly: Math.max(0, Math.round(Number(s.monthly) || 0)), fee: Math.max(0, Math.round(Number(s.fee) || 0)),
+        total: Math.max(0, Math.round(Number(s.total) || 0)), savedAt: s.savedAt || ''
+      };
+    });
+  }
+  var CONS_GROUP_IDS = ['regular', 'light', 'tire', 'custom'];
+  function consGroupOf(c) {
+    if (!c) return 'regular';
+    if (CONS_GROUP_IDS.indexOf(c.group) >= 0) return c.group;
+    if (c.custom) return 'custom';
+    return D.groupForConsumableName ? D.groupForConsumableName(c.name) : 'regular';
+  }
+  function consGroupName(id) {
+    var hit = D.CONS_GROUPS.filter(function (g) { return g.id === id; })[0];
+    return hit ? hit.name : '직접 추가';
+  }
+  function normalizeConsumable(c) {
+    if (!c || typeof c !== 'object' || !c.name) return null;
+    var lk = (c.lastKm === null || c.lastKm === undefined || c.lastKm === '') ? null : Math.max(0, Math.round(Number(c.lastKm) || 0));
+    var nm = String(c.name);
+    var oldRot = (nm === '타이어 위치교환' || nm === '타이어 점검 · 위치교환');
+    if (oldRot) nm = '타이어 위치교환 (앞↔뒤)';
+    if (nm === '타이어 교체') nm = '타이어 교체 (4개/전·후)';
+    var grp = CONS_GROUP_IDS.indexOf(c.group) >= 0 ? c.group : (c.custom ? 'custom' : D.groupForConsumableName(nm));
+    var ikm = Math.max(0, Math.round(Number(c.intervalKm) || 0));
+    if (oldRot && (ikm === 10000 || ikm === 20000)) ikm = 15000;
+    var nk = (c.notifyKm === null || c.notifyKm === undefined || c.notifyKm === '') ? 1000 : Math.max(0, Math.round(Number(c.notifyKm) || 0));
+    var nd = (c.notifyDays === null || c.notifyDays === undefined || c.notifyDays === '') ? 30 : Math.max(0, Math.round(Number(c.notifyDays) || 0));
+    return {
+      id: String(c.id || U.uid()), name: nm, icon: c.icon || '🔧',
+      intervalKm: ikm, intervalMonths: Math.max(0, Math.round(Number(c.intervalMonths) || 0)),
+      lastDate: c.lastDate || '', lastKm: lk, note: c.note || '', custom: !!c.custom, group: grp,
+      notify: c.notify !== false, notifyKm: nk, notifyDays: nd,
+      powertrain: c.powertrain || undefined
+    };
+  }
   function normalizePayments(list) {
     var defs = D.defaultPayments();
     if (!Array.isArray(list) || !list.length) return defs;
@@ -62,6 +132,15 @@
     });
   }
 
+  function normalizeGroupBudgets(g) {
+    var out = {};
+    if (!g || typeof g !== 'object') return out;
+    Object.keys(g).forEach(function (k) {
+      var v = Math.round(Number(g[k]) || 0);
+      if (v > 0 && D.MAJOR_GROUPS.some(function (m) { return m.id === k; })) out[k] = v;
+    });
+    return out;
+  }
   function normalizeState(obj) {
     var f = D.freshState();
     if (!obj || typeof obj !== 'object') return f;
@@ -75,21 +154,38 @@
       s.settings.payday = U.clampPayday(obj.settings.payday);
     }
     s.budgets = obj.budgets && typeof obj.budgets === 'object' ? obj.budgets : {};
+    s.groupBudgets = normalizeGroupBudgets(obj.groupBudgets);
     s.payments = normalizePayments(obj.payments);
     s.goals = normalizeGoals(obj.goals);
     s.transactions = Array.isArray(obj.transactions) ? obj.transactions : [];
     s.templates = Array.isArray(obj.templates) ? obj.templates : f.templates;
     s.recurring = Array.isArray(obj.recurring) ? obj.recurring : [];
     s.dismissedInstallments = Array.isArray(obj.dismissedInstallments) ? obj.dismissedInstallments : [];
+    s.merchantRules = normalizeMerchantRules(obj.merchantRules);
+    s.installmentSims = normalizeInstallmentSims(obj.installmentSims);
     s.recurring.forEach(function (r) { if (!r.paid || typeof r.paid !== 'object') r.paid = {}; if (r.active == null) r.active = true; });
     if (obj.car && typeof obj.car === 'object') {
       s.car = Object.assign(s.car, obj.car);
       s.car.fuelLogs = Array.isArray(obj.car.fuelLogs) ? obj.car.fuelLogs : [];
       s.car.services = Array.isArray(obj.car.services) ? obj.car.services : [];
-      s.car.consumables = Array.isArray(obj.car.consumables) && obj.car.consumables.length ? obj.car.consumables : f.car.consumables;
+      s.car.consumables = (Array.isArray(obj.car.consumables) && obj.car.consumables.length ? obj.car.consumables : f.car.consumables)
+        .map(normalizeConsumable).filter(Boolean);
+      /* v3.0 이전 사용자: 모든 차종 공통 등화·와이퍼 항목을 자동 보충 */
+      if (!s.car.consumables.some(function (c) { return c.group === 'light'; })) {
+        D.LIGHT_DEFAULTS.forEach(function (ld) {
+          if (!s.car.consumables.some(function (c) { return c.name === ld.name; })) {
+            s.car.consumables.push({ id: U.uid(), name: ld.name, icon: ld.icon, intervalKm: ld.intervalKm, intervalMonths: ld.intervalMonths, note: ld.note, lastDate: '', lastKm: null, custom: false, group: 'light', notify: true });
+          }
+        });
+      }
       s.car.dismissed = Array.isArray(obj.car.dismissed) ? obj.car.dismissed : [];
+      s.car.powertrain = D.POWERTRAINS[obj.car.powertrain] ? obj.car.powertrain : D.powertrainFromFuel(s.car.fuelType);
+      if (!D.FUEL_TYPES[s.car.fuelType]) s.car.fuelType = D.powertrainInfo(s.car.powertrain).fuelType;
+      s.car.monthlyKm = Math.max(0, Math.round(Number(obj.car.monthlyKm) || 0));
+      s.car.lastShopRegion = String(obj.car.lastShopRegion || '');
+      s.car.notifSnoozeDate = String(obj.car.notifSnoozeDate || '');
     }
-    s.version = 2;
+    s.version = 3;
     return s;
   }
 
@@ -180,6 +276,114 @@
   /* ============================================================
      계산: 예산 · 예측 · 알림 · 차계부
      ============================================================ */
+  /* ---------- 예산 소진 속도(페이스) 경고 — 모든 예산 카테고리 + 대분류 ---------- */
+  function paceFrom(dim, elapsed, spent, budget) {
+    dim = Math.max(1, Math.round(Number(dim) || 1));
+    elapsed = Math.max(0, Math.min(dim, Number(elapsed) || 0));
+    spent = Math.max(0, Number(spent) || 0);
+    budget = Math.max(0, Number(budget) || 0);
+    var elapsedRatio = elapsed / dim;
+    var spentRatio = budget > 0 ? spent / budget : 0;
+    var daysLeft = Math.max(0, dim - elapsed);
+    var remaining = budget - spent;
+    var projectedEnd;
+    if (elapsed > 0 && elapsedRatio > 0) projectedEnd = spent / elapsedRatio;
+    else projectedEnd = spent;
+    if (budget > 0) projectedEnd = Math.min(projectedEnd, budget * 20);
+    var dailySafe = daysLeft > 0 ? Math.max(0, remaining / daysLeft) : 0;
+    var status = 'ok';
+    if (budget > 0) {
+      if (spent > budget) status = 'over';
+      else if (elapsed > 0 && elapsed < dim && spentRatio >= 0.20 && (spentRatio >= elapsedRatio + 0.15 || projectedEnd > budget * 1.1)) status = 'fast';
+    }
+    return {
+      dim: dim, elapsed: elapsed, daysLeft: daysLeft,
+      elapsedRatio: elapsedRatio, spentRatio: spentRatio,
+      spent: spent, budget: budget, remaining: remaining,
+      projectedEnd: Math.round(projectedEnd),
+      projectedOver: Math.max(0, Math.round(projectedEnd - budget)),
+      dailySafeAllowance: Math.round(dailySafe),
+      pct: Math.round(spentRatio * 100), status: status
+    };
+  }
+  function budgetPace(key, spent, budget) {
+    var range = periodRangeOf(key);
+    var dim = U.diffDays(range.end, range.start) + 1;
+    var today = todayStr();
+    var elapsed;
+    if (today < range.start) elapsed = 0;
+    else if (today > range.end) elapsed = dim;
+    else elapsed = Math.min(dim, U.diffDays(today, range.start) + 1);
+    return paceFrom(dim, elapsed, spent, budget);
+  }
+  function paceAlertText(a) {
+    if (a.status === 'over') return '예산 초과 +' + U.won(Math.abs(a.remaining)) + ' · 지출 ' + U.fmt(a.spent) + ' / 예산 ' + U.fmt(a.budget) + '원';
+    return '월말 예상 ' + U.fmt(a.projectedEnd) + '원 (+' + U.fmt(a.projectedOver) + '원 초과 예상) · 남은 ' + a.daysLeft + '일 하루 권장 ' + U.fmt(a.dailySafeAllowance) + '원';
+  }
+  function getPaceAlerts() {
+    var key = curMonthKey();
+    var list = monthTx(key).filter(function (t) { return t.type === 'expense'; });
+    var spentByCat = {};
+    list.forEach(function (t) { spentByCat[t.category] = (spentByCat[t.category] || 0) + (Number(t.amount) || 0); });
+    var out = [];
+    Object.keys(state.budgets || {}).forEach(function (cat) {
+      var b = Number(state.budgets[cat]) || 0;
+      if (!(b > 0)) return;
+      var sp = spentByCat[cat] || 0;
+      var p = budgetPace(key, sp, b);
+      if (p.status === 'over' || p.status === 'fast') {
+        var ci = D.catInfo('expense', cat);
+        out.push(Object.assign({ kind: 'pace', scope: 'category', id: 'cat:' + cat, name: cat, icon: ci.icon || '💸', category: cat }, p));
+      }
+    });
+    Object.keys(state.groupBudgets || {}).forEach(function (gid) {
+      var b = Number(state.groupBudgets[gid]) || 0;
+      if (!(b > 0)) return;
+      var g = D.majorGroupInfo(gid);
+      if (!g || g.id !== gid) return;
+      var sp = g.cats.reduce(function (acc, c) { return acc + (spentByCat[c] || 0); }, 0);
+      var p = budgetPace(key, sp, b);
+      if (p.status === 'over' || p.status === 'fast') {
+        out.push(Object.assign({ kind: 'pace', scope: 'group', id: 'grp:' + gid, name: g.name + ' 대분류', icon: g.icon, groupId: gid }, p));
+      }
+    });
+    out.sort(function (a, b) {
+      if (a.status !== b.status) return a.status === 'over' ? -1 : 1;
+      return (b.projectedOver - a.projectedOver) || (b.spentRatio - a.spentRatio);
+    });
+    return out;
+  }
+  function majorStats(key) {
+    var list = monthTx(key).filter(function (t) { return t.type === 'expense'; });
+    var totals = {};
+    list.forEach(function (t) { totals[t.category] = (totals[t.category] || 0) + (Number(t.amount) || 0); });
+    var grand = 0;
+    Object.keys(totals).forEach(function (k) { grand += totals[k]; });
+    var groups = D.MAJOR_GROUPS.map(function (g) {
+      var items = g.cats.map(function (cat) {
+        var ci = D.catInfo('expense', cat);
+        return { cat: cat, name: ci.name || cat, icon: ci.icon || '💸', amount: totals[cat] || 0 };
+      }).filter(function (x) { return x.amount > 0; });
+      if (g.id === 'etc') {
+        Object.keys(totals).forEach(function (cat) {
+          var known = D.MAJOR_GROUPS.some(function (mg) { return mg.cats.indexOf(cat) >= 0; });
+          if (!known && totals[cat] > 0) {
+            var ci2 = D.catInfo('expense', cat);
+            items.push({ cat: cat, name: ci2.name || cat, icon: ci2.icon || '💸', amount: totals[cat] });
+          }
+        });
+      }
+      items.sort(function (a, b) { return b.amount - a.amount; });
+      var total = items.reduce(function (a, x) { return a + x.amount; }, 0);
+      var budget = Number(state.groupBudgets && state.groupBudgets[g.id]) || 0;
+      var sumCatBudget = g.cats.reduce(function (a, cat) { return a + (Number(state.budgets[cat]) || 0); }, 0);
+      return { id: g.id, name: g.name, icon: g.icon, color: g.color, total: total, items: items, budget: budget, sumCatBudget: sumCatBudget, pace: budget > 0 ? budgetPace(key, total, budget) : null };
+    }).filter(function (g) { return g.total > 0 || g.budget > 0; });
+    groups.sort(function (a, b) { return b.total - a.total; });
+    groups.forEach(function (g) { g.share = grand > 0 ? (g.total / grand) * 100 : 0; });
+    return { groups: groups, grand: grand };
+  }
+
   function budgetStats(key) {
     var list = monthTx(key).filter(function (t) { return t.type === 'expense'; });
     var spentByCat = {};
@@ -194,13 +398,19 @@
       if (b > 0 || s > 0) {
         var pct = b > 0 ? (s / b) * 100 : 0;
         var st = b > 0 ? pctClass(pct) : 'none';
-        rows.push({ cat: c, budget: b, spent: s, pct: pct, state: st, remain: b - s });
+        var pace = b > 0 ? budgetPace(key, s, b) : null;
+        rows.push({ cat: c, budget: b, spent: s, pct: pct, state: st, remain: b - s, pace: pace, fast: !!(pace && pace.status === 'fast') });
       }
     });
-    var order = { over: 0, warn: 1, none: 2, ok: 3 };
-    rows.sort(function (a, b) { return (order[a.state] - order[b.state]) || (b.pct - a.pct) || (b.spent - a.spent); });
+    function rank(r) {
+      if ((r.pace && r.pace.status === 'over') || r.state === 'over') return 0;
+      if ((r.pace && r.pace.status === 'fast') || r.state === 'warn') return 1;
+      if (r.state === 'none') return 2;
+      return 3;
+    }
+    rows.sort(function (a, b) { return (rank(a) - rank(b)) || (b.pct - a.pct) || (b.spent - a.spent); });
     var totalPct = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
-    return { rows: rows, totalBudget: totalBudget, totalSpent: totalSpent, totalPct: totalPct, state: totalBudget > 0 ? pctClass(totalPct) : 'none' };
+    return { rows: rows, totalBudget: totalBudget, totalSpent: totalSpent, totalPct: totalPct, state: totalBudget > 0 ? pctClass(totalPct) : 'none', pace: totalBudget > 0 ? budgetPace(key, totalSpent, totalBudget) : null };
   }
 
   function forecastStats(key) {
@@ -489,27 +699,75 @@
     }
     return best;
   }
+  /* 월 평균 주행거리(km) — 차량 정보에 직접 입력했으면 그 값, 아니면 주유 기록의 주행 추이로 자동 계산 */
+  function monthlyDrivingKm() {
+    if (state && state.car && Number(state.car.monthlyKm) > 0) return Math.round(Number(state.car.monthlyKm));
+    var logs = (state && state.car && Array.isArray(state.car.fuelLogs)) ? state.car.fuelLogs.slice().sort(cmpFuel) : [];
+    if (logs.length >= 2) {
+      var first = logs[0], last = logs[logs.length - 1];
+      var days = U.diffDays(last.date, first.date);
+      var km = (Number(last.odometer) || 0) - (Number(first.odometer) || 0);
+      if (days > 0 && km > 0) return Math.max(100, Math.round(km / days * 30));
+    }
+    return 1000;
+  }
+
+  /* 소모품 교체 통계 — 다음 교체 km·날짜를 실제 교체 시점(lastKm + 주기, lastDate + 기간)에서 매번 다시 계산
+     · nextDueKm   = lastKm + intervalKm
+     · dateByTime  = lastDate + intervalMonths
+     · dateByKm    = 오늘 + 남은 km / (월 평균 주행거리 ÷ 30)
+     · nextDueDate = dateByTime 과 dateByKm 중 먼저 오는 날 */
   function consumableStats(c) {
     var odo = Number(state.car.odometer) || 0;
     var today = todayStr();
-    var hasKm = Number(c.intervalKm) > 0 && c.lastKm !== null && c.lastKm !== '' && c.lastKm !== undefined && odo > 0;
+    var baseKm = c.lastKm;
+    var estimatedKm = false;
+    /* 교체 기록이 없어도 주기(km)가 있는 항목은 현재 주행거리를 기준으로 다음 교체 km를 예상해 보여줌 */
+    if ((baseKm === null || baseKm === undefined || baseKm === '') && Number(c.intervalKm) > 0 && odo > 0) { baseKm = odo; estimatedKm = true; }
+    var hasKm = Number(c.intervalKm) > 0 && baseKm !== null && baseKm !== undefined && baseKm !== '' && odo > 0;
     var hasTime = Number(c.intervalMonths) > 0 && !!c.lastDate;
-    var kmLeft = hasKm ? (Number(c.lastKm) + Number(c.intervalKm)) - odo : null;
+    var nextDueKm = hasKm ? (Number(baseKm) + Number(c.intervalKm)) : null;
+    var kmLeft = (nextDueKm !== null && odo > 0) ? nextDueKm - odo : null;
     var kmPct = hasKm ? Math.max(0, Math.min(100, (kmLeft / Number(c.intervalKm)) * 100)) : null;
-    var endDate = hasTime ? U.addMonths(c.lastDate, Number(c.intervalMonths)) : null;
-    var daysLeft = endDate ? U.diffDays(endDate, today) : null;
-    var totalDays = hasTime ? Math.max(1, U.diffDays(endDate, c.lastDate)) : null;
-    var timePct = hasTime ? Math.max(0, Math.min(100, (daysLeft / totalDays) * 100)) : null;
+    var dateByTime = hasTime ? U.addMonths(c.lastDate, Number(c.intervalMonths)) : null;
+    var monthlyKm = monthlyDrivingKm();
+    var dateByKm = null;
+    if (nextDueKm !== null && odo > 0 && monthlyKm > 0) {
+      if (kmLeft <= 0) dateByKm = today;
+      else {
+        var daysToKm = Math.round(kmLeft / monthlyKm * 30);
+        dateByKm = U.addDays(today, Math.max(1, daysToKm));
+      }
+    }
+    var nextDueDate = null;
+    if (dateByTime && dateByKm) nextDueDate = dateByTime < dateByKm ? dateByTime : dateByKm;
+    else nextDueDate = dateByTime || dateByKm || null;
+    var daysLeft = nextDueDate ? U.diffDays(nextDueDate, today) : null;
+    var baseStart = c.lastDate || today;
+    var totalDays = nextDueDate ? Math.max(1, U.diffDays(nextDueDate, baseStart)) : null;
+    var timePct = nextDueDate ? Math.max(0, Math.min(100, (daysLeft / totalDays) * 100)) : null;
     var vals = [];
     if (kmPct !== null) vals.push(kmPct);
     if (timePct !== null) vals.push(timePct);
     var pct = vals.length ? Math.min.apply(null, vals) : null;
+    var notifyKm = (c.notifyKm === null || c.notifyKm === undefined || c.notifyKm === '') ? 1000 : Math.max(0, Number(c.notifyKm) || 0);
+    var notifyDays = (c.notifyDays === null || c.notifyDays === undefined || c.notifyDays === '') ? 30 : Math.max(0, Number(c.notifyDays) || 0);
     var status = 'none';
-    if (pct !== null) { status = pct <= 0 ? 'over' : pct <= 15 ? 'soon' : 'ok'; }
+    if (kmLeft !== null || daysLeft !== null) {
+      var over = (kmLeft !== null && kmLeft <= 0) || (daysLeft !== null && daysLeft <= 0);
+      var soon = (kmLeft !== null && kmLeft <= notifyKm) || (daysLeft !== null && daysLeft <= notifyDays) || (pct !== null && pct <= 15);
+      status = over ? 'over' : soon ? 'soon' : 'ok';
+    }
     return {
       kmLeft: kmLeft, kmPct: kmPct, daysLeft: daysLeft, timePct: timePct, pct: pct,
-      status: status, endDate: endDate, hasKm: hasKm, hasTime: hasTime
+      status: status, endDate: nextDueDate, dateByTime: dateByTime, dateByKm: dateByKm,
+      nextDueKm: nextDueKm, nextDueDate: nextDueDate, monthlyKm: monthlyKm,
+      notifyKm: notifyKm, notifyDays: notifyDays,
+      hasKm: hasKm, hasTime: hasTime, estimatedKm: estimatedKm
     };
+  }
+  function carDueItems() {
+    return sortedConsumables().filter(function (x) { return x.c.notify !== false && (x.s.status === 'over' || x.s.status === 'soon'); });
   }
   function sortedConsumables() {
     var list = state.car.consumables.map(function (c) { return { c: c, s: consumableStats(c) }; });
@@ -662,6 +920,7 @@
         '</div>' +
       '</div>';
     renderHomeBadges(key);
+    renderHomePaceCard(key);
 
     /* --- 목표 저축 --- */
     renderGoals();
@@ -698,10 +957,11 @@
       bud.rows.slice(0, 4).forEach(function (r) {
         var stateTxt = r.state === 'over' ? '초과' : r.state === 'warn' ? '주의' : r.state === 'none' ? '미설정' : '여유';
         var stateCls = r.state === 'none' ? '' : r.state;
-        budCard += '<div class="bud-row"><div class="bud-top"><div class="bud-name">' + r.cat.icon + ' ' + esc(r.cat.name) +
-          (r.state !== 'ok' ? ' <span class="badge ' + (r.state === 'over' ? 'over' : r.state === 'warn' ? 'warn' : '') + '">' + stateTxt + '</span>' : '') +
+        var homePaceBadge = (r.pace && r.pace.status === 'over') ? ' <span class="badge over">예산 초과</span>' : (r.pace && r.pace.status === 'fast') ? ' <span class="badge warn">🟠 지출 빠름</span>' : (r.state !== 'ok' ? ' <span class="badge ' + (r.state === 'over' ? 'over' : r.state === 'warn' ? 'warn' : '') + '">' + stateTxt + '</span>' : '');
+        budCard += '<div class="bud-row" data-cat="' + esc(r.cat.name) + '"><div class="bud-top"><div class="bud-name">' + r.cat.icon + ' ' + esc(r.cat.name) + homePaceBadge +
           '</div><div class="bud-amt"><b>' + U.fmt(r.spent) + '</b>' + (r.budget > 0 ? ' / ' + U.fmt(r.budget) : '원') + '</div></div>' +
           (r.budget > 0 ? '<div class="pbar ' + (stateCls || '') + '"><i style="width:' + Math.min(100, r.pct).toFixed(1) + '%"></i></div>' : '') +
+          (r.pace && (r.pace.status === 'fast' || r.pace.status === 'over') ? paceLineHTML(r.pace) : '') +
           '</div>';
       });
       if (bud.rows.length > 4) budCard += '<p class="hint"><button type="button" class="mini-btn" data-action="go-ledger" style="font-size:11.5px;color:var(--primary);padding:2px 0">전체 ' + bud.rows.length + '개 카테고리 보기 →</button></p>';
@@ -718,9 +978,10 @@
     } else {
       var cs = carMonthStats(key);
       var oEff = overallEff();
-      var urgent = sortedConsumables().filter(function (x) { return x.s.status === 'over' || x.s.status === 'soon'; }).slice(0, 2);
+      var ptwHome = D.powertrainInfo(state.car.powertrain);
+      var urgent = carDueItems().slice(0, 2);
       carCard += '<div class="car-model" style="font-size:14px">' + esc(state.car.model || '내 차') +
-        ' <span class="badge blue">' + D.fuelInfo(state.car.fuelType).icon + ' ' + esc(D.fuelInfo(state.car.fuelType).name) + '</span></div>' +
+        ' <span class="badge blue">' + ptwHome.icon + ' ' + esc(ptwHome.name) + '</span></div>' +
         '<div class="car-plate">' + esc(state.car.plate || '번호판 미등록') + ' · 누적 ' + U.fmt(state.car.odometer || 0) + 'km</div>' +
         '<div class="forecast-grid" style="margin-top:10px">' +
           '<div><div class="s-label">' + U.monthLabel(key).split(' ')[1] + ' 주유비</div><div class="fc-val">' + U.fmt(Math.round(cs.fuelCost)) + '원</div></div>' +
@@ -729,10 +990,10 @@
         '</div>';
       if (urgent.length) {
         carCard += '<div class="divider"></div>' + urgent.map(function (x) {
-          var badge = x.s.status === 'over' ? '<span class="badge due">시기 초과</span>' : '<span class="badge warn">교체 임박</span>';
+          var badge = x.s.status === 'over' ? '<span class="badge due">교체 필요</span>' : '<span class="badge warn">임박</span>';
           var txt = x.s.kmLeft !== null && x.s.kmLeft <= 0 ? Math.abs(x.s.kmLeft).toLocaleString('ko-KR') + 'km 초과'
-            : x.s.kmLeft !== null ? '남은 ' + U.fmt(x.s.kmLeft) + 'km'
-            : (x.s.daysLeft !== null ? '남은 ' + x.s.daysLeft + '일' : '');
+            : x.s.kmLeft !== null && x.s.kmLeft <= 1000 ? '남은 ' + U.fmt(x.s.kmLeft) + 'km'
+            : (x.s.daysLeft !== null && x.s.daysLeft <= 30 ? (x.s.daysLeft <= 0 ? Math.abs(x.s.daysLeft) + '일 초과' : '남은 ' + x.s.daysLeft + '일') : (x.s.kmLeft !== null ? '남은 ' + U.fmt(x.s.kmLeft) + 'km' : (x.s.daysLeft !== null ? '남은 ' + x.s.daysLeft + '일' : '')));
           carCard += '<div class="alert-item" style="padding:6px 0"><div class="a-ico">' + (x.c.icon || '🔧') + '</div>' +
             '<div class="a-main"><div class="a-name">' + esc(x.c.name) + '</div><div class="a-sub">' + esc(txt) + '</div></div>' + badge + '</div>';
         }).join('');
@@ -754,6 +1015,33 @@
     }
     recCard += '</div>';
     document.getElementById('homeRecent').innerHTML = recCard;
+  }
+
+  /* --- 홈: 예산 페이스 알림 카드 (지출이 빠르거나 초과한 예산만 표시) --- */
+  function renderHomePaceCard(key) {
+    var el = document.getElementById('homePaceCard');
+    if (!el) return;
+    if (key !== curMonthKey()) { el.innerHTML = ''; return; }
+    var alerts = getPaceAlerts();
+    if (!alerts.length) { el.innerHTML = ''; return; }
+    var html = '<div class="card pace-card"><div class="card-head"><div class="card-title">⏱ 예산 페이스 알림 <span class="badge warn">' + alerts.length + '건</span></div>' +
+      '<button type="button" class="btn btn-soft btn-xs" data-action="edit-budgets">예산 설정</button></div>';
+    alerts.slice(0, 4).forEach(function (a) {
+      var pct = a.pct;
+      var badge = a.status === 'over' ? '<span class="badge due">🔴 예산 초과</span>' : '<span class="badge warn">🟠 지출 빠름 · 초과 예상</span>';
+      html += '<div class="pace-row" data-pace-id="' + esc(a.id) + '" data-pace-status="' + a.status + '">' +
+        '<div class="pace-top"><div class="pace-name">' + a.icon + ' ' + esc(a.name) + ' ' + badge + '</div><div class="pace-pct">' + pct + '%</div></div>' +
+        '<div class="pbar ' + (a.status === 'over' ? 'over' : 'warn') + '"><i style="width:' + Math.min(100, pct).toFixed(1) + '%"></i></div>' +
+        '<div class="pace-meta"><span>지출 ' + U.fmt(a.spent) + ' / 예산 ' + U.fmt(a.budget) + '원</span><span>남은 ' + a.daysLeft + '일</span></div>' +
+        '<div class="pace-line">' + (a.status === 'over'
+          ? '예산 초과 <b>+' + U.won(Math.abs(a.remaining)) + '</b> · 월말 예상 <b>' + U.fmt(a.projectedEnd) + '원</b>'
+          : '월말 예상 <b>' + U.fmt(a.projectedEnd) + '원</b> (+' + U.fmt(a.projectedOver) + '원 초과 예상) · ' +
+            (a.remaining > 0 ? '하루 권장 <b>' + U.fmt(a.dailySafeAllowance) + '원</b>' : '예산 소진')) + '</div>' +
+        '</div>';
+    });
+    if (alerts.length > 4) html += '<p class="hint">외 ' + (alerts.length - 4) + '건 더 있어요 · 알림 벨에서 모두 확인할 수 있어요</p>';
+    html += '</div>';
+    el.innerHTML = html;
   }
 
   /* --- 홈 배지 스트립: 무지출 챌린지 · 고정비 비중 · 만족도 --- */
@@ -851,7 +1139,8 @@
     var key = ui.month;
     var ps = paymentStats(key);
     var html = '<div class="card-head"><div class="card-title">결제수단별 실적 · 잔액</div>' +
-      '<div class="set-actions"><button type="button" class="btn btn-soft btn-xs" data-action="add-payment">＋ 결제수단</button>' +
+      '<div class="set-actions"><button type="button" class="btn btn-soft btn-xs" data-action="open-inst-calc">🧮 할부 계산기</button>' +
+      '<button type="button" class="btn btn-soft btn-xs" data-action="add-payment">＋ 결제수단</button>' +
       '<button type="button" class="btn btn-soft btn-xs" data-action="go-settings">관리</button></div></div>';
     if (!ps.rows.length) {
       html += emptyState('💳', '카드·계좌를 추가하고 월 실적 목표나 기준 잔액을 넣으면<br>달성 게이지와 현재 잔액을 보여드려요.',
@@ -940,21 +1229,36 @@
     el.innerHTML = html;
   }
 
+  function paceLineHTML(p) {
+    if (!p) return '';
+    var cls = p.status === 'over' ? 'over' : p.status === 'fast' ? 'fast' : 'ok';
+    var txt;
+    if (p.status === 'over') {
+      txt = '🔴 예산 초과 +' + U.won(Math.abs(p.remaining)) + ' · 월말 예상 ' + U.fmt(p.projectedEnd) + '원';
+    } else if (p.status === 'fast') {
+      txt = '🟠 지출 빠름 · 월말 예상 ' + U.fmt(p.projectedEnd) + '원 (+' + U.fmt(p.projectedOver) + '원 초과 예상) · 하루 권장 ' + U.fmt(p.dailySafeAllowance) + '원';
+    } else {
+      txt = '월말 예상 ' + U.fmt(p.projectedEnd) + '원' + (p.projectedOver > 0 ? ' (+' + U.fmt(p.projectedOver) + '원 초과 예상)' : '') + (p.daysLeft > 0 ? ' · 하루 권장 ' + U.fmt(p.dailySafeAllowance) + '원' : '');
+    }
+    return '<div class="bud-pace-line ' + cls + '" data-pace-status="' + p.status + '">' + txt + '</div>';
+  }
   function budgetRowsHTML(rows, limit) {
     var out = '';
     var use = limit ? rows.slice(0, limit) : rows;
     use.forEach(function (r) {
       var badge = '';
-      if (r.state === 'over') badge = '<span class="badge due">초과</span>';
+      if (r.state === 'over' || (r.pace && r.pace.status === 'over')) badge = '<span class="badge due">예산 초과</span>';
+      else if (r.pace && r.pace.status === 'fast') badge = '<span class="badge warn">🟠 지출 빠름</span>';
       else if (r.state === 'warn') badge = '<span class="badge warn">주의</span>';
       else if (r.state === 'none') badge = '<span class="badge">미설정</span>';
       var metaR = '';
       if (r.budget > 0) metaR = '<span class="bud-state ' + r.state + '">' + (r.remain >= 0 ? '남은 ' + U.won(r.remain) : '초과 ' + U.won(-r.remain)) + '</span>';
-      out += '<div class="bud-row" data-cat="' + esc(r.cat.name) + '">' +
+      out += '<div class="bud-row" data-cat="' + esc(r.cat.name) + '" data-pace-status="' + (r.pace ? r.pace.status : '') + '">' +
         '<div class="bud-top"><div class="bud-name">' + r.cat.icon + ' ' + esc(r.cat.name) + ' ' + badge + '</div>' +
         '<div class="bud-amt">' + (r.budget > 0 ? '<b>' + U.fmt(r.spent) + '</b> / ' + U.fmt(r.budget) + '원' : '<b>' + U.fmt(r.spent) + '</b>원') + '</div></div>' +
         (r.budget > 0 ? '<div class="pbar ' + r.state + '"><i style="width:' + Math.min(100, r.pct).toFixed(1) + '%"></i></div>' : '') +
         '<div class="bud-meta"><span>' + (r.budget > 0 ? Math.round(r.pct) + '% 사용' : '예산을 설정하면 경고를 보여드려요') + '</span>' + metaR + '</div>' +
+        (r.budget > 0 ? paceLineHTML(r.pace) : '') +
         '</div>';
     });
     return out;
@@ -972,7 +1276,8 @@
         '<div class="bud-amt"><b>' + U.fmt(bud.totalSpent) + '</b> / ' + U.fmt(bud.totalBudget) + '원</div></div>' +
         '<div class="pbar ' + overallState + '"><i style="width:' + Math.min(100, bud.totalPct).toFixed(1) + '%"></i></div>' +
         '<div class="bud-meta"><span>' + Math.round(bud.totalPct) + '% 사용</span><span class="bud-state ' + overallState + '">' +
-        (bud.totalBudget - bud.totalSpent >= 0 ? '남은 ' + U.won(bud.totalBudget - bud.totalSpent) : '초과 ' + U.won(bud.totalSpent - bud.totalBudget)) + '</span></div></div>' +
+        (bud.totalBudget - bud.totalSpent >= 0 ? '남은 ' + U.won(bud.totalBudget - bud.totalSpent) : '초과 ' + U.won(bud.totalSpent - bud.totalBudget)) + '</span></div>' +
+        (bud.pace ? paceLineHTML(bud.pace) : '') + '</div>' +
         '<div class="divider"></div>';
     }
     if (!bud.rows.length) {
@@ -980,6 +1285,25 @@
         '<button type="button" class="btn btn-primary btn-sm" data-action="edit-budgets">예산 설정하기</button>');
     } else {
       html += budgetRowsHTML(bud.rows);
+    }
+    /* 대분류별 예산 (설정한 경우 합계 + 페이스) */
+    var gKeys = Object.keys(state.groupBudgets || {});
+    if (gKeys.length) {
+      html += '<div class="divider"></div><div class="card-sub" style="margin-bottom:6px">대분류 예산</div>';
+      var msG = majorStats(key);
+      gKeys.forEach(function (gid) {
+        var g = D.majorGroupInfo(gid); if (!g || g.id !== gid) return;
+        var gb = Number(state.groupBudgets[gid]) || 0; if (!(gb > 0)) return;
+        var gg = msG.groups.filter(function (x) { return x.id === gid; })[0];
+        var gsp = gg ? gg.total : 0;
+        var gp = budgetPace(key, gsp, gb);
+        var gpct = Math.min(100, (gsp / gb) * 100);
+        html += '<div class="bud-row group-bud-row" data-group-budget-row="' + gid + '"><div class="bud-top"><div class="bud-name">' + g.icon + ' ' + esc(g.name) + ' ' +
+          (gp.status === 'over' ? '<span class="badge due">예산 초과</span>' : gp.status === 'fast' ? '<span class="badge warn">🟠 지출 빠름</span>' : '') + '</div>' +
+          '<div class="bud-amt"><b>' + U.fmt(gsp) + '</b> / ' + U.fmt(gb) + '원</div></div>' +
+          '<div class="pbar ' + (gp.status === 'over' ? 'over' : gp.status === 'fast' ? 'warn' : '') + '"><i style="width:' + gpct.toFixed(1) + '%"></i></div>' +
+          paceLineHTML(gp) + '</div>';
+      });
     }
     document.getElementById('budgetCard').innerHTML = html;
   }
@@ -1141,6 +1465,7 @@
   function renderCar() {
     var car = state.car;
     var ft = D.fuelInfo(car.fuelType);
+    var ptw = D.powertrainInfo(car.powertrain);
     var today = todayStr();
     var profileEl = document.getElementById('carProfileCard');
     if (!car.model && !car.plate && !Number(car.odometer)) {
@@ -1155,15 +1480,18 @@
         insHtml = '<span>' + esc(car.insuranceEnd) + '</span>' + ddayBadge(dl);
       }
       profileEl.innerHTML =
-        '<div class="car-top"><div class="car-ico">🚗</div>' +
-        '<div class="car-id"><div class="car-model">' + esc(car.model || '내 차') + ' <span class="badge blue">' + ft.icon + ' ' + esc(ft.name) + '</span></div>' +
-        '<div class="car-plate">' + (car.plate ? esc(car.plate) + ' · ' : '') + '타이어 ' + esc(car.tireSpec || '미등록') + '</div></div>' +
+        '<div class="car-top"><div class="car-ico">' + ptw.icon + '</div>' +
+        '<div class="car-id"><div class="car-model">' + esc(car.model || '내 차') + ' <span class="badge blue ptw-badge" data-powertrain="' + ptw.id + '">' + ptw.icon + ' ' + esc(ptw.name) + '</span></div>' +
+        '<div class="car-plate">' + (car.plate ? esc(car.plate) + ' · ' : '') + '유종 ' + esc(ft.name) + ' · 타이어 ' + esc(car.tireSpec || '미등록') + '</div></div>' +
         '<button type="button" class="btn btn-soft btn-xs" data-action="edit-car">수정</button></div>' +
         '<div class="car-odo-row"><div><div class="s-label">현재 누적 주행거리</div><div class="car-odo">' + U.fmt(car.odometer || 0) + '<span>km</span></div></div>' +
         '<div class="car-ins"><div class="s-label">자동차보험 만기' + (car.insuranceCompany ? ' · ' + esc(car.insuranceCompany) : '') + '</div><div class="car-ins-v">' + insHtml + '</div></div></div>' +
         (car.memo ? '<div class="car-note">📝 ' + esc(car.memo) + '</div>' : '');
       profileEl.className = 'card car-hero';
     }
+
+    renderCarRoadmap();
+    renderCarQuickPreview();
 
     var cs = carMonthStats(ui.month);
     var oEff = overallEff();
@@ -1178,6 +1506,21 @@
     document.querySelectorAll('#carSeg .seg-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.carTab === ui.carTab);
     });
+
+    var shopEl = document.getElementById('carShopCard');
+    if (shopEl) {
+      var svcCount = (state.car.services || []).length;
+      shopEl.innerHTML = '<div class="car-tools">' +
+        '<button type="button" class="sms-entry-btn car-shop-entry" data-action="open-shop-finder">' +
+        '<span class="sms-entry-ico shop">📍</span>' +
+        '<span class="sms-entry-txt"><b>내 위치 정비소 · 최저가 찾기</b><small>엔진오일 · 타이어 · 배터리 공임·평점 비교</small></span>' +
+        '<span class="sms-entry-chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>' +
+        '<button type="button" class="sms-entry-btn car-timeline-entry" data-action="open-service-timeline">' +
+        '<span class="sms-entry-ico tl">📜</span>' +
+        '<span class="sms-entry-txt"><b>전체 정비 · 교체 타임라인</b><small>언제 뭘 교체했는지 검색 · ' + svcCount + '건 기록</small></span>' +
+        '<span class="sms-entry-chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>' +
+        '</div>';
+    }
 
     var body = document.getElementById('carTabBody');
     if (ui.carTab === 'fuel') body.innerHTML = renderFuelTab();
@@ -1214,7 +1557,8 @@
   function renderServiceTab() {
     var list = state.car.services.slice().sort(function (a, b) { return b.date === a.date ? 0 : (a.date < b.date ? 1 : -1); });
     var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">정비 · 세차 · 통행료 기록 <span class="card-sub">' + list.length + '건</span></div>' +
-      '<button type="button" class="btn btn-primary btn-sm" data-action="add-service">＋ 기록 추가</button></div>';
+      '<div class="set-actions"><button type="button" class="btn btn-soft btn-sm" data-action="open-service-timeline">📜 전체 타임라인</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="add-service">＋ 기록 추가</button></div></div>';
     if (!list.length) {
       html += '<div class="card">' + emptyState('🔧', '엔진오일 교환·타이어·세차·하이패스·자동차세를 기록해 보세요.<br>저장하면 가계부 교통/차량에 자동 반영돼요.',
         '<button type="button" class="btn btn-primary btn-sm" data-action="add-service">＋ 첫 기록 추가</button>') + '</div>';
@@ -1233,49 +1577,116 @@
     return html;
   }
 
+  function partKeywordFor(name) {
+    var n = String(name || '');
+    if (D.SHOP_PARTS.indexOf(n) >= 0) return n;
+    if (/엔진오일/.test(n)) return '엔진오일';
+    if (/연료필터/.test(n)) return '연료필터';
+    if (/배터리/.test(n)) return '배터리';
+    if (/타이어/.test(n)) return '타이어';
+    if (/브레이크/.test(n)) return '브레이크 패드';
+    if (/에어컨/.test(n)) return '에어컨 필터';
+    if (/미션오일|감속기/.test(n)) return '미션오일';
+    if (/냉각수/.test(n)) return '냉각수';
+    if (/와이퍼|워셔액/.test(n)) return '와이퍼';
+    if (/에어클리너/.test(n)) return '에어컨 필터';
+    return n;
+  }
+
+  function consHistoryFor(c) {
+    var list = (state.car.services || []).filter(function (s) {
+      if (s.consumableId && s.consumableId === c.id) return true;
+      if (s.item && s.item.indexOf(c.name) >= 0) return true;
+      return false;
+    });
+    list.sort(function (a, b) { return a.date === b.date ? 0 : (a.date < b.date ? 1 : -1); });
+    return list;
+  }
+
   function renderConsumTab() {
-    var list = sortedConsumables();
+    var allList = sortedConsumables();
     var odo = Number(state.car.odometer) || 0;
-    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">소모품 교체 주기 게이지</div>' +
-      '<button type="button" class="btn btn-primary btn-sm" data-action="add-consumable">＋ 항목 추가</button></div>' +
-      '<p class="hint" style="margin:-4px 2px 10px">현재 누적 <b>' + U.fmt(odo) + 'km</b> 기준 · 남은 주행거리/기간이 <b>15% 이하</b>면 교체 임박 경고 배지가 붙어요.</p>';
+    var ptw = D.powertrainInfo(state.car.powertrain);
+    var mKm = monthlyDrivingKm();
+    var due = allList.filter(function (x) { return x.s.status === 'over' || x.s.status === 'soon'; }).length;
+    var activeGroup = ui.consGroup || 'all';
+    var counts = { all: allList.length, regular: 0, light: 0, tire: 0, custom: 0 };
+    allList.forEach(function (x) { var g = consGroupOf(x.c); counts[g] = (counts[g] || 0) + 1; });
+    var list = allList.filter(function (x) {
+      if (activeGroup === 'all') return true;
+      var g = consGroupOf(x.c);
+      if (activeGroup === 'custom') return g === 'custom' || !!x.c.custom;
+      return g === activeGroup;
+    });
+    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">소모품 교체 체크리스트 <span class="badge blue">' + ptw.icon + ' ' + esc(ptw.name) + ' ' + D.powertrainDefaults(ptw.id).length + '종</span>' +
+      (due ? ' <span class="badge due">' + due + '건 주의</span>' : '') + '</div>' +
+      '<div class="set-actions">' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="open-interval-ref">차종별 교체주기 보기</button>' +
+        '<button type="button" class="btn btn-primary btn-xs" data-action="add-consumable">＋ 내 항목 추가</button>' +
+      '</div></div>' +
+      '<div class="filter-row cons-groups" id="consGroups">' +
+        '<button type="button" class="chip-toggle' + (activeGroup === 'all' ? ' on' : '') + '" data-action="cons-group-filter" data-group="all">전체 <small>' + counts.all + '</small></button>' +
+        D.CONS_GROUPS.map(function (g) {
+          return '<button type="button" class="chip-toggle' + (activeGroup === g.id ? ' on' : '') + '" data-action="cons-group-filter" data-group="' + g.id + '">' + esc(g.name) + ' <small>' + (counts[g.id] || 0) + '</small></button>';
+        }).join('') +
+      '</div>' +
+      '<p class="hint" style="margin:0 2px 10px">현재 누적 <b>' + U.fmt(odo) + 'km</b> · 월 평균 주행 <b>' + U.fmt(mKm) + 'km</b> 기준 · ' +
+      '<b>다음 교체 km = 마지막 교체 km + 주기</b>, 예상 교체일은 <b>주기 개월 또는 주행거리 도달일 중 먼저 오는 날</b>로 자동 계산해요. 항목 이름을 누르면 그동안의 교체 이력(날짜·km·비용·메모)을 볼 수 있어요.</p>';
+    if (!list.length) {
+      html += '<div class="card">' + emptyState('🧰', activeGroup === 'custom'
+        ? '아직 직접 추가한 항목이 없어요.<br>트렁크 가스쇼바, 사이드미러, 블랙박스 SD카드처럼<br>세세한 것까지 내 항목으로 추가해 보세요.'
+        : '이 분류에는 항목이 없어요.',
+        '<button type="button" class="btn btn-primary btn-sm" data-action="add-consumable">＋ 내 항목 추가</button>') + '</div>';
+      return html;
+    }
     list.forEach(function (x) {
       var c = x.c, st = x.s;
-      var badge = st.status === 'over' ? '<span class="badge due">교체 시기 초과</span>'
-        : st.status === 'soon' ? '<span class="badge warn">교체 임박</span>'
+      var badge = st.status === 'over' ? '<span class="badge due">교체 필요</span>'
+        : st.status === 'soon' ? '<span class="badge warn">임박</span>'
         : st.status === 'ok' ? '<span class="badge ok">여유</span>'
-        : '<span class="badge">기준 미설정</span>';
+        : '<span class="badge">수시 기록</span>';
       var cardCls = st.status === 'over' ? ' crit' : st.status === 'soon' ? ' warn' : '';
-      html += '<div class="cons-card' + cardCls + '" data-cons-id="' + c.id + '">';
-      html += '<div class="cons-head"><div class="cons-name">' + (c.icon || '🔧') + ' ' + esc(c.name) + '</div>' + badge + '</div>';
-      if (st.hasKm) {
-        var kmTxt, kmCls = '';
-        if (st.kmLeft <= 0) { kmTxt = U.fmt(-st.kmLeft) + 'km 초과'; kmCls = 'urgent'; }
-        else if (st.kmPct <= 15) { kmTxt = '남은 ' + U.fmt(st.kmLeft) + 'km'; kmCls = 'soon'; }
-        else kmTxt = '남은 ' + U.fmt(st.kmLeft) + 'km';
-        var kmBar = st.kmPct <= 0 ? 'crit' : st.kmPct <= 15 ? 'warn' : 'ok';
-        html += '<div class="gauge"><div class="gauge-top"><span>주행거리 기준 (' + U.fmt(c.intervalKm) + 'km 주기)</span><span class="' + kmCls + '">' + kmTxt + '</span></div>' +
-          '<div class="pbar ' + kmBar + '"><i style="width:' + Math.max(0, st.kmPct).toFixed(1) + '%"></i></div></div>';
+      var part = partKeywordFor(c.name);
+      var groupId = consGroupOf(c);
+      var histCnt = consHistoryFor(c).length;
+      html += '<div class="cons-card' + cardCls + '" data-cons-id="' + c.id + '" data-status="' + st.status + '" data-group="' + groupId + '">';
+      html += '<div class="cons-head cons-head-btn" data-action="open-cons-history" data-id="' + c.id + '" role="button" tabindex="0" title="교체 이력 보기">' +
+        '<div class="cons-name">' + (c.icon || '🔧') + ' ' + esc(c.name) +
+        ' <span class="cons-group-tag">' + esc(consGroupName(groupId)) + '</span>' + (c.notify === false ? ' <span class="badge">🔕 알림 꺼짐</span>' : '') + '</div>' + badge + '</div>';
+      var lastTxt = (c.lastKm !== null && c.lastKm !== '' && c.lastKm !== undefined ? U.fmt(c.lastKm) + 'km' : 'km 미입력') + (c.lastDate ? ' · ' + esc(c.lastDate) : ' · 날짜 미입력');
+      var noCycle = st.nextDueKm === null && st.nextDueDate === null;
+      var dueKmTxt = noCycle ? '<span class="muted">수시 교체</span>' : (st.nextDueKm !== null ? '<b>' + U.fmt(st.nextDueKm) + 'km</b>' : '—');
+      var leftTxt = noCycle ? '—' : '—', leftCls = '';
+      if (st.kmLeft !== null) {
+        if (st.kmLeft <= 0) { leftTxt = U.fmt(-st.kmLeft) + 'km 초과'; leftCls = 'urgent'; }
+        else { leftTxt = '남은 ' + U.fmt(st.kmLeft) + 'km'; if (st.kmLeft <= 1000) leftCls = 'soon'; }
       }
-      if (st.hasTime) {
-        var dayTxt, dayCls = '';
-        if (st.daysLeft <= 0) { dayTxt = (-st.daysLeft) + '일 초과'; dayCls = 'urgent'; }
-        else if (st.timePct <= 15) { dayTxt = '남은 ' + st.daysLeft + '일'; dayCls = 'soon'; }
-        else dayTxt = '남은 ' + st.daysLeft + '일';
-        var timeBar = st.timePct <= 0 ? 'crit' : st.timePct <= 15 ? 'warn' : 'ok';
-        html += '<div class="gauge"><div class="gauge-top"><span>기간 기준 (' + c.intervalMonths + '개월 주기 · ' + esc(st.endDate || '') + '까지)</span><span class="' + dayCls + '">' + dayTxt + '</span></div>' +
-          '<div class="pbar ' + timeBar + '"><i style="width:' + Math.max(0, st.timePct).toFixed(1) + '%"></i></div></div>';
+      var dueDateTxt = '—', dueDateCls = '';
+      if (st.nextDueDate) {
+        var ddayTxt = st.daysLeft > 0 ? 'D-' + st.daysLeft : st.daysLeft === 0 ? '오늘' : (-st.daysLeft) + '일 지남';
+        dueDateTxt = '<b>' + esc(st.nextDueDate) + '</b> <small>' + ddayTxt + '</small>';
+        if (st.daysLeft <= 0) dueDateCls = 'urgent'; else if (st.daysLeft <= 30) dueDateCls = 'soon';
       }
-      if (!st.hasKm && !st.hasTime) {
-        html += '<p class="hint" style="margin-top:6px">마지막 교체일·주행거리를 기준으로 잡으면 남은 km/일수 게이지가 계산돼요.</p>';
+      html += '<div class="cons-metrics">' +
+        '<div class="cons-metric"><span>마지막 교체</span><div>' + lastTxt + '</div></div>' +
+        '<div class="cons-metric"><span>다음 교체</span><div>' + dueKmTxt + '</div></div>' +
+        '<div class="cons-metric"><span>남은 거리</span><div class="' + leftCls + '">' + leftTxt + '</div></div>' +
+        '<div class="cons-metric"><span>예상 교체일</span><div class="' + dueDateCls + '">' + dueDateTxt + '</div></div>' +
+        '</div>';
+      html += '<div class="gauge"><div class="gauge-top"><span>' + (noCycle ? '주기 미설정 · 수시 교체' : '주기 ' + U.fmt(c.intervalKm) + 'km / ' + c.intervalMonths + '개월' + (st.nextDueKm !== null ? ' · 다음 ' + U.fmt(st.nextDueKm) + 'km' : '')) + '</span>' +
+        '<span>' + (st.pct !== null ? Math.round(st.pct) + '% 남음' : '기준 미설정') + '</span></div>' +
+        '<div class="pbar ' + (st.status === 'over' ? 'crit' : st.status === 'soon' ? 'warn' : 'ok') + '"><i style="width:' + (st.pct !== null ? Math.max(0, st.pct).toFixed(1) : 0) + '%"></i></div></div>';
+      if (noCycle) {
+        html += '<p class="hint" style="margin-top:6px">수시 교체 항목이에요. 교체할 때마다 「교체 완료 체크」로 기록하면 이력에 쌓이고, 「주기 설정」에서 알림 주기(km·개월)를 정할 수 있어요.</p>';
       }
-      html += '<div class="cons-foot"><div class="cons-last">' +
-        (st.hasKm || st.hasTime ? '마지막 교체: ' + (c.lastKm !== null && c.lastKm !== '' && c.lastKm !== undefined ? U.fmt(c.lastKm) + 'km · ' : '') + (c.lastDate ? esc(c.lastDate) : '날짜 미입력') + (c.note ? '<br>' + esc(c.note) : '') : (c.note ? esc(c.note) : '')) +
-        '</div><div class="cons-acts">' +
-        '<button type="button" class="btn btn-soft btn-xs" data-action="cons-done" data-id="' + c.id + '">✅ 교체 완료</button>' +
-        '<button type="button" class="btn btn-ghost btn-xs" data-action="edit-consumable" data-id="' + c.id + '">수정</button>' +
+      html += '<div class="cons-foot"><div class="cons-last">' + (c.note ? esc(c.note) : '') + '</div><div class="cons-acts">' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="cons-done" data-id="' + c.id + '">✅ 교체 완료 체크</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="open-cons-history" data-id="' + c.id + '">📜 이력 ' + (histCnt || (c.lastDate ? 1 : 0)) + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="edit-consumable" data-id="' + c.id + '">주기 설정</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="open-shop-finder" data-part="' + esc(part) + '">정비소 찾기</button>' +
         '</div></div></div>';
     });
+    html += '<p class="ic-disclaimer">교체 필요·임박 항목은 앱을 열 때 「정비·교체 알림」 팝업으로 알려드려요. 앱이 꺼져 있을 때도 오는 OS 푸시 알림은 추후 Capacitor LocalNotifications 기능으로 추가할 수 있어요.</p>';
     return html;
   }
 
@@ -1395,12 +1806,66 @@
       (logs.length ? '<p class="hint" style="text-align:center">막대 = 월 유류비 · 주황 선 = 그 달 평균 실연비(' + effUnit() + ')</p>' : '');
     document.getElementById('reportFuelCard').innerHTML = fuelCard;
 
+    /* --- 카드 할부 계산기 진입 카드 --- */
+    renderReportCalcCard();
+    /* --- 대분류별 지출 분석 (대분류 → 중분류 아코디언) --- */
+    renderReportMajor(key);
+
     /* --- 고정비 vs 변동비 --- */
     renderReportFixed(key);
     /* --- 소비 만족도 · 충동소비 --- */
     renderReportMood(key);
     /* --- 연간 대시보드 --- */
     renderReportAnnual(key);
+  }
+
+  function renderReportMajor(key) {
+    var el = document.getElementById('reportMajorCard');
+    if (!el) return;
+    var ms = majorStats(key);
+    var html = '<div class="card-head"><div class="card-title">🗂 대분류별 지출 분석</div><span class="card-sub">대분류 → 중분류 · 많은 순</span></div>';
+    if (!ms.grand) {
+      html += emptyState('📊', '이번 기간 지출 기록이 없어요.<br>지출을 기록하면 대분류·중분류별로 어디에 많이 썼는지 보여드려요.', '');
+      el.innerHTML = html; return;
+    }
+    var maxTotal = Math.max.apply(null, ms.groups.map(function (g) { return g.total; }).concat([1]));
+    html += '<div class="major-list">';
+    ms.groups.forEach(function (g, gi) {
+      var open = ui.majorOpen[g.id] !== undefined ? !!ui.majorOpen[g.id] : gi === 0;
+      var share = ms.grand > 0 ? (g.total / ms.grand) * 100 : 0;
+      var barW = Math.max(2, (g.total / maxTotal) * 100);
+      html += '<div class="major-item' + (open ? ' open' : '') + '" data-major="' + g.id + '">' +
+        '<button type="button" class="major-row" data-action="toggle-major" data-major="' + g.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+          '<span class="major-ico">' + g.icon + '</span>' +
+          '<span class="major-main"><span class="major-name">' + esc(g.name) + ' <small>' + g.items.length + '개 중분류</small></span>' +
+            '<span class="major-bar"><i style="width:' + barW.toFixed(1) + '%;background:' + g.color + '"></i></span></span>' +
+          '<span class="major-amt"><b>' + U.fmt(g.total) + '원</b><small>' + share.toFixed(1) + '%</small></span>' +
+          '<span class="major-chev">▾</span>' +
+        '</button>' +
+        (g.budget > 0 && g.pace ? '<div class="major-pace ' + g.pace.status + '">' + (g.pace.status === 'over' ? '🔴 예산 초과 +' + U.won(Math.abs(g.pace.remaining)) : g.pace.status === 'fast' ? '🟠 지출 빠름 · ' : '') + '대분류 예산 ' + U.fmt(g.budget) + '원 · 월말 예상 ' + U.fmt(g.pace.projectedEnd) + '원 · 하루 권장 ' + U.fmt(g.pace.dailySafeAllowance) + '원</div>' : '') +
+        '<div class="major-sub' + (open ? '' : ' hidden') + '" data-major-body="' + g.id + '">' +
+          g.items.map(function (it) {
+            var sh = g.total > 0 ? (it.amount / g.total) * 100 : 0;
+            return '<div class="major-subrow" data-subcat="' + esc(it.cat) + '">' +
+              '<div class="sub-name">' + it.icon + ' ' + esc(it.name) + '</div>' +
+              '<div class="sub-bar"><i style="width:' + sh.toFixed(1) + '%;background:' + g.color + '"></i></div>' +
+              '<div class="sub-amt"><b>' + U.fmt(it.amount) + '원</b> <small>' + sh.toFixed(0) + '%</small></div></div>';
+          }).join('') +
+        '</div></div>';
+    });
+    html += '</div>';
+    el.innerHTML = html;
+  }
+
+  function renderReportCalcCard() {
+    var el = document.getElementById('reportCalcCard');
+    if (!el) return;
+    var sims = state.installmentSims || [];
+    var last = sims.length ? sims[sims.length - 1] : null;
+    el.innerHTML = '<div class="card-head"><div class="card-title">🧮 카드 할부 예상 계산기</div><span class="card-sub">수수료 · 월별 청구 합계</span></div>' +
+      '<p class="hint" style="margin-top:0">사고 싶은 상품의 할부 월 납부액과 총 수수료, 기존 카드값에 더한 월별 예상 청구 합계를 미리 계산해 보세요.</p>' +
+      (last ? '<div class="hint" style="color:var(--text-2)">최근 계산: ' + esc(last.name || '상품') + ' · ' + U.won(last.amount) + ' ' + last.months + '개월 → 월 ' + U.won(last.monthly) + '</div>' : '') +
+      '<div class="set-actions" style="margin-top:10px"><button type="button" class="btn btn-primary btn-sm" data-action="open-inst-calc">🧮 할부 계산기 열기</button></div>';
   }
 
   function renderReportFixed(key) {
@@ -1553,6 +2018,7 @@
       });
     }
     document.getElementById('settingsTemplates').innerHTML = tplHtml;
+    renderSettingsMerchantRules();
 
     document.getElementById('settingsData').innerHTML =
       '<div class="card-head"><div class="card-title">데이터 백업 · 복원</div></div>' +
@@ -1569,11 +2035,1128 @@
 
     document.getElementById('settingsAbout').innerHTML =
       '<div class="card-head"><div class="card-title">정보</div></div>' +
-      '<b>스마트 가계부 · 차계부 올인원</b> v3.0.0<br>' +
-      '💰 월급일 기준 정산 주기 · 💳 카드별 실적 게이지·계좌 잔액 · 🎯 목표 저축 트래커 · 📌 고정비/변동비 자동 분류 · 😊 소비 만족도·충동소비 분석 · 🔥 무지출 챌린지 · 📈 연간 대시보드까지.<br>' +
+      '<b>스마트 가계부 · 차계부 올인원</b> v3.1.0<br>' +
+      '💰 월급일 기준 정산 주기 · 💳 카드별 실적 게이지·계좌 잔액 · 🎯 목표 저축 트래커 · 📌 고정비/변동비 자동 분류 · 😊 소비 만족도·충동소비 분석 · 🔥 무지출 챌린지 · 📈 연간 대시보드.<br>' +
+      '🧮 카드 할부 계산기(수수료·월별 청구 합계) · 🔄 결제 문자 상호명 자동 치환 규칙 · 📝 수입·지출 메모 강화.<br>' +
+      '🚗 차종 5종(가솔린·디젤·하이브리드·전기·수소) 맞춤 교체주기 체크리스트 · 실제 교체 기준 다음 교체 km·날짜 자동 재계산 · 정비·교체 알림 팝업 · 📍 내 위치 정비소·최저가 찾기.<br>' +
       '💬 카드·은행 결제 문자를 붙여넣으면 금액·날짜·할부·카테고리를 자동으로 인식해요.<br>' +
       '모든 기록은 이 기기 브라우저의 <b>localStorage</b>에만 저장되고 외부 서버로 전송되지 않습니다. 오프라인(PWA)에서도 열려요.<br>' +
       '앱처럼 쓰려면: 안드로이드 크롬 <b>⋮ → 홈 화면에 추가</b> · 아이폰 사파리 <b>공유 → 홈 화면에 추가</b>';
+  }
+
+  /* ============================================================
+     v3.1.0 — 결제 문자 상호명 규칙 관리 (설정)
+     ============================================================ */
+  function merchantRuleCategoryOptions(selected) {
+    return D.CATEGORIES.expense.map(function (c) {
+      return '<option value="' + esc(c.name) + '"' + (c.name === selected ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>';
+    }).join('');
+  }
+  function renderSettingsMerchantRules() {
+    var el = document.getElementById('settingsMerchantRules');
+    if (!el) return;
+    var rules = state.merchantRules || [];
+    var html = '<div class="card-head"><div class="card-title">결제 문자 상호명 규칙 관리 <span class="card-sub">' + rules.length + '개</span></div>' +
+      '<button type="button" class="btn btn-primary btn-xs" data-action="add-merchant-rule">＋ 규칙 추가</button></div>' +
+      '<p class="set-desc" style="margin-bottom:6px">결제 문자에서 원본 상호명이 발견되면 지정한 <b>표시 상호명</b>과 <b>카테고리</b>로 자동 치환해요. 문자 붙여넣기에서 상호명을 고치면 바로 규칙으로 저장할 수 있어요.</p>';
+    if (!rules.length) {
+      html += emptyState('🔄', '아직 등록된 상호명 규칙이 없어요.<br>예: (주)OO벤딩_12 → 자판기 커피 · 카페', '');
+    } else {
+      rules.forEach(function (r) {
+        var ci = D.catInfo('expense', r.category);
+        html += '<div class="rec-item mr-row' + (r.enabled ? '' : ' paused') + '" data-rule-id="' + esc(r.id) + '">' +
+          '<div class="rec-ico">' + (r.enabled ? '🔄' : '⏸') + '</div>' +
+          '<div class="rec-main"><div class="rec-name">' + esc(r.rawPattern) + ' → ' + esc(r.displayName) + ' ' +
+          (r.enabled ? '<span class="badge ok">사용 중</span>' : '<span class="badge">꺼짐</span>') + '</div>' +
+          '<div class="rec-sub">' + ci.icon + ' ' + esc(r.category) + ' · ' + (r.matchType === 'exact' ? '정확히 일치' : '문자에 포함') + (r.memo ? ' · ' + esc(r.memo) : '') + (r.updatedAt ? ' · ' + esc(String(r.updatedAt).slice(0, 10)) : '') + '</div></div>' +
+          '<div class="rec-right"><div class="rec-acts">' +
+          '<button type="button" class="btn btn-soft btn-xs" data-action="toggle-merchant-rule" data-id="' + esc(r.id) + '">' + (r.enabled ? '⏸ 끄기' : '▶ 켜기') + '</button>' +
+          '<button type="button" class="mini-btn" data-action="edit-merchant-rule" data-id="' + esc(r.id) + '" aria-label="규칙 수정">✏️</button>' +
+          '<button type="button" class="mini-btn" data-action="delete-merchant-rule" data-id="' + esc(r.id) + '" aria-label="규칙 삭제">🗑️</button>' +
+          '</div></div></div>';
+      });
+    }
+    el.innerHTML = html;
+  }
+  function openMerchantRuleModal(rule) {
+    var isEdit = !!rule;
+    var r = rule || { rawPattern: '', displayName: '', category: '기타', memo: '', matchType: 'contains', enabled: true };
+    openModal(
+      modalHead(isEdit ? '✏️ 상호명 규칙 수정' : '🔄 상호명 규칙 추가', '결제 문자에 원본 상호명이 오면 표시 상호명·카테고리로 자동 치환해요') +
+      '<input type="hidden" id="mrId" value="' + (isEdit ? esc(r.id) : '') + '">' +
+      '<div class="form-row"><label class="mini-label" for="mrRaw" style="margin-top:0">원본 상호명 (문자에 나오는 이름/패턴)</label><input class="input" id="mrRaw" type="text" placeholder="예: (주)OO벤딩_12, 한국코카콜라자판기" maxlength="40" value="' + esc(r.rawPattern) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="mrDisp" style="margin-top:0">표시 상호명 (가계부에 보여줄 이름)</label><input class="input" id="mrDisp" type="text" placeholder="예: 자판기 커피" maxlength="60" value="' + esc(r.displayName) + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="mrCat" style="margin-top:0">카테고리</label><select class="input" id="mrCat">' + merchantRuleCategoryOptions(r.category) + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="mrMatch" style="margin-top:0">매칭 방식</label><select class="input" id="mrMatch"><option value="contains"' + (r.matchType !== 'exact' ? ' selected' : '') + '>문자에 포함되면 적용</option><option value="exact"' + (r.matchType === 'exact' ? ' selected' : '') + '>상호명과 정확히 일치</option></select></div></div>' +
+      '<div class="form-row"><label class="mini-label" for="mrMemo" style="margin-top:0">메모 (선택)</label><input class="input" id="mrMemo" type="text" placeholder="예: 사내 자판기" maxlength="40" value="' + esc(r.memo || '') + '"></div>' +
+      '<label class="sms-check" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;margin-top:4px"><input type="checkbox" id="mrEnabled"' + (r.enabled !== false ? ' checked' : '') + ' style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)"><span>이 규칙 사용하기</span></label>' +
+      '<div class="modal-foot">' + (isEdit ? '<button type="button" class="btn btn-ghost" data-action="delete-merchant-rule-from-modal" data-id="' + esc(r.id) + '" style="margin-right:auto;color:var(--red)">삭제</button>' : '') +
+      '<button type="button" class="btn btn-ghost" data-action="modal-close">취소</button><button type="button" class="btn btn-primary" data-action="save-merchant-rule">' + (isEdit ? '수정 저장' : '규칙 추가') + '</button></div>'
+    );
+  }
+  function saveMerchantRuleForm() {
+    var id = document.getElementById('mrId').value;
+    var rawPattern = document.getElementById('mrRaw').value.trim();
+    var displayName = document.getElementById('mrDisp').value.trim();
+    var category = document.getElementById('mrCat').value;
+    var matchType = document.getElementById('mrMatch').value === 'exact' ? 'exact' : 'contains';
+    var memo = document.getElementById('mrMemo').value.trim();
+    var enabled = document.getElementById('mrEnabled').checked;
+    if (!rawPattern) { showToast('원본 상호명을 입력해 주세요'); return; }
+    if (!displayName) { showToast('표시 상호명을 입력해 주세요'); return; }
+    snapshot();
+    var now = new Date().toISOString();
+    if (id) {
+      var r = state.merchantRules.filter(function (x) { return x.id === id; })[0];
+      if (r) Object.assign(r, { rawPattern: rawPattern, displayName: displayName, category: category, memo: memo, matchType: matchType, enabled: enabled, updatedAt: now });
+      showToast('상호명 규칙을 수정했어요');
+    } else {
+      var dup = state.merchantRules.filter(function (x) { return x.rawPattern.toLowerCase() === rawPattern.toLowerCase(); })[0];
+      if (dup) {
+        Object.assign(dup, { displayName: displayName, category: category, memo: memo, matchType: matchType, enabled: enabled, updatedAt: now });
+        showToast('같은 원본 상호명 규칙을 업데이트했어요');
+      } else {
+        state.merchantRules.push({ id: 'mr-' + U.uid(), rawPattern: rawPattern, displayName: displayName, category: category, memo: memo, matchType: matchType, enabled: enabled, updatedAt: now });
+        showToast('상호명 규칙을 추가했어요');
+      }
+    }
+    saveState(); closeModal(); renderAll();
+  }
+  function upsertMerchantRule(data) {
+    if (!state.merchantRules) state.merchantRules = [];
+    var rawPattern = String(data.rawPattern || '').trim();
+    var displayName = String(data.displayName || '').trim();
+    if (!rawPattern || !displayName) return null;
+    var now = new Date().toISOString();
+    var matchType = data.matchType === 'exact' ? 'exact' : 'contains';
+    var found = state.merchantRules.filter(function (x) {
+      return (data.id && x.id === data.id) || x.rawPattern.toLowerCase() === rawPattern.toLowerCase();
+    })[0];
+    if (found) {
+      Object.assign(found, { rawPattern: rawPattern, displayName: displayName, category: data.category || found.category, memo: data.memo || found.memo || '', matchType: matchType, enabled: true, updatedAt: now });
+      return found;
+    }
+    var rule = { id: 'mr-' + U.uid(), rawPattern: rawPattern, displayName: displayName, category: data.category || '기타', memo: data.memo || '', matchType: matchType, enabled: true, updatedAt: now };
+    state.merchantRules.push(rule);
+    return rule;
+  }
+  function findMerchantRule(raw, memo) {
+    var rules = (state.merchantRules || []).filter(function (r) { return r.enabled; });
+    var rawL = String(raw || '').toLowerCase();
+    var memoT = String(memo || '').trim().toLowerCase();
+    var sorted = rules.slice().sort(function (a, b) {
+      if ((a.matchType === 'exact') !== (b.matchType === 'exact')) return a.matchType === 'exact' ? -1 : 1;
+      return b.rawPattern.length - a.rawPattern.length;
+    });
+    for (var i = 0; i < sorted.length; i++) {
+      var r = sorted[i];
+      var p = r.rawPattern.trim().toLowerCase();
+      if (!p) continue;
+      if (r.matchType === 'exact') {
+        if (memoT === p || rawL === p) return r;
+      } else {
+        if (memoT.indexOf(p) >= 0 || rawL.indexOf(p) >= 0) return r;
+      }
+    }
+    return null;
+  }
+  function deleteMerchantRule(id) {
+    var r = state.merchantRules.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    openConfirm({
+      title: '상호명 규칙 삭제',
+      message: '<b>' + esc(r.rawPattern) + ' → ' + esc(r.displayName) + '</b> 규칙을 삭제할까요?',
+      confirmLabel: '삭제', danger: true,
+      onConfirm: function () {
+        snapshot();
+        state.merchantRules = state.merchantRules.filter(function (x) { return x.id !== id; });
+        saveState(); closeModal(); renderAll(); showToast('상호명 규칙을 삭제했어요', '되돌리기', undoLast);
+      }
+    });
+  }
+
+  /* ============================================================
+     v3.1.0 — 카드 할부 예상 계산기
+     ============================================================ */
+  function creditCardsList() {
+    return payList().filter(function (p) { return p.kind === 'credit'; });
+  }
+  function instCalcParams() {
+    var P = Math.max(0, Math.round(U.num(instCalc.amount)));
+    var n = Math.max(1, Math.min(24, Math.round(Number(instCalc.months) || 1)));
+    var rate = Math.max(0, Number(instCalc.rate) || 0);
+    var monthlyExact, monthly, fee, total;
+    if (n <= 1) { monthly = P; total = P; fee = 0; monthlyExact = P; }
+    else if (rate <= 0) {
+      monthlyExact = P / n; monthly = Math.round(monthlyExact); total = monthly * n; fee = total - P;
+    } else {
+      var r = rate / 100 / 12;
+      var pow = Math.pow(1 + r, n);
+      monthlyExact = P * r * pow / (pow - 1);
+      monthly = Math.round(monthlyExact); total = monthly * n; fee = total - P;
+    }
+    return { P: P, n: n, rate: rate, monthlyExact: monthlyExact, monthly: monthly, fee: fee, total: total };
+  }
+  function cardMatches(tx, cardId) {
+    if (tx.type !== 'expense') return false;
+    if (cardId === 'all') {
+      var p = payInfoOf(tx.payment);
+      return p && p.kind === 'credit';
+    }
+    return tx.payment === cardId;
+  }
+  function existingCardForMonth(cardId, monthKey) {
+    var sum = 0, instSum = 0;
+    state.transactions.forEach(function (t) {
+      if (!t.date || t.date.slice(0, 7) !== monthKey) return;
+      if (!cardMatches(t, cardId)) return;
+      var a = Number(t.amount) || 0;
+      sum += a;
+      if (t.installment) instSum += a;
+    });
+    return { total: sum, installment: instSum, lump: sum - instSum };
+  }
+  function instCalcBreakdown(params) {
+    var curCal = U.monthKeyOf(todayStr());
+    var lastInstMonth = curCal;
+    state.transactions.forEach(function (t) {
+      if (t.type === 'expense' && t.date && cardMatches(t, instCalc.cardId)) {
+        var mk = t.date.slice(0, 7);
+        if (mk > lastInstMonth) lastInstMonth = mk;
+      }
+    });
+    var diffMonths = 0;
+    if (lastInstMonth > curCal) {
+      var tmp = curCal, guard = 0;
+      while (tmp < lastInstMonth && guard < 60) { tmp = U.monthAdd(tmp, 1); guard++; }
+      diffMonths = guard;
+    }
+    var N = Math.max(params.n, diffMonths + 1, 6);
+    N = Math.min(N, 36);
+    var rows = [];
+    for (var k = 0; k < N; k++) {
+      var mk2 = U.monthAdd(curCal, k);
+      var ex = existingCardForMonth(instCalc.cardId, mk2);
+      var newPart = k < params.n ? params.monthly : 0;
+      rows.push({ k: k, key: mk2, label: U.monthLabel(mk2), month: Number(mk2.slice(5)), existing: ex.total, existingInst: ex.installment, existingLump: ex.lump, newPart: newPart, total: ex.total + newPart });
+    }
+    return rows;
+  }
+  function renderInstCalcResult() {
+    var box = document.getElementById('icResult');
+    if (!box) return;
+    var p = instCalcParams();
+    var rows = instCalcBreakdown(p);
+    var cardLabel = instCalc.cardId === 'all' ? '전체 신용카드' : payInfoOf(instCalc.cardId).name;
+    var m1 = rows[0] || { existing: 0, total: 0 };
+    var formula = p.n <= 1
+      ? '일시불은 수수료 없이 상품 금액 그대로 청구돼요.'
+      : '월 수수료율(연 ' + p.rate + '% ÷ 12) × 원리금균등분할 공식으로 계산했어요. 월 납부액은 원 단위 반올림이라 실제 카드사 청구액과 몇 원 차이날 수 있어요.';
+    var html = '';
+    if (!(p.P > 0)) {
+      html += '<div class="empty" style="padding:14px 8px"><span class="em-ico">🧮</span>상품 금액을 입력하면 월 납부액과 총 수수료를 바로 계산해드려요.</div>';
+    } else {
+      html += '<div class="ic-summary">' +
+        '<div class="ic-box main"><div class="c-l">이번 상품 월 납부액</div><div class="c-v" id="icMonthly">' + U.won(p.monthly) + '</div><div class="c-s">' + p.n + '개월 · 연 ' + p.rate + '%</div></div>' +
+        '<div class="ic-box"><div class="c-l">총 할부 수수료</div><div class="c-v" id="icFee">' + U.won(p.fee) + '</div><div class="c-s">전체 기간 합계</div></div>' +
+        '<div class="ic-box"><div class="c-l">총 납부액</div><div class="c-v" id="icTotal">' + U.won(p.total) + '</div><div class="c-s">원금 ' + U.fmt(p.P) + '원</div></div>' +
+        '</div>';
+      if (p.n > 1) html += '<div class="ic-formula">' + U.won(p.P) + ' × 월 수수료율 ' + (p.rate / 12).toFixed(4) + '% 원리금균등분할 ' + p.n + '개월 → 월 약 <b>' + U.won(p.monthly) + '</b> (반올림)</div>';
+      html += '<div class="ic-combine" id="icCombine"><div class="c-l">' + esc(cardLabel) + ' · 이번 달 기존 카드값 + 이번 상품</div>' +
+        '<div class="c-v">' + U.won(m1.existing) + ' + ' + U.won(p.n <= 1 ? p.P : p.monthly) + ' = <b>' + U.won(m1.total) + '</b></div>' +
+        '<div class="c-s">이번 달 기존 카드값(일시불 + 할부 회차)에 이번 상품 월 납부액을 더한 예상 청구 합계예요.</div></div>';
+      html += '<div class="mini-label">월별 예상 청구 합계 (향후 ' + rows.length + '개월)</div>';
+      html += '<div class="ic-table-wrap"><table class="ic-table" id="icTable"><thead><tr><th>월</th><th>기존 카드값</th><th>이번 상품</th><th>예상 합계</th></tr></thead><tbody>';
+      rows.forEach(function (r) {
+        html += '<tr class="' + (r.k === 0 ? 'now' : '') + '" data-month="' + r.key + '"><td>' + (r.k === 0 ? '<b>이번 달</b> ' : 'M' + (r.k + 1) + ' ') + r.month + '월</td>' +
+          '<td>' + (r.existing ? U.fmt(r.existing) + '원' + (r.existingInst ? '<small> (할부 ' + U.fmt(r.existingInst) + ')</small>' : '') : '0원') + '</td>' +
+          '<td>' + (r.newPart ? U.fmt(r.newPart) + '원' : '—') + '</td><td><b>' + U.fmt(r.total) + '원</b></td></tr>';
+      });
+      html += '</tbody></table></div>';
+      html += '<p class="hint">기존 카드값은 이번 달은 기록된 일시불·할부 회차, 이후 달은 이미 등록된 할부 회차 기준이에요. 할부가 끝나는 달부터 자동으로 빠지는 모습을 표에서 확인할 수 있어요.</p>';
+      html += '<div class="ic-note"><b>계산 기준</b> · ' + esc(formula) + '</div>';
+    }
+    html += '<div class="ic-disclaimer">※ 카드사별 기본 참고 수수료율이며, 개인 신용도·무이자 프로모션에 따라 다르므로 직접 수정할 수 있습니다.</div>';
+    var sims = state.installmentSims || [];
+    if (sims.length) {
+      html += '<div class="mini-label">저장된 계산 (' + sims.length + ')</div><div class="ic-saved">';
+      sims.slice().reverse().forEach(function (s) {
+        html += '<div class="ic-saved-row" data-sim-id="' + esc(s.id) + '"><div class="ic-saved-main"><b>' + esc(s.name || '할부 계산') + '</b> <span>' + U.won(s.amount) + ' · ' + s.months + '개월 · 연 ' + s.rate + '% → 월 ' + U.won(s.monthly) + ' · 수수료 ' + U.won(s.fee) + '</span></div>' +
+          '<div class="ic-saved-acts"><button type="button" class="btn btn-soft btn-xs" data-action="ic-load-sim" data-id="' + esc(s.id) + '">불러오기</button>' +
+          '<button type="button" class="mini-btn" data-action="ic-del-sim" data-id="' + esc(s.id) + '" aria-label="삭제">🗑️</button></div></div>';
+      });
+      html += '</div>';
+    }
+    box.innerHTML = html;
+  }
+  function syncInstCalcInputs() {
+    var nameEl = document.getElementById('icName');
+    var amtEl = document.getElementById('icAmount');
+    var monthsEl = document.getElementById('icMonths');
+    var rateEl = document.getElementById('icRate');
+    var cardEl = document.getElementById('icCard');
+    if (nameEl) instCalc.name = nameEl.value;
+    if (amtEl) instCalc.amount = amtEl.value;
+    if (monthsEl) instCalc.months = Math.max(1, Math.min(24, Number(monthsEl.value) || 1));
+    if (rateEl) instCalc.rate = Math.max(0, Number(rateEl.value) || 0);
+    if (cardEl) instCalc.cardId = cardEl.value;
+  }
+  function renderInstCalcModal() {
+    var cards = creditCardsList();
+    if (instCalc.cardId !== 'all' && !cards.some(function (p) { return p.id === instCalc.cardId; })) {
+      instCalc.cardId = cards.some(function (p) { return p.id === 'credit'; }) ? 'credit' : (cards.length ? cards[0].id : 'all');
+    }
+    var cardOpts = '<option value="all"' + (instCalc.cardId === 'all' ? ' selected' : '') + '>전체 신용카드 합산</option>' +
+      cards.map(function (p) { return '<option value="' + esc(p.id) + '"' + (instCalc.cardId === p.id ? ' selected' : '') + '>' + esc(p.icon || '💳') + ' ' + esc(p.name) + '</option>'; }).join('');
+    var monthsOpts = [1, 2, 3, 6, 10, 12, 18, 24].map(function (m) {
+      return '<option value="' + m + '"' + (Number(instCalc.months) === m ? ' selected' : '') + '>' + (m === 1 ? '일시불' : m + '개월 할부') + '</option>';
+    }).join('');
+    var presets = D.CARD_INSTALLMENT_PRESETS.map(function (p) {
+      return '<button type="button" class="chip-toggle' + (instCalc.presetId === p.id ? ' on' : '') + '" data-action="ic-preset" data-preset="' + p.id + '">' + esc(p.name) + (p.id === 'custom' ? '' : ' <small>' + p.rate + '%</small>') + '</button>';
+    }).join('');
+    openModal(
+      modalHead('🧮 카드 할부 계산기', '카드 할부 월 납부액 · 총 수수료 · 기존 카드값을 더한 월별 예상 청구 합계') +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="icName" style="margin-top:0">사고 싶은 상품명 (선택)</label><input class="input" id="icName" type="text" placeholder="예: 무선청소기" maxlength="40" value="' + esc(instCalc.name) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="icAmount" style="margin-top:0">상품 금액(원)</label><input class="input" id="icAmount" type="text" inputmode="numeric" placeholder="예: 1200000" value="' + (U.num(instCalc.amount) ? U.fmt(U.num(instCalc.amount)) : '') + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="icMonths" style="margin-top:0">할부 개월 수</label><select class="input" id="icMonths">' + monthsOpts + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="icCard" style="margin-top:0">합산 기준 카드</label><select class="input" id="icCard">' + cardOpts + '</select></div></div>' +
+      '<div class="mini-label">카드사 선택 프리셋 <small>누르면 참고 연 수수료율이 바뀌어요</small></div>' +
+      '<div class="chip-row ic-presets" id="icPresets">' + presets + '</div>' +
+      '<div class="form-row" style="margin-top:8px"><label class="mini-label" for="icRate" style="margin-top:0">연 할부 수수료율 (%) <small>직접 수정 가능</small></label><input class="input" id="icRate" type="text" inputmode="decimal" placeholder="예: 13.9" value="' + instCalc.rate + '"></div>' +
+      '<div id="icResult"></div>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">닫기</button>' +
+      '<button type="button" class="btn btn-soft" data-action="ic-save">💾 계산 저장</button>' +
+      '<button type="button" class="btn btn-primary" data-action="ic-to-quick">＋ 할부 구매로 기록</button></div>'
+    );
+    renderInstCalcResult();
+  }
+  function openInstCalcModal(seed) {
+    if (seed) Object.assign(instCalc, seed);
+    var cards = creditCardsList();
+    if (!cards.some(function (p) { return p.id === instCalc.cardId; }) && instCalc.cardId !== 'all') {
+      instCalc.cardId = cards.some(function (p) { return p.id === 'credit'; }) ? 'credit' : (cards.length ? cards[0].id : 'all');
+    }
+    if (instCalc.cardId === 'all' && cards.some(function (p) { return p.id === 'credit'; }) && !seed) instCalc.cardId = 'credit';
+    renderInstCalcModal();
+  }
+
+  function saveInstCalcResult() {
+    syncInstCalcInputs();
+    var p = instCalcParams();
+    if (!(p.P > 0)) { showToast('상품 금액을 먼저 입력해 주세요'); return; }
+    snapshot();
+    state.installmentSims = state.installmentSims || [];
+    state.installmentSims.push({
+      id: 'ics-' + U.uid(), name: String(instCalc.name || '').trim() || '할부 계산',
+      amount: p.P, months: p.n, rate: p.rate, presetId: instCalc.presetId, cardId: instCalc.cardId,
+      monthly: p.monthly, fee: p.fee, total: p.total, savedAt: new Date().toISOString()
+    });
+    if (state.installmentSims.length > 20) state.installmentSims = state.installmentSims.slice(-20);
+    saveState();
+    renderInstCalcResult();
+    showToast('할부 계산을 저장했어요 · 월 ' + U.won(p.monthly) + ' · 수수료 ' + U.won(p.fee));
+  }
+  function instCalcToQuick() {
+    syncInstCalcInputs();
+    var p = instCalcParams();
+    if (!(p.P > 0)) { showToast('상품 금액을 먼저 입력해 주세요'); return; }
+    var cards = creditCardsList();
+    var payId = instCalc.cardId === 'all' ? (cards.some(function (c) { return c.id === 'credit'; }) ? 'credit' : (cards[0] ? cards[0].id : 'credit')) : instCalc.cardId;
+    var name = String(instCalc.name || '').trim();
+    var memo = name ? (name + (p.n > 1 ? ' (' + p.n + '개월 할부)' : '')) : (p.n > 1 ? '카드 할부 ' + p.n + '개월' : '카드 결제');
+    closeModal();
+    openQuick({ prefill: { type: 'expense', category: '쇼핑', payment: payId, amount: p.P, memo: memo, installment: p.n, date: todayStr() } });
+    showToast(p.n > 1 ? p.n + '개월 할부로 내역을 준비했어요 · 저장을 눌러 기록하세요' : '일시불 내역을 준비했어요 · 저장을 눌러 기록하세요');
+  }
+
+  /* ============================================================
+     v3.1.0 — 차 프로필(차종 5종) · 교체 완료 체크 · 정비 알림 · 교체주기 참고표
+     ============================================================ */
+  function readCarProfileForm() {
+    return {
+      model: (document.getElementById('cpfModel') || {}).value || '',
+      plate: (document.getElementById('cpfPlate') || {}).value || '',
+      fuelType: (document.getElementById('cpfFuel') || {}).value || 'gasoline',
+      powertrain: carProfileDraft ? carProfileDraft.powertrain : (state.car.powertrain || 'gasoline'),
+      odometer: (document.getElementById('cpfOdo') || {}).value || '',
+      tireSpec: (document.getElementById('cpfTire') || {}).value || '',
+      insuranceEnd: (document.getElementById('cpfInsEnd') || {}).value || '',
+      insuranceCompany: (document.getElementById('cpfInsCompany') || {}).value || '',
+      memo: (document.getElementById('cpfMemo') || {}).value || '',
+      monthlyKm: (document.getElementById('cpfMonthlyKm') || {}).value || ''
+    };
+  }
+  function openCarProfileModal(draft) {
+    var c = state.car;
+    carProfileDraft = draft ? Object.assign({}, draft) : {
+      model: c.model || '', plate: c.plate || '', fuelType: c.fuelType || 'gasoline', powertrain: c.powertrain || 'gasoline',
+      odometer: c.odometer ? U.fmt(c.odometer) : '', tireSpec: c.tireSpec || '', insuranceEnd: c.insuranceEnd || '',
+      insuranceCompany: c.insuranceCompany || '', memo: c.memo || '', monthlyKm: c.monthlyKm ? U.fmt(c.monthlyKm) : ''
+    };
+    var d = carProfileDraft;
+    var fuels = Object.keys(D.FUEL_TYPES).map(function (k) {
+      var f = D.FUEL_TYPES[k];
+      return '<option value="' + k + '"' + (d.fuelType === k ? ' selected' : '') + '>' + f.icon + ' ' + f.name + '</option>';
+    }).join('');
+    var ptwChips = D.POWERTRAIN_ORDER.map(function (id) {
+      var pt = D.POWERTRAINS[id];
+      return '<button type="button" class="ptw-chip' + (d.powertrain === id ? ' on' : '') + '" data-action="cpf-powertrain" data-pt="' + id + '"><b>' + pt.icon + ' ' + esc(pt.name) + '</b><small>' + esc(pt.desc) + ' · ' + pt.defaults.length + '종</small></button>';
+    }).join('');
+    var changed = d.powertrain !== (c.powertrain || 'gasoline');
+    var ptw = D.powertrainInfo(d.powertrain);
+    openModal(
+      modalHead('🚗 내 차 프로필', '차종(파워트레인)에 맞는 소모품 교체주기와 실연비 계산에 사용돼요') +
+      '<div class="form-row"><label class="mini-label" for="cpfModel" style="margin-top:0">차종</label><input class="input" id="cpfModel" type="text" placeholder="예: 현대 쏘나타 디 엣지" maxlength="40" value="' + esc(d.model) + '"></div>' +
+      '<div class="mini-label">차종(연료 / 구동방식) <small>5종 중 선택</small></div>' +
+      '<div class="ptw-grid" id="cpfPowertrain">' + ptwChips + '</div>' +
+      '<div class="ptw-info' + (changed ? ' warn' : '') + '" id="cpfPowertrainInfo">' + (changed
+        ? '저장하면 소모품 체크리스트가 <b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> 기본 교체주기 <b>' + D.powertrainDefaults(d.powertrain).length + '종</b>으로 새로 설정돼요. (저장할 때 다시 확인해요)'
+        : '현재 차종: <b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> · 기본 교체주기 ' + D.powertrainDefaults(d.powertrain).length + '종') + '</div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfPlate" style="margin-top:0">번호판 메모</label><input class="input" id="cpfPlate" type="text" placeholder="예: 부산 12가 3456" maxlength="30" value="' + esc(d.plate) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cpfFuel" style="margin-top:0">유종 (주유·충전 단위)</label><select class="input" id="cpfFuel">' + fuels + '</select></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfOdo" style="margin-top:0">현재 누적 주행거리(km)</label><input class="input" id="cpfOdo" type="text" inputmode="numeric" placeholder="0" value="' + esc(d.odometer) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cpfMonthlyKm" style="margin-top:0">월 평균 주행거리(km, 선택)</label><input class="input" id="cpfMonthlyKm" type="text" inputmode="numeric" placeholder="비우면 주유 기록으로 자동 계산" value="' + esc(d.monthlyKm) + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfTire" style="margin-top:0">타이어 규격</label><input class="input" id="cpfTire" type="text" placeholder="예: 235/45R18 98V" maxlength="30" value="' + esc(d.tireSpec) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cpfInsEnd" style="margin-top:0">자동차보험 만기일</label><input class="input" id="cpfInsEnd" type="date" value="' + esc(d.insuranceEnd || '') + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfInsCompany" style="margin-top:0">보험사 (선택)</label><input class="input" id="cpfInsCompany" type="text" placeholder="예: 삼성화재" maxlength="20" value="' + esc(d.insuranceCompany || '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cpfMemo" style="margin-top:0">메모 (선택)</label><input class="input" id="cpfMemo" type="text" placeholder="예: 엔진오일은 합성유로 교체" maxlength="60" value="' + esc(d.memo || '') + '"></div></div>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
+      '<button type="button" class="btn btn-primary" data-action="save-car-profile">저장</button></div>'
+    );
+  }
+  function saveCarProfile() {
+    var d = readCarProfileForm();
+    var prevPt = state.car.powertrain || 'gasoline';
+    if (d.powertrain !== prevPt && state.car.consumables.length) {
+      carProfileDraft = d;
+      var ptw = D.powertrainInfo(d.powertrain);
+      openModal(
+        modalHead('차종(파워트레인) 변경 확인', '소모품 체크리스트를 ' + ptw.icon + ' ' + esc(ptw.name) + ' 기본 교체주기로 바꿀까요?') +
+        '<p style="font-size:13.5px;line-height:1.65;color:var(--text)"><b>' + ptw.icon + ' ' + esc(ptw.name) + '</b> 기본 교체주기는 <b>' + D.powertrainDefaults(d.powertrain).length + '종</b>이에요 (등화·와이퍼 공통 항목 포함).<br>기존 체크리스트의 마지막 교체 km·날짜 기록은 새 기본값으로 초기화돼요.</p>' +
+        '<div class="modal-foot" style="flex-wrap:wrap"><button type="button" class="btn btn-ghost" data-action="cpf-apply-cancel">취소</button>' +
+        '<button type="button" class="btn btn-soft" data-action="cpf-apply-keep">차종만 바꾸고 기존 항목 유지</button>' +
+        '<button type="button" class="btn btn-primary" data-action="cpf-apply-replace">기본 주기로 변경</button></div>'
+      );
+      return;
+    }
+    applyCarProfileDraft(d, false);
+  }
+  function applyCarProfileDraft(d, replaceCons) {
+    snapshot();
+    var c = state.car;
+    var prevPt = c.powertrain || 'gasoline';
+    c.model = String(d.model || '').trim();
+    c.plate = String(d.plate || '').trim();
+    c.powertrain = D.POWERTRAINS[d.powertrain] ? d.powertrain : 'gasoline';
+    if (d.powertrain !== prevPt) {
+      c.fuelType = D.powertrainInfo(c.powertrain).fuelType;
+    } else if (D.FUEL_TYPES[d.fuelType]) {
+      c.fuelType = d.fuelType;
+    }
+    var odo = Math.round(U.num(d.odometer));
+    var maxLogOdo = state.car.fuelLogs.reduce(function (a, l) { return Math.max(a, Number(l.odometer) || 0); }, 0);
+    c.odometer = Math.max(odo, maxLogOdo);
+    c.monthlyKm = Math.max(0, Math.round(U.num(d.monthlyKm)));
+    c.tireSpec = String(d.tireSpec || '').trim();
+    c.insuranceEnd = d.insuranceEnd || '';
+    c.insuranceCompany = String(d.insuranceCompany || '').trim();
+    c.memo = String(d.memo || '').trim();
+    if (replaceCons) {
+      c.consumables = D.powertrainConsumables(c.powertrain);
+    }
+    saveState(); closeModal(); carProfileDraft = null; renderAll();
+    var ptw = D.powertrainInfo(c.powertrain);
+    showToast('내 차 정보를 저장했어요' + (replaceCons ? ' · ' + ptw.name + ' 기본 교체주기 ' + D.powertrainDefaults(c.powertrain).length + '종 적용' : ''));
+  }
+
+  function ensureConsumableByName(name) {
+    var c = state.car.consumables.filter(function (x) { return x.name === name; })[0];
+    if (c) return c;
+    var defs = D.powertrainDefaults(state.car.powertrain || 'gasoline');
+    var def = defs.filter(function (d) { return d.name === name; })[0];
+    if (!def) return null;
+    c = { id: U.uid(), name: def.name, icon: def.icon, intervalKm: def.intervalKm, intervalMonths: def.intervalMonths, note: def.note, lastDate: '', lastKm: null, custom: false, group: def.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: state.car.powertrain || 'gasoline' };
+    state.car.consumables.push(c);
+    saveState();
+    return c;
+  }
+  function restoreConsumableDefault(id) {
+    var c = state.car.consumables.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    var defs = D.powertrainDefaults(state.car.powertrain || 'gasoline');
+    var def = defs.filter(function (d) { return d.name === c.name; })[0];
+    if (!def) { showToast('직접 추가한 항목은 차종 기본값이 없어요'); return; }
+    snapshot();
+    c.intervalKm = def.intervalKm; c.intervalMonths = def.intervalMonths;
+    c.notifyKm = 1000; c.notifyDays = 30; c.notify = true;
+    saveState(); closeModal(); renderAll();
+    openConsumableModal(c);
+    showToast('「' + c.name + '」 주기를 ' + D.powertrainInfo(state.car.powertrain).name + ' 차종 기본값으로 복원했어요', '되돌리기', undoLast);
+  }
+  function restoreAllConsumableDefaults() {
+    snapshot();
+    var pt = state.car.powertrain || 'gasoline';
+    var defs = D.powertrainDefaults(pt);
+    var existing = state.car.consumables || [];
+    var list = defs.map(function (d) {
+      var old = existing.filter(function (x) { return x.name === d.name; })[0];
+      return { id: old ? old.id : U.uid(), name: d.name, icon: d.icon, intervalKm: d.intervalKm, intervalMonths: d.intervalMonths, note: d.note, lastDate: old ? (old.lastDate || '') : '', lastKm: old && old.lastKm != null ? old.lastKm : null, custom: false, group: d.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt };
+    });
+    existing.forEach(function (x) { if (x.custom && !list.some(function (n) { return n.name === x.name; })) list.push(x); });
+    state.car.consumables = list;
+    saveState(); closeModal(); renderAll();
+    showToast('전체 교체주기를 ' + D.powertrainInfo(pt).name + ' 차종 기본값 ' + defs.length + '종으로 복원했어요', '되돌리기', undoLast);
+  }
+  function openIntervalRefModal() {
+    var ptw = D.powertrainInfo(state.car.powertrain);
+    var mergedRef = D.powertrainDefaults(ptw.id);
+    var rows = mergedRef.map(function (c) {
+      var mine = state.car.consumables.filter(function (x) { return x.name === c.name; })[0];
+      var isCustom = mine && ((Number(mine.intervalKm) || 0) !== c.intervalKm || (Number(mine.intervalMonths) || 0) !== c.intervalMonths);
+      return '<div class="ref-row" data-ref-name="' + esc(c.name) + '">' +
+        '<div class="ref-name">' + c.icon + ' ' + esc(c.name) + '</div>' +
+        '<div class="ref-val">' + (c.intervalKm ? U.fmt(c.intervalKm) + 'km' : '수시') + ' / ' + (c.intervalMonths ? c.intervalMonths + '개월' : '—') + '</div>' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="ref-edit-consumable" data-name="' + esc(c.name) + '">주기 설정</button>' +
+        (isCustom ? '<div class="ref-custom">내 설정: ' + (mine.intervalKm ? U.fmt(mine.intervalKm) + 'km' : '수시') + ' / ' + (mine.intervalMonths ? mine.intervalMonths + '개월' : '—') + '</div>' : '') +
+        (c.note ? '<div class="ref-note">' + esc(c.note) + '</div>' : '') +
+        '</div>';
+    }).join('');
+    openModal(
+      modalHead('📋 ' + ptw.icon + ' ' + esc(ptw.name) + ' 차종별 기본 교체주기표', D.INTERVAL_SOURCE + ' · 기본 ' + mergedRef.length + '종') +
+      '<div class="ic-note" style="margin-top:0"><b>기준</b> · ' + esc(D.INTERVAL_SOURCE) + ' (주행거리·경과 시간 중 먼저 오는 시점)</div>' +
+      '<div class="ref-list">' + rows + '</div>' +
+      '<div class="ic-note"><b>가혹 조건</b> · ' + esc(D.INTERVAL_SEVERE) + '</div>' +
+      '<div class="ic-disclaimer">' + esc(D.INTERVAL_DISCLAIMER) + '</div>' +
+      '<div class="modal-foot" style="flex-wrap:wrap"><button type="button" class="btn btn-soft" data-action="restore-all-consumable-defaults">↺ 전체 기본값 복원</button>' +
+      '<button type="button" class="btn btn-primary" data-action="modal-close">확인</button></div>'
+    );
+  }
+
+  function isTireReplaceName(name) { return /타이어\s*교체/.test(String(name || '')); }
+  function rotationIntervalKm() {
+    var rot = state.car.consumables.filter(function (x) { return /타이어\s*위치교환/.test(x.name); })[0];
+    var v = rot ? Number(rot.intervalKm) : 0;
+    return v > 0 ? v : 15000;
+  }
+  function ensureRotationConsumable() {
+    var c = state.car.consumables.filter(function (x) { return /타이어\s*위치교환/.test(x.name); })[0];
+    if (!c) {
+      c = { id: U.uid(), name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '타이어 4개 교체 후 15,000km마다 앞↔뒤 교환', lastDate: '', lastKm: null, custom: false, group: 'tire', notify: true, notifyKm: 1000, notifyDays: 30 };
+      state.car.consumables.push(c);
+    }
+    if (!(Number(c.intervalKm) > 0)) c.intervalKm = 15000;
+    return c;
+  }
+  function applyTireRotationFrom(km, date) {
+    var rot = ensureRotationConsumable();
+    rot.lastKm = km; rot.lastDate = date;
+    return rot;
+  }
+
+  function openConsDoneModal(c) {
+    if (!c) return;
+    var odo = Number(state.car.odometer) || 0;
+    var isTireRep = isTireReplaceName(c.name);
+    var rotInt = rotationIntervalKm();
+    var pays = payList().map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === 'credit' ? ' selected' : '') + '>' + esc(p.icon || '💳') + ' ' + esc(p.name) + '</option>'; }).join('');
+    openModal(
+      modalHead('✅ ' + (c.icon || '🔧') + ' ' + esc(c.name) + ' 교체 완료 체크', '실제 교체한 주행거리·날짜로 다음 교체 km와 예상 날짜를 자동 계산해요') +
+      '<input type="hidden" id="cdConsId" value="' + c.id + '">' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdKm" style="margin-top:0">실제 교체 주행거리(km)</label><input class="input" id="cdKm" type="text" inputmode="numeric" placeholder="예: 350000" value="' + (odo || '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cdDate" style="margin-top:0">교체 날짜</label><input class="input" id="cdDate" type="date" value="' + todayStr() + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdCost" style="margin-top:0">비용(원, 선택)</label><input class="input" id="cdCost" type="text" inputmode="numeric" placeholder="예: 480000"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cdPay" style="margin-top:0">결제수단 (현금/카드/계좌)</label><select class="input" id="cdPay">' + pays + '</select></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdShop" style="margin-top:0">정비소명 (선택)</label><input class="input" id="cdShop" type="text" placeholder="예: 타이어프로" maxlength="40"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cdMemo" style="margin-top:0">포함 내역 · 메모 (선택)</label><input class="input" id="cdMemo" type="text" placeholder="예: 얼라인먼트·장착비 포함" maxlength="60"></div></div>' +
+      (isTireRep ? '<label class="sms-check cd-rot" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;background:var(--amber-bg);border-radius:12px;padding:9px 10px;margin-top:2px"><input type="checkbox" id="cdRotation" checked style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)"><span><b>' + U.fmt(rotInt) + 'km 후 타이어 위치교환 알림 함께 등록</b><br><small id="cdRotationNext" style="color:var(--amber)"></small></span></label>' : '') +
+      '<label class="sms-check" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;margin-top:4px"><input type="checkbox" id="cdTx" checked style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary)"><span>비용을 입력하면 <b>가계부 교통/차량 지출</b>과 정비 기록에도 자동으로 남길게요</span></label>' +
+      '<div class="sheet-preview" id="cdPreview"></div>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
+      '<button type="button" class="btn btn-primary" data-action="save-cons-done">교체 완료 저장</button></div>'
+    );
+    updateConsDonePreview();
+  }
+  function updateConsDonePreview() {
+    var el = document.getElementById('cdPreview');
+    if (!el) return;
+    var id = document.getElementById('cdConsId').value;
+    var c = state.car.consumables.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    var km = Math.round(U.num(document.getElementById('cdKm').value));
+    var date = document.getElementById('cdDate').value || todayStr();
+    var nextKm = km + (Number(c.intervalKm) || 0);
+    var temp = { id: c.id, name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, lastKm: km, lastDate: date, note: c.note };
+    var st = consumableStats(temp);
+    var html = (Number(c.intervalKm) > 0
+      ? '주기 <b>' + U.fmt(c.intervalKm) + 'km / ' + c.intervalMonths + '개월</b> 기준 → 다음 교체 <b>' + U.fmt(nextKm) + 'km</b>'
+      : '수시 교체 항목 · 다음 교체 <b>수시</b>') +
+      (st.nextDueDate ? ' · 예상 <b>' + esc(st.nextDueDate) + '</b>' + (st.dateByTime && st.dateByKm ? (st.nextDueDate === st.dateByTime ? ' (기간 기준)' : ' (주행거리 기준)') : '') : '');
+    if (isTireReplaceName(c.name)) {
+      var rotInt = rotationIntervalKm();
+      var rotNext = km + rotInt;
+      html += '<br>다음 교체 예정: <b>' + U.fmt(rotNext) + 'km</b> (+' + U.fmt(rotInt) + 'km · 타이어 위치교환)' +
+        (Number(c.intervalKm) > 0 ? ' · 타이어 교체 다음 ' + U.fmt(nextKm) + 'km' : '');
+      var rotNote = document.getElementById('cdRotationNext');
+      if (rotNote) rotNote.textContent = '다음 위치교환: ' + U.fmt(rotNext) + 'km (' + U.fmt(km) + ' + ' + U.fmt(rotInt) + 'km)';
+    }
+    el.innerHTML = html;
+  }
+  function saveConsDone() {
+    var id = document.getElementById('cdConsId').value;
+    var c = state.car.consumables.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    var km = Math.round(U.num(document.getElementById('cdKm').value));
+    var date = document.getElementById('cdDate').value || todayStr();
+    var cost = Math.round(U.num(document.getElementById('cdCost').value));
+    var shop = (document.getElementById('cdShop') || {}).value ? document.getElementById('cdShop').value.trim() : '';
+    var memo = document.getElementById('cdMemo').value.trim();
+    var payment = document.getElementById('cdPay').value;
+    var alsoTx = document.getElementById('cdTx') && document.getElementById('cdTx').checked;
+    var rotEl = document.getElementById('cdRotation');
+    var alsoRot = rotEl && rotEl.checked;
+    if (!(km > 0)) { showToast('실제 교체 주행거리를 입력해 주세요'); return; }
+    snapshot();
+    c.lastKm = km;
+    c.lastDate = date;
+    if (km > (Number(state.car.odometer) || 0)) state.car.odometer = km;
+    var addedTx = false;
+    var svcId = 'svc-' + U.uid();
+    var txId = null;
+    if (cost > 0 && alsoTx) {
+      txId = U.uid();
+      state.transactions.push({
+        id: txId, type: 'expense', date: date, time: nowHM(), amount: cost, category: '교통/차량', payment: payment,
+        memo: c.name + ' 교체' + (shop ? ' · ' + shop : '') + (memo ? ' · ' + memo : ''), source: 'car', carKind: 'maintenance', refId: svcId
+      });
+      addedTx = true;
+    }
+    /* 비용 유무와 상관없이 교체 이력(타임라인)은 항상 저장 */
+    state.car.services.push({ id: svcId, kind: 'maintenance', item: c.name + ' 교체', date: date, odometer: km, amount: cost || 0, payment: payment, shop: shop, memo: memo, txId: txId, consumableId: c.id });
+    var rotNext = null;
+    if (isTireReplaceName(c.name) && alsoRot) {
+      var rot = applyTireRotationFrom(km, date);
+      rotNext = km + (Number(rot.intervalKm) || 15000);
+    }
+    saveState(); closeModal();
+    ui.selectedDate = date; ui.month = U.periodKeyOf(date, paydayVal());
+    renderAll();
+    var st = consumableStats(c);
+    var msg = c.name + ' 교체 완료 · 다음 ' + (st.nextDueKm !== null ? U.fmt(st.nextDueKm) + 'km' : '주기 없음') +
+      (rotNext !== null ? ' · 위치교환 다음 ' + U.fmt(rotNext) + 'km' : '') + (addedTx ? ' · 가계부 지출 기록' : '');
+    showToast(msg, '되돌리기', undoLast, 4500);
+  }
+
+  /* ---------- 정비·교체 알림 팝업 ---------- */
+  function openCarAlertModal() {
+    var due = carDueItems();
+    var ptw = D.powertrainInfo(state.car.powertrain);
+    var html = modalHead('🔧 정비 · 교체 알림', '오늘 ' + U.dateKo(todayStr()) + ' 기준 · ' + ptw.icon + ' ' + esc(ptw.name) + ' 차량 소모품');
+    if (!due.length) {
+      html += '<div class="empty"><span class="em-ico">✅</span>지금은 교체가 필요하거나 임박한 소모품이 없어요.</div>';
+    } else {
+      html += '<p class="hint" style="margin-top:0">교체가 필요하거나 임박한 소모품이 <b>' + due.length + '건</b> 있어요. 실제 교체한 km와 날짜를 넣으면 다음 교체 시점이 자동으로 다시 계산돼요.</p><div class="alert-list">';
+      due.forEach(function (x) {
+        var c = x.c, s = x.s;
+        var badge = s.status === 'over' ? '<span class="badge due">교체 필요</span>' : '<span class="badge warn">임박</span>';
+        var leftTxt = (s.kmLeft !== null ? (s.kmLeft <= 0 ? U.fmt(-s.kmLeft) + 'km 초과' : '남은 ' + U.fmt(s.kmLeft) + 'km') : '')
+          + (s.daysLeft !== null ? (s.daysLeft <= 0 ? ' · ' + (-s.daysLeft) + '일 지남' : ' · D-' + s.daysLeft) : '');
+        html += '<div class="alert-row car-due-row" data-alert-kind="car" data-alert-id="' + c.id + '">' +
+          '<div class="alert-ico">' + (c.icon || '🔧') + '</div><div class="alert-main">' +
+          '<div class="alert-name">' + esc(c.name) + ' ' + badge + '</div>' +
+          '<div class="alert-sub">' + (s.nextDueKm !== null ? '다음 교체 ' + U.fmt(s.nextDueKm) + 'km · ' : '') + esc(leftTxt) + (s.nextDueDate ? ' · 예상 ' + esc(s.nextDueDate) : '') + '</div>' +
+          '<div class="alert-acts"><button type="button" class="btn btn-primary btn-xs" data-action="car-alert-cons-done" data-id="' + c.id + '">✅ 교체 완료 체크</button>' +
+          '<button type="button" class="btn btn-soft btn-xs" data-action="open-shop-finder" data-part="' + esc(partKeywordFor(c.name)) + '">정비소 찾기</button></div>' +
+          '</div></div>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="ic-disclaimer">앱을 열 때 교체 필요·임박 항목을 이 팝업으로 알려드려요. 앱이 꺼져 있을 때도 오는 OS 푸시 알림은 추후 Capacitor LocalNotifications 기능으로 추가할 수 있어요.</div>';
+    html += '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="car-alert-snooze">오늘 하루 보지 않기</button>' +
+      '<button type="button" class="btn btn-soft" data-action="modal-close">나중에</button></div>';
+    carAlertOpen = true;
+    openModal(html, { kind: 'car-alert' });
+  }
+  function maybeShowCarAlerts(source) {
+    try {
+      if (!state.car.model && !state.car.plate && !Number(state.car.odometer)) return false;
+      var today = todayStr();
+      if (state.car.notifSnoozeDate === today) return false;
+      if (sessionStorage.getItem('moneyapp.carAlertShown') === today) return false;
+      var due = carDueItems();
+      if (!due.length) return false;
+      openCarAlertModal();
+      sessionStorage.setItem('moneyapp.carAlertShown', today);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ---------- 내 위치 정비소 · 최저가 찾기 ---------- */
+  function shopRegionDefault() {
+    return (state.car.lastShopRegion || '').trim() || '부산 금정구';
+  }
+  function shopEffectivePart() {
+    if (shopState.part === '직접 검색') return (shopState.custom || '').trim() || '자동차 정비';
+    var base = shopState.part;
+    if ((shopState.part === '공임비 비교') && (shopState.custom || '').trim()) base = shopState.part + ' ' + shopState.custom.trim();
+    return base;
+  }
+  function shopQuery() {
+    var region = (shopState.region || '').trim() || shopRegionDefault();
+    var part = shopEffectivePart();
+    if (shopState.part === '공임비 비교' && !(shopState.custom || '').trim()) part = '정비';
+    return (region + ' ' + part).trim();
+  }
+  function shopLinksHTML() {
+    var q = shopQuery();
+    var enc = encodeURIComponent(q);
+    var part = shopEffectivePart();
+    var region = (shopState.region || '').trim() || shopRegionDefault();
+    var links = [
+      { id: 'naver-map', icon: '🗺️', name: '네이버 지도', desc: '리뷰·평점순으로 정비소 확인', url: 'https://map.naver.com/p/search/' + enc },
+      { id: 'kakao-map', icon: '📍', name: '카카오맵', desc: '가까운 순 · 후기 확인', url: 'https://map.kakao.com/?q=' + enc },
+      { id: 'gongim', icon: '🔧', name: '공임나라', desc: '차종별 표준 공임표 확인', url: 'https://www.gongim.com/standard-domestic' },
+      { id: 'tirepick', icon: '🛞', name: '타이어픽', desc: '타이어 최저가 · 장착점 비교', url: 'https://www.tire-pick.com/' },
+      { id: 'carsuri', icon: '🧰', name: '카수리', desc: '출장 엔진오일 · 배터리 · 타이어 견적', url: 'https://www.carsuri.co.kr/' },
+      { id: 'naver-search', icon: '🔎', name: '네이버 검색', desc: '「' + region + ' ' + part + ' 최저가」 검색', url: 'https://search.naver.com/search.naver?query=' + encodeURIComponent(region + ' ' + part + ' 최저가') }
+    ];
+    return links.map(function (l) {
+      return '<a class="shop-link" id="shopLink-' + l.id + '" href="' + l.url + '" target="_blank" rel="noopener noreferrer" data-shop-link="' + l.id + '">' +
+        '<span class="shop-ico">' + l.icon + '</span><span class="shop-txt"><b>' + l.name + '</b><small>' + esc(l.desc) + '</small></span><span class="shop-open">열기 ↗</span></a>';
+    }).join('');
+  }
+  function renderShopFinderBody() {
+    var wrap = document.getElementById('shopBody');
+    if (!wrap) return;
+    var parts = D.SHOP_PARTS.map(function (p) {
+      return '<button type="button" class="chip-toggle' + (shopState.part === p ? ' on' : '') + '" data-action="shop-part" data-part="' + esc(p) + '">' + esc(p) + '</button>';
+    }).join('');
+    var region = shopState.region || shopRegionDefault();
+    wrap.innerHTML =
+      '<div class="mini-label" style="margin-top:0">부품 · 검색 항목</div>' +
+      '<div class="chip-row" id="shopParts">' + parts + '</div>' +
+      '<div class="form-row" style="margin-top:8px"><label class="mini-label" for="shopCustom" style="margin-top:0">직접 검색어 (선택)</label><input class="input" id="shopCustom" type="text" placeholder="예: 점화플러그, 배터리 60L, 판금도색" maxlength="40" value="' + esc(shopState.custom || '') + '"></div>' +
+      '<div class="mini-label">내 위치 · 지역</div>' +
+      '<div class="shop-loc-row"><input class="input" id="shopRegion" type="text" placeholder="예: 부산 금정구, 동래구, 서면" value="' + esc(region) + '" aria-label="지역 입력">' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="shop-gps">📍 내 위치</button></div>' +
+      '<p class="hint" id="shopGpsNote">' + (shopState.gpsNote ? esc(shopState.gpsNote) : 'GPS 버튼을 누르면 현재 위치를 불러와 가장 가까운 정비소를 찾아요.') + '</p>' +
+      '<div class="mini-label">바로 확인하기 <small>지역 · 항목이 바뀌면 링크도 자동으로 바뀌어요</small></div>' +
+      '<div class="shop-links" id="shopLinks">' + shopLinksHTML() + '</div>' +
+      '<div class="ic-disclaimer">실시간 최저가와 평점은 지도/비교 사이트에서 내 위치 기준으로 바로 확인하실 수 있어요.</div>';
+  }
+  function openShopFinder(part) {
+    var preset = part || '엔진오일';
+    var custom = '';
+    if (D.SHOP_PARTS.indexOf(preset) < 0) { custom = preset; preset = '직접 검색'; }
+    shopState = { part: preset, region: shopRegionDefault(), custom: custom, gpsNote: '', lat: null, lng: null };
+    openModal(
+      modalHead('📍 내 위치 정비소 · 최저가 찾기', '부품을 고르고 지역이나 GPS 위치를 기준으로 지도·공임·최저가를 바로 확인하세요') +
+      '<div id="shopBody"></div>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-primary" data-action="modal-close">닫기</button></div>'
+    );
+    renderShopFinderBody();
+  }
+  function shopRefreshLinks() {
+    var el = document.getElementById('shopLinks');
+    if (el) el.innerHTML = shopLinksHTML();
+  }
+  function shopUseGps() {
+    var noteEl = document.getElementById('shopGpsNote');
+    if (!navigator.geolocation) {
+      if (noteEl) noteEl.textContent = '이 브라우저에서는 GPS 위치를 사용할 수 없어요. 지역을 직접 입력해 주세요.';
+      return;
+    }
+    if (noteEl) noteEl.textContent = '현재 위치를 불러오는 중…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude, lng = pos.coords.longitude;
+      shopState.lat = lat; shopState.lng = lng;
+      var coord = lat.toFixed(4) + ', ' + lng.toFixed(4);
+      function applyRegion(r) {
+        shopState.region = r;
+        shopState.gpsNote = 'GPS 현재 위치: ' + r + ' (' + coord + ')';
+        var inp = document.getElementById('shopRegion');
+        if (inp) inp.value = r;
+        var n = document.getElementById('shopGpsNote');
+        if (n) n.textContent = shopState.gpsNote;
+        shopRefreshLinks();
+      }
+      var done = false;
+      try {
+        var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4000);
+        fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=ko&lat=' + lat + '&lon=' + lng, { signal: ctrl ? ctrl.signal : undefined, headers: { 'Accept': 'application/json' } })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            clearTimeout(timer);
+            if (done) return;
+            done = true;
+            var a = data && data.address ? data.address : null;
+            if (a) {
+              var city = a.city || a.province || a.state || a.region || '';
+              if (city === 'Busan' || /Busan/i.test(city)) city = '부산광역시';
+              var district = a.borough || a.city_district || a.county || a.district || a.suburb || a.village || '';
+              var region = (city + ' ' + district).trim();
+              if (region) { applyRegion(region); return; }
+            }
+            applyRegion(coord);
+          })
+          .catch(function () { clearTimeout(timer); if (!done) { done = true; applyRegion(coord); } });
+      } catch (e) { applyRegion(coord); }
+    }, function (err) {
+      var msg = err && err.code === 1 ? '위치 권한이 거부됐어요. 아래 지역을 직접 입력해 주세요.' : '위치를 불러오지 못했어요. 아래 지역을 직접 입력해 주세요.';
+      shopState.gpsNote = msg;
+      var n = document.getElementById('shopGpsNote');
+      if (n) n.textContent = msg;
+    }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  }
+
+  /* ---------- 항목별 교체 이력 타임라인 ---------- */
+  function histRowHTML(sv) {
+    var kmTxt = Number(sv.odometer) > 0 ? U.fmt(sv.odometer) + 'km' : 'km 미입력';
+    var amtTxt = Number(sv.amount) > 0 ? U.won(sv.amount) : '무료/비용 없음';
+    return '<div class="hist-item">' +
+      '<div class="hist-dot"></div><div class="hist-main">' +
+      '<div class="hist-date">📅 ' + esc(sv.date || '날짜 미입력') + ' <b>' + esc(sv.item || '') + '</b></div>' +
+      '<div class="hist-meta"><span>주행거리 <b>' + kmTxt + '</b></span><span>비용 <b>' + amtTxt + '</b></span></div>' +
+      ((sv.shop || sv.memo) ? '<div class="hist-memo">' + (sv.shop ? '🏪 ' + esc(sv.shop) + ' ' : '') + (sv.memo ? '📝 ' + esc(sv.memo) : '') + '</div>' : '') +
+      '</div></div>';
+  }
+  function openConsHistoryModal(c) {
+    if (!c) return;
+    var hist = consHistoryFor(c);
+    var st = consumableStats(c);
+    var ptw = D.powertrainInfo(state.car.powertrain);
+    var sub = ptw.icon + ' ' + ptw.name + ' · ' + consGroupName(consGroupOf(c)) + ' · 이력 ' + hist.length + '건';
+    var html = modalHead('📜 ' + (c.icon || '🔧') + ' ' + esc(c.name) + ' 교체 이력', sub);
+    html += '<div class="hist-summary">' +
+      '<div><span>마지막 교체</span><b>' + (c.lastKm !== null && c.lastKm !== '' && c.lastKm !== undefined ? U.fmt(c.lastKm) + 'km' : '—') + ' · ' + esc(c.lastDate || '날짜 미입력') + '</b></div>' +
+      '<div><span>다음 교체</span><b>' + (st.nextDueKm !== null ? U.fmt(st.nextDueKm) + 'km' : '수시 교체') + (st.nextDueDate ? ' · ' + esc(st.nextDueDate) : '') + '</b></div>' +
+      '<div><span>주기 · 알림</span><b>' + ((c.intervalKm ? U.fmt(c.intervalKm) + 'km' : '') + (c.intervalKm && c.intervalMonths ? ' / ' : '') + (c.intervalMonths ? c.intervalMonths + '개월' : '') || '주기 미설정') + ' · ' + (c.notify === false ? '🔕 알림 꺼짐' : '🔔 알림 켜짐') + '</b></div>' +
+      '</div>';
+    if (!hist.length) {
+      if (c.lastDate || (c.lastKm !== null && c.lastKm !== undefined && c.lastKm !== '')) {
+        html += '<div class="mini-label">기준 기록</div><div class="hist-list" id="consHistList">' + histRowHTML({ date: c.lastDate || '', odometer: c.lastKm || 0, amount: 0, memo: c.note || '체크리스트 기준 기록', item: c.name }) + '</div>';
+        html += '<p class="hint">아직 「교체 완료 체크」로 저장된 상세 이력이 없어요. 지금부터 교체할 때마다 날짜 · km · 비용 · 정비소 메모가 여기에 차곡차곡 쌓여요.</p>';
+      } else {
+        html += emptyState('📜', '아직 교체 이력이 없어요.<br>「교체 완료 체크」로 실제 교체한 날짜·km·비용을 기록하면<br>몇 년 뒤에도 여기서 바로 확인할 수 있어요.', '');
+      }
+    } else {
+      html += '<div class="mini-label">교체 이력 타임라인 <small>최신순</small></div><div class="hist-list" id="consHistList">' + hist.map(function (sv) { return histRowHTML(sv); }).join('') + '</div>';
+    }
+    html += '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">닫기</button>' +
+      '<button type="button" class="btn btn-soft" data-action="edit-consumable" data-id="' + c.id + '">주기 설정</button>' +
+      '<button type="button" class="btn btn-primary" data-action="cons-done" data-id="' + c.id + '">✅ 교체 완료 체크</button></div>';
+    openModal(html);
+  }
+
+  /* ---------- 전체 정비·교체 타임라인 (검색·분류 필터) ---------- */
+  function timelineRecords() {
+    var consById = {};
+    state.car.consumables.forEach(function (c) { consById[c.id] = c; });
+    var recs = (state.car.services || []).map(function (s) {
+      var c = s.consumableId ? consById[s.consumableId] : null;
+      var group = c ? consGroupOf(c) : 'etc';
+      if (!c && s.kind === 'maintenance') {
+        var match = state.car.consumables.filter(function (x) { return s.item && s.item.indexOf(x.name) >= 0; })[0];
+        if (match) { c = match; group = consGroupOf(match); }
+      }
+      return { s: s, c: c, group: group, groupName: group === 'etc' ? '기타 정비' : consGroupName(group) };
+    });
+    recs.sort(function (a, b) { return a.s.date === b.s.date ? 0 : (a.s.date < b.s.date ? 1 : -1); });
+    return recs;
+  }
+  function renderTimelineList() {
+    var box = document.getElementById('tlList');
+    if (!box) return;
+    var q = String(tlState.search || '').trim().toLowerCase();
+    var recs = timelineRecords().filter(function (r) {
+      if (tlState.group !== 'all' && r.group !== tlState.group) return false;
+      if (q) {
+        var hay = [r.s.item || '', r.s.memo || '', r.s.shop || '', r.groupName, r.c ? r.c.name : ''].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    var cnt = document.getElementById('tlCount');
+    if (cnt) cnt.textContent = recs.length + '건';
+    if (!recs.length) {
+      box.innerHTML = emptyState('🔍', q ? '「' + esc(tlState.search) + '」에 맞는 정비·교체 기록이 없어요.' : '아직 저장된 정비·교체 기록이 없어요.', '');
+      return;
+    }
+    box.innerHTML = recs.map(function (r) {
+      var s = r.s;
+      return '<div class="hist-item tl-item" data-tl-group="' + r.group + '">' +
+        '<div class="hist-dot"></div><div class="hist-main">' +
+        '<div class="hist-date">📅 ' + esc(s.date || '날짜 미입력') + ' <b>' + esc(s.item || r.groupName) + '</b> <span class="badge">' + esc(r.groupName) + '</span></div>' +
+        '<div class="hist-meta"><span>주행거리 <b>' + (Number(s.odometer) > 0 ? U.fmt(s.odometer) + 'km' : 'km 미입력') + '</b></span><span>비용 <b>' + (Number(s.amount) > 0 ? U.won(s.amount) : '무료/비용 없음') + '</b></span></div>' +
+        ((s.shop || s.memo) ? '<div class="hist-memo">' + (s.shop ? '🏪 ' + esc(s.shop) + ' ' : '') + (s.memo ? '📝 ' + esc(s.memo) : '') + '</div>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+  function openServiceTimelineModal() {
+    tlState = { search: '', group: 'all' };
+    var groups = [{ id: 'all', name: '전체' }].concat(D.CONS_GROUPS, [{ id: 'etc', name: '기타 정비' }]);
+    openModal(
+      modalHead('📜 전체 정비 · 교체 타임라인', '내가 언제 엔진오일·연료필터·전조등을 교체했는지 한눈에 검색해요') +
+      '<div class="search-wrap"><input id="tlSearch" class="input search-input" type="search" placeholder="🔍 항목·카테고리 검색 (예: 전조등, 연료필터)" aria-label="정비 이력 검색" autocomplete="off"></div>' +
+      '<div class="filter-row" id="tlGroups">' + groups.map(function (g) {
+        return '<button type="button" class="chip-toggle' + (g.id === 'all' ? ' on' : '') + '" data-action="tl-group" data-group="' + g.id + '">' + esc(g.name) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="mini-label" style="margin-top:8px">기록 <span class="card-sub" id="tlCount"></span></div>' +
+      '<div id="tlList"></div>' +
+      '<p class="hint">교체 완료 체크 · 정비 기록에 저장된 모든 내역이 날짜순으로 모여요. 체크리스트 항목을 누르면 항목별 이력만 따로 볼 수도 있어요.</p>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-primary" data-action="modal-close">닫기</button></div>'
+    );
+    renderTimelineList();
+  }
+
+  /* ---------- 현재 주행거리 기준 「앞으로 교체해야 할 부품」 로드맵 ---------- */
+  function renderCarRoadmap() {
+    var el = document.getElementById('carRoadmap');
+    if (!el) return;
+    var odo = Number(state.car.odometer) || 0;
+    var items = state.car.consumables.map(function (c) { return { c: c, s: consumableStats(c) }; })
+      .filter(function (x) { return x.s.nextDueKm !== null; })
+      .sort(function (a, b) { return (a.s.kmLeft - b.s.kmLeft) || (a.s.nextDueKm - b.s.nextDueKm); });
+    var html = '<div class="card roadmap-card"><div class="card-head"><div class="card-title">🧭 앞으로 교체해야 할 부품 <span class="badge blue">현재 ' + U.fmt(odo) + 'km</span></div>' +
+      '<button type="button" class="btn btn-soft btn-xs" data-action="edit-car">현재 km 변경</button></div>';
+    if (!(odo > 0)) {
+      html += emptyState('🧭', '현재 주행거리를 입력하면 남은 km 순으로<br>앞으로 교체해야 할 부품 로드맵을 보여드려요.',
+        '<button type="button" class="btn btn-primary btn-sm" data-action="edit-car">현재 주행거리 입력</button>');
+      el.innerHTML = html + '</div>';
+      return;
+    }
+    if (!items.length) {
+      html += '<p class="hint" style="margin-top:0">주기가 설정된 항목이 없어요. 「소모품」 체크리스트에서 항목 주기를 설정해 보세요.</p></div>';
+      el.innerHTML = html;
+      return;
+    }
+    html += '<p class="hint" style="margin-top:0">남은 km 순으로 정렬했어요 · <b>교체 필요(초과) → 임박 → 다음 10,000~20,000km → 이후 예정</b> 순서로 보여드려요.</p>' +
+      '<div class="roadmap-list">';
+    items.forEach(function (x) {
+      var c = x.c, s = x.s;
+      var badge = s.status === 'over' ? '<span class="badge due">교체 필요</span>' : s.status === 'soon' ? '<span class="badge warn">임박</span>' : '<span class="badge">예정</span>';
+      var leftTxt = s.kmLeft <= 0 ? U.fmt(-s.kmLeft) + 'km 초과' : '남은 ' + U.fmt(s.kmLeft) + 'km';
+      var leftCls = s.kmLeft <= 0 ? 'urgent' : (s.kmLeft <= (s.notifyKm != null ? s.notifyKm : 1000) || (s.pct !== null && s.pct <= 15)) ? 'soon' : '';
+      html += '<div class="roadmap-row' + (s.status === 'over' ? ' crit' : s.status === 'soon' ? ' warn' : '') + '" data-cons-id="' + c.id + '" data-status="' + s.status + '" data-remaining-km="' + s.kmLeft + '">' +
+        '<div class="rm-ico">' + (c.icon || '🔧') + '</div>' +
+        '<div class="rm-main"><div class="rm-name">' + esc(c.name) + ' ' + badge + '</div>' +
+        '<div class="rm-sub">예상 교체 <b>' + U.fmt(s.nextDueKm) + 'km</b> · <span class="' + leftCls + '">' + leftTxt + '</span>' + (s.nextDueDate ? ' · ' + esc(s.nextDueDate) : '') + (s.estimatedKm ? ' · 기록 없음(현재 km 기준 예상)' : '') + '</div></div>' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="cons-done" data-id="' + c.id + '">교체 완료 체크</button>' +
+        '</div>';
+    });
+    html += '</div></div>';
+    el.innerHTML = html;
+  }
+
+  /* ---------- 한 줄 간편 입력 (말로 쓰듯 한 줄로 기록) ---------- */
+  function parseCarQuickInput(raw) {
+    var text = String(raw || '').trim();
+    var today = todayStr();
+    var work = ' ' + text + ' ';
+    var date = today;
+    if (text.indexOf('그제') >= 0) { date = U.addDays(today, -2); work = work.replace(/그제/g, ' '); }
+    else if (text.indexOf('어제') >= 0) { date = U.addDays(today, -1); work = work.replace(/어제/g, ' '); }
+    else if (text.indexOf('오늘') >= 0) { work = work.replace(/오늘/g, ' '); }
+    var dm = work.match(/(?:^|\s)(\d{1,2})\s*[\/.]\s*(\d{1,2})(?=\s|$)/) || work.match(/(?:^|\s)(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (dm) {
+      var mo = +dm[1], da = +dm[2];
+      if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+        var y = Number(today.slice(0, 4));
+        var cand = y + '-' + U.pad(mo) + '-' + U.pad(da);
+        if (cand > today) cand = (y - 1) + '-' + U.pad(mo) + '-' + U.pad(da);
+        date = cand;
+        work = work.replace(dm[0], ' ');
+      }
+    }
+    /* 주행거리 (예: 35만km, 350,000km, 17만) — 금액의 '만원'은 제외 */
+    var km = null;
+    var kmM = work.match(/(\d[\d,]*(?:\.\d+)?)\s*만\s*(?:km|키로|킬로)/i);
+    if (!kmM) kmM = work.match(/(\d[\d,]*(?:\.\d+)?)\s*만(?!\s*원)/);
+    if (kmM) { km = Math.round(Number(kmM[1].replace(/,/g, '')) * 10000); work = work.replace(kmM[0], ' '); }
+    else {
+      var kmM2 = work.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:km|키로|킬로)/i);
+      if (kmM2) { km = Math.round(Number(kmM2[1].replace(/,/g, ''))); work = work.replace(kmM2[0], ' '); }
+    }
+    /* 금액 (예: 48만원, 8만5천원, 480,000원, 5천원) */
+    var amount = null;
+    var amM = work.match(/(\d+)\s*만\s*(\d+)\s*천?\s*원?/);
+    if (amM) { amount = (+amM[1]) * 10000 + (+amM[2]) * 1000; work = work.replace(amM[0], ' '); }
+    if (amount === null) {
+      var amM2 = work.match(/(\d+(?:\.\d+)?)\s*만\s*원?/);
+      if (amM2) { amount = Math.round(Number(amM2[1]) * 10000); work = work.replace(amM2[0], ' '); }
+    }
+    if (amount === null) {
+      var amM3 = work.match(/(\d+)\s*천\s*원?/);
+      if (amM3) { amount = (+amM3[1]) * 1000; work = work.replace(amM3[0], ' '); }
+    }
+    if (amount === null) {
+      var amM4 = work.match(/(\d[\d,]{2,})\s*원/);
+      if (amM4) { amount = Math.round(Number(amM4[1].replace(/,/g, ''))); work = work.replace(amM4[0], ' '); }
+    }
+    if (amount === null) {
+      var amM5 = work.match(/(?:^|\s)(\d[\d,]{3,})(?=\s|$)/);
+      if (amM5 && Number(amM5[1].replace(/,/g, '')) >= 1000) { amount = Math.round(Number(amM5[1].replace(/,/g, ''))); work = work.replace(amM5[0], ' '); }
+    }
+    /* 결제수단 */
+    var pays = payList();
+    var defPay = pays.some(function (p) { return p.id === 'credit'; }) ? 'credit' : (pays[0] ? pays[0].id : 'credit');
+    var payment = defPay, payKw = '';
+    if (/현금/.test(work)) { payment = 'cash'; payKw = '현금'; }
+    else if (/계좌|이체/.test(work)) { payment = 'account'; payKw = /이체/.test(work) ? '이체' : '계좌'; }
+    else if (/체크\s*카드|체크/.test(work)) { payment = 'debit'; payKw = /체크\s*카드/.test(work) ? '체크카드' : '체크'; }
+    else if (/신용\s*카드|카드/.test(work)) { payment = 'credit'; payKw = /신용\s*카드/.test(work) ? '신용카드' : '카드'; }
+    if (!pays.some(function (p) { return p.id === payment; })) payment = defPay;
+    if (payKw) work = work.replace(payKw, ' ');
+    /* 항목 매칭 */
+    var cons = state.car.consumables;
+    function findCons(re) { return cons.filter(function (c) { return re.test(c.name); })[0] || null; }
+    var matched = null;
+    if (/타이어/.test(work) && /위치\s*교환|앞\s*뒤|앞뒤|로테이션/.test(work)) matched = findCons(/타이어\s*위치교환/);
+    if (!matched && /타이어/.test(work)) matched = findCons(/타이어\s*교체/) || findCons(/타이어\s*위치교환/);
+    if (!matched) {
+      var rules = [
+        [/엔진\s*오일/, /엔진오일/], [/연료\s*필터/, /연료필터/], [/요소수/, /요소수/], [/dpf/i, /DPF/],
+        [/에어\s*컨\s*필터|실내\s*필터|공조\s*필터/, /에어컨 필터/], [/에어\s*클리너/, /에어클리너/],
+        [/브레이크\s*액|브레이크\s*오일/, /브레이크액/], [/브레이크\s*패드|브레이크/, /브레이크 패드/],
+        [/점화\s*플러그|플러그/, /점화플러그/], [/미션\s*오일/, /미션오일/], [/감속기/, /감속기/], [/냉각수|부동액/, /냉각수/],
+        [/뒷\s*와이퍼|뒤\s*와이퍼/, /뒷 와이퍼/], [/와이퍼/, /와이퍼/], [/워셔액/, /워셔액/], [/배터리/, /배터리/],
+        [/전조등|헤드라이트/, /전조등/], [/후미등|테일\s*램프/, /후미등/], [/브레이크등/, /브레이크등/],
+        [/방향지시등|깜빡이/, /방향지시등/], [/실내등|번호판등/, /실내등/], [/냉각팬\s*필터/, /냉각팬 필터/],
+        [/스택\s*공기/, /스택 공기/], [/이온\s*필터/, /이온 필터/], [/수소\s*센서/, /수소 센서/], [/수소\s*탱크|고압밸브/, /수소탱크/],
+        [/하부|충전포트/, /하부/], [/구동벨트|HSG/, /구동벨트/]
+      ];
+      for (var ri = 0; ri < rules.length && !matched; ri++) {
+        if (rules[ri][0].test(work)) matched = findCons(rules[ri][1]);
+      }
+    }
+    /* 남은 글자 → 정비소명 + 메모 (토큰 단위로 부품·동작 키워드만 제거해 정비소명 '타이어프로' 같은 단어를 보존) */
+    var tokenStop = /^(타이어|위치교환|위치|교환|교체|4개|4본|네짝|갈았|바꿈|바꿨|엔진오일|연료필터|요소수|dpf|에어컨필터|에어필터|에어클리너|브레이크패드|브레이크액|브레이크오일|점화플러그|미션오일|감속기오일|감속기|냉각수|부동액|배터리|와이퍼|앞와이퍼|뒷와이퍼|워셔액|전조등|헤드라이트|후미등|테일램프|브레이크등|방향지시등|깜빡이|실내등|번호판등|수소탱크|고압밸브|수소센서|이온필터|스택공기필터|하부|충전포트|냉각팬필터|구동벨트|hsg|내차|현재|지금|주행거리|장착|탈착)$/i;
+    var cleanTokens = work.replace(/\s+/g, ' ').trim().split(' ').filter(function (tk) {
+      if (!tk) return false;
+      var norm = tk.replace(/(을|를|이|가|은|는|도|에|에서|으로|로)$/, '');
+      return !tokenStop.test(norm) && !tokenStop.test(tk);
+    });
+    var shop = '', memo = '';
+    if (cleanTokens.length === 1) {
+      if (/포함|오일|정품|정비|합성유|공임/.test(cleanTokens[0])) memo = cleanTokens[0]; else shop = cleanTokens[0];
+    } else if (cleanTokens.length > 1) {
+      shop = cleanTokens[0];
+      memo = cleanTokens.slice(1).join(' ');
+    }
+    var curOdo = Number(state.car.odometer) || 0;
+    return {
+      consId: matched ? matched.id : '', consName: matched ? matched.name : '',
+      km: km || curOdo, amount: amount || 0, date: date, payment: payment, shop: shop, memo: memo,
+      isTireReplace: !!(matched && isTireReplaceName(matched.name)),
+      raw: text
+    };
+  }
+  function renderCarQuickPreview() {
+    var box = document.getElementById('carQuickPreview');
+    if (!box) return;
+    var p = carQuick.parsed;
+    if (!p) { box.innerHTML = ''; return; }
+    var cons = state.car.consumables;
+    var consOpts = '<option value="">항목 선택</option>' + cons.map(function (c) {
+      return '<option value="' + c.id + '"' + (p.consId === c.id ? ' selected' : '') + '>' + (c.icon || '🔧') + ' ' + esc(c.name) + '</option>';
+    }).join('');
+    var pays = payList().map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (p.payment === x.id ? ' selected' : '') + '>' + esc(x.icon || '💳') + ' ' + esc(x.name) + '</option>';
+    }).join('');
+    var isTireRep = p.consId && isTireReplaceName((cons.filter(function (x) { return x.id === p.consId; })[0] || {}).name);
+    var rotInt = rotationIntervalKm();
+    var rotNext = (Number(p.km) || 0) + rotInt;
+    box.innerHTML = '<div class="cq-preview"><div class="mini-label" style="margin-top:8px">미리보기 <small>값을 고친 뒤 저장하세요</small></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cqCons" style="margin-top:0">항목</label><select class="input" id="cqCons">' + consOpts + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="cqKm" style="margin-top:0">현재 주행거리(km)</label><input class="input" id="cqKm" type="text" inputmode="numeric" value="' + (p.km ? U.fmt(p.km) : '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cqAmount" style="margin-top:0">금액(원)</label><input class="input" id="cqAmount" type="text" inputmode="numeric" value="' + (p.amount ? U.fmt(p.amount) : '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cqDate" style="margin-top:0">날짜</label><input class="input" id="cqDate" type="date" value="' + esc(p.date) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="cqPay" style="margin-top:0">결제수단</label><select class="input" id="cqPay">' + pays + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="cqShop" style="margin-top:0">정비소명</label><input class="input" id="cqShop" type="text" value="' + esc(p.shop || '') + '" maxlength="40" placeholder="예: 타이어프로"></div></div>' +
+      '<div class="form-row"><label class="mini-label" for="cqMemo" style="margin-top:0">포함 내역 · 메모</label><input class="input" id="cqMemo" type="text" value="' + esc(p.memo || '') + '" maxlength="60" placeholder="예: 얼라인먼트·장착비 포함"></div>' +
+      '<div class="cq-next" id="cqNext"></div>' +
+      (isTireRep ? '<label class="sms-check cd-rot" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;background:var(--amber-bg);border-radius:12px;padding:8px 10px;margin-top:6px"><input type="checkbox" id="cqRotation" checked style="width:18px;height:18px;margin-top:1px;accent-color:var(--primary)"><span><b>' + U.fmt(rotInt) + 'km 후 타이어 위치교환 알림 함께 등록</b><br><small style="color:var(--amber)">다음 위치교환: ' + U.fmt(rotNext) + 'km (' + U.fmt(p.km || 0) + ' + ' + U.fmt(rotInt) + 'km)</small></span></label>' : '') +
+      '<label class="sms-check" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;margin-top:6px"><input type="checkbox" id="cqLedger" checked style="width:18px;height:18px;margin-top:1px;accent-color:var(--primary)"><span>금액을 <b>가계부 교통/차량 지출</b>에도 기록 (선택한 결제수단으로)</span></label>' +
+      '<div class="set-actions" style="margin-top:10px"><button type="button" class="btn btn-primary btn-sm" data-action="car-quick-save">한 줄 입력 저장</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="car-quick-clear">지우기</button></div></div>';
+    updateCarQuickNext();
+  }
+  function updateCarQuickNext() {
+    var el = document.getElementById('cqNext');
+    if (!el) return;
+    var consId = (document.getElementById('cqCons') || {}).value;
+    var km = Math.round(U.num((document.getElementById('cqKm') || {}).value));
+    var c = state.car.consumables.filter(function (x) { return x.id === consId; })[0];
+    if (!c) { el.innerHTML = '<span class="muted">항목을 선택하면 다음 교체 예정을 계산해요.</span>'; return; }
+    var rotChk = document.getElementById('cqRotation');
+    var parts = [];
+    if (isTireReplaceName(c.name)) {
+      var rotInt = rotationIntervalKm();
+      var rotNext = km + rotInt;
+      parts.push('다음 교체 예정: <b>' + U.fmt(rotNext) + 'km</b> (+' + U.fmt(rotInt) + 'km · 타이어 위치교환' + (rotChk && !rotChk.checked ? ' — 알림 등록 꺼짐' : '') + ')');
+      if (Number(c.intervalKm) > 0) parts.push('타이어 교체 다음: ' + U.fmt(km + Number(c.intervalKm)) + 'km (+' + U.fmt(c.intervalKm) + 'km)');
+    } else if (Number(c.intervalKm) > 0) {
+      parts.push('다음 교체 예정: <b>' + U.fmt(km + Number(c.intervalKm)) + 'km</b> (+' + U.fmt(c.intervalKm) + 'km)');
+    } else {
+      parts.push('주기 미설정(수시 교체) · 교체 이력에 저장돼요');
+    }
+    el.innerHTML = parts.join('<br>');
+  }
+  function parseCarQuickAndPreview() {
+    var ti = document.getElementById('carQuickText');
+    carQuick.text = ti ? ti.value : '';
+    if (!String(carQuick.text).trim()) { carQuick.parsed = null; renderCarQuickPreview(); return; }
+    carQuick.parsed = parseCarQuickInput(carQuick.text);
+    renderCarQuickPreview();
+  }
+  function scheduleCarQuickParse() {
+    clearTimeout(carQuickTimer);
+    carQuickTimer = setTimeout(parseCarQuickAndPreview, 260);
+  }
+  function clearCarQuick() {
+    carQuick.text = ''; carQuick.parsed = null;
+    var qi = document.getElementById('carQuickText'); if (qi) qi.value = '';
+    var box = document.getElementById('carQuickPreview'); if (box) box.innerHTML = '';
+  }
+  function saveCarQuick() {
+    var consId = (document.getElementById('cqCons') || {}).value;
+    var c = state.car.consumables.filter(function (x) { return x.id === consId; })[0];
+    if (!c) { showToast('항목을 선택해 주세요'); return; }
+    var km = Math.round(U.num(document.getElementById('cqKm').value));
+    if (!(km > 0)) { showToast('현재 주행거리(km)를 입력해 주세요'); return; }
+    var amount = Math.round(U.num(document.getElementById('cqAmount').value));
+    var date = document.getElementById('cqDate').value || todayStr();
+    var payment = document.getElementById('cqPay').value || 'credit';
+    var shop = document.getElementById('cqShop').value.trim();
+    var memo = document.getElementById('cqMemo').value.trim();
+    var rotEl = document.getElementById('cqRotation');
+    var alsoRot = rotEl && rotEl.checked;
+    var ledgerEl = document.getElementById('cqLedger');
+    var alsoTx = ledgerEl ? ledgerEl.checked : true;
+    snapshot();
+    if (km > (Number(state.car.odometer) || 0)) state.car.odometer = km;
+    c.lastKm = km; c.lastDate = date;
+    var svcId = 'svc-' + U.uid();
+    var txId = null;
+    if (amount > 0 && alsoTx) {
+      txId = U.uid();
+      state.transactions.push({
+        id: txId, type: 'expense', date: date, time: nowHM(), amount: amount, category: '교통/차량', payment: payment,
+        memo: c.name + ' 교체' + (shop ? ' · ' + shop : '') + (memo ? ' · ' + memo : ''), source: 'car', carKind: 'maintenance', refId: svcId
+      });
+    }
+    state.car.services.push({ id: svcId, kind: 'maintenance', item: c.name + ' 교체', date: date, odometer: km, amount: amount || 0, payment: payment, shop: shop, memo: memo, txId: txId, consumableId: c.id });
+    var rotNext = null;
+    if (isTireReplaceName(c.name) && alsoRot) {
+      var rot = applyTireRotationFrom(km, date);
+      rotNext = km + (Number(rot.intervalKm) || 15000);
+    }
+    saveState();
+    clearCarQuick();
+    ui.selectedDate = date; ui.month = U.periodKeyOf(date, paydayVal());
+    renderAll();
+    var msg = '한 줄 입력 저장 · ' + c.name + ' (' + U.fmt(km) + 'km)' + (rotNext !== null ? ' · 다음 위치교환 ' + U.fmt(rotNext) + 'km' : '') + (amount > 0 ? ' · ' + U.won(amount) : '');
+    showToast(msg, '되돌리기', undoLast, 4500);
   }
 
   /* ============================================================
@@ -1594,9 +3177,9 @@
     document.title = ui.view === 'home' ? '스마트 가계부 · 차계부 올인원' : (VIEW_TITLES[ui.view] || '스마트 가계부') + ' · 스마트 가계부';
   }
   function renderBell() {
-    var alerts = getAlerts();
+    var total = getAlerts().length + getPaceAlerts().length + carDueItems().length;
     var badge = document.getElementById('bellBadge');
-    if (alerts.length) { badge.textContent = String(alerts.length); badge.classList.remove('hidden'); }
+    if (total) { badge.textContent = String(total); badge.classList.remove('hidden'); }
     else badge.classList.add('hidden');
   }
   function renderAll() {
@@ -1639,14 +3222,21 @@
     var ov = document.getElementById('modalOverlay');
     ov.classList.remove('hidden');
     ov.dataset.dismissible = opts.dismissible === false ? '0' : '1';
+    ov.dataset.modalKind = opts.kind || '';
     document.body.style.overflow = 'hidden';
     confirmCb = null;
   }
   function closeModal() {
-    document.getElementById('modalOverlay').classList.add('hidden');
+    var ov = document.getElementById('modalOverlay');
+    var kind = ov.dataset.modalKind || '';
+    ov.classList.add('hidden');
+    ov.dataset.modalKind = '';
     document.getElementById('modalCard').innerHTML = '';
     confirmCb = null;
+    if (kind === 'car-alert') carAlertOpen = false;
     if (!ui.sheet) document.body.style.overflow = '';
+    /* 결제 알림 팝업을 닫으면 이어서 정비·교체 알림 팝업을 확인 */
+    if (kind === 'alerts') setTimeout(function () { maybeShowCarAlerts('boot'); }, 320);
   }
   function isModalOpen() { return !document.getElementById('modalOverlay').classList.contains('hidden'); }
   function modalHead(title, sub) {
@@ -1703,8 +3293,35 @@
       });
       html += '</div>';
     }
+    /* 예산 페이스 알림 */
+    var pa = getPaceAlerts();
+    if (pa.length) {
+      html += '<div class="mini-label" style="margin-top:12px">⏱ 예산 페이스 알림 <span class="badge warn">' + pa.length + '건</span></div><div class="alert-list">';
+      pa.forEach(function (a) {
+        html += '<div class="alert-row pace-alert-row" data-alert-kind="pace" data-pace-id="' + esc(a.id) + '" data-pace-status="' + a.status + '">' +
+          '<div class="alert-ico">' + a.icon + '</div><div class="alert-main">' +
+          '<div class="alert-name">' + esc(a.name) + ' <span class="badge ' + (a.status === 'over' ? 'due' : 'warn') + '">' + (a.status === 'over' ? '예산 초과' : '지출 빠름 · 초과 예상') + '</span></div>' +
+          '<div class="alert-sub">지출 ' + U.fmt(a.spent) + ' / 예산 ' + U.fmt(a.budget) + '원 (' + a.pct + '%) · ' + esc(paceAlertText(a)) + '</div>' +
+          '<div class="alert-acts"><button type="button" class="btn btn-soft btn-xs" data-action="edit-budgets">예산 조정</button></div></div></div>';
+      });
+      html += '</div>';
+    }
+    /* 정비·교체 알림 (차계부) */
+    var cd = carDueItems();
+    if (cd.length) {
+      html += '<div class="mini-label" style="margin-top:12px">🔧 정비 · 교체 알림 <span class="badge blue">' + cd.length + '건</span></div><div class="alert-list">';
+      cd.forEach(function (x) {
+        var badge2 = x.s.status === 'over' ? '<span class="badge due">교체 필요</span>' : '<span class="badge warn">임박</span>';
+        var sub2 = (x.s.kmLeft !== null && x.s.kmLeft <= 0 ? U.fmt(-x.s.kmLeft) + 'km 초과' : (x.s.kmLeft !== null ? '남은 ' + U.fmt(x.s.kmLeft) + 'km' : '')) + (x.s.nextDueDate ? ' · ' + esc(x.s.nextDueDate) : '');
+        html += '<div class="alert-row car-due-row" data-alert-kind="car" data-cons-id="' + x.c.id + '" data-status="' + x.s.status + '">' +
+          '<div class="alert-ico">' + (x.c.icon || '🔧') + '</div><div class="alert-main">' +
+          '<div class="alert-name">' + esc(x.c.name) + ' ' + badge2 + '</div><div class="alert-sub">' + sub2 + '</div>' +
+          '<div class="alert-acts"><button type="button" class="btn btn-primary btn-xs" data-action="car-alert-cons-done" data-id="' + x.c.id + '">교체 완료 체크</button></div></div></div>';
+      });
+      html += '</div>';
+    }
     html += '<div class="modal-foot"><button type="button" class="btn btn-soft" data-action="modal-close">나중에 확인</button></div>';
-    openModal(html);
+    openModal(html, { kind: 'alerts' });
   }
 
   function findAlert(kind, id) {
@@ -1733,13 +3350,35 @@
 
   /* ---------- 예산 설정 모달 ---------- */
   function openBudgetModal() {
+    var key = curMonthKey();
+    var bud = budgetStats(key);
+    var byCat = {};
+    bud.rows.forEach(function (r) { byCat[r.cat.name] = r; });
     var rows = D.CATEGORIES.expense.map(function (c, i) {
       var v = state.budgets[c.name] ? state.budgets[c.name] : '';
+      var r = byCat[c.name];
+      var hint = '';
+      if (r && r.pace) {
+        var pc = r.pace;
+        var pcls = pc.status === 'over' ? 'over' : pc.status === 'fast' ? 'fast' : 'ok';
+        var pbadge = pc.status === 'over' ? '🔴 예산 초과' : pc.status === 'fast' ? '🟠 지출 빠름' : '';
+        hint = '<div class="bud-pace-line ' + pcls + '" data-bud-pace="' + esc(c.name) + '">' + (pbadge ? pbadge + ' · ' : '') + '지출 ' + U.fmt(pc.spent) + '원 (' + pc.pct + '%) · 월말 예상 ' + U.fmt(pc.projectedEnd) + '원' + (pc.projectedOver > 0 ? ' (+' + U.fmt(pc.projectedOver) + '원 초과 예상)' : '') + ' · 하루 권장 ' + U.fmt(pc.dailySafeAllowance) + '원' + (pc.daysLeft > 0 ? ' (남은 ' + pc.daysLeft + '일)' : '') + '</div>';
+      }
       return '<div class="form-row"><label class="mini-label" for="bud-input-' + i + '" style="margin-top:0">' + c.icon + ' ' + esc(c.name) + '</label>' +
-        '<input class="input" id="bud-input-' + i + '" data-cat="' + esc(c.name) + '" type="text" inputmode="numeric" placeholder="0" value="' + (v ? U.fmt(v) : '') + '" autocomplete="off"></div>';
+        '<input class="input" id="bud-input-' + i + '" data-cat="' + esc(c.name) + '" type="text" inputmode="numeric" placeholder="0" value="' + (v ? U.fmt(v) : '') + '" autocomplete="off">' + hint + '</div>';
+    }).join('');
+    var gRows = D.MAJOR_GROUPS.map(function (g) {
+      var v = state.groupBudgets && state.groupBudgets[g.id] ? state.groupBudgets[g.id] : '';
+      var sumCat = g.cats.reduce(function (a, c) { return a + (Number(state.budgets[c]) || 0); }, 0);
+      return '<div class="form-row"><label class="mini-label" for="gbud-' + g.id + '" style="margin-top:0">' + g.icon + ' ' + esc(g.name) + ' <small>중분류 합계 ' + (sumCat ? U.fmt(sumCat) + '원' : '0원') + '</small></label>' +
+        '<input class="input" id="gbud-' + g.id + '" data-group-budget="' + g.id + '" type="text" inputmode="numeric" placeholder="' + (sumCat ? U.fmt(sumCat) : '대분류 예산 (선택)') + '" value="' + (v ? U.fmt(v) : '') + '" autocomplete="off"></div>';
     }).join('');
     openModal(
-      modalHead('🎯 카테고리별 월 예산', '매달 반복 적용되는 예산이에요 · 80% 주의 / 100% 초과 경고') +
+      modalHead('🎯 카테고리별 월 예산', '예산 소진 속도(페이스)까지 알려드려요 · 남은 기간보다 지출이 빠르면 🟠 지출 빠름, 예산을 넘으면 🔴 예산 초과') +
+      '<div class="card-sub" style="margin:2px 0 6px">대분류별 예산 합계 (선택)</div>' +
+      '<div class="form-grid-2">' + gRows + '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="card-sub" style="margin:2px 0 6px">중분류 카테고리별 예산</div>' +
       '<div class="form-grid-2">' + rows + '</div>' +
       '<p class="hint">비워두면 그 카테고리는 예산 미설정이에요. 금액은 원 단위로 입력하세요.</p>' +
       '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
@@ -1753,8 +3392,15 @@
       var v = U.num(inp.value);
       if (v > 0) nb[inp.dataset.cat] = Math.round(v);
     });
+    var gInputs = document.querySelectorAll('#modalCard input[data-group-budget]');
+    var ng = {};
+    gInputs.forEach(function (inp) {
+      var v = U.num(inp.value);
+      if (v > 0) ng[inp.dataset.groupBudget] = Math.round(v);
+    });
     snapshot();
     state.budgets = nb;
+    state.groupBudgets = ng;
     saveState(); closeModal(); renderAll();
     showToast('예산을 저장했어요');
   }
@@ -1978,44 +3624,6 @@
     );
   }
 
-  /* ---------- 차 프로필 모달 ---------- */
-  function openCarProfileModal() {
-    var c = state.car;
-    var fuels = Object.keys(D.FUEL_TYPES).map(function (k) {
-      var f = D.FUEL_TYPES[k];
-      return '<option value="' + k + '"' + (c.fuelType === k ? ' selected' : '') + '>' + f.icon + ' ' + f.name + '</option>';
-    }).join('');
-    openModal(
-      modalHead('🚗 내 차 프로필', '실연비·소모품 게이지 계산에 사용돼요') +
-      '<div class="form-row"><label class="mini-label" for="cpfModel" style="margin-top:0">차종</label><input class="input" id="cpfModel" type="text" placeholder="예: 현대 쏘나타 디 엣지" maxlength="40" value="' + esc(c.model) + '"></div>' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfPlate" style="margin-top:0">번호판 메모</label><input class="input" id="cpfPlate" type="text" placeholder="예: 부산 12가 3456" maxlength="30" value="' + esc(c.plate) + '"></div>' +
-      '<div class="form-row"><label class="mini-label" for="cpfFuel" style="margin-top:0">유종</label><select class="input" id="cpfFuel">' + fuels + '</select></div></div>' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfOdo" style="margin-top:0">현재 누적 주행거리(km)</label><input class="input" id="cpfOdo" type="text" inputmode="numeric" placeholder="0" value="' + (c.odometer ? U.fmt(c.odometer) : '') + '"></div>' +
-      '<div class="form-row"><label class="mini-label" for="cpfTire" style="margin-top:0">타이어 규격</label><input class="input" id="cpfTire" type="text" placeholder="예: 235/45R18 98V" maxlength="30" value="' + esc(c.tireSpec) + '"></div></div>' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cpfInsEnd" style="margin-top:0">자동차보험 만기일</label><input class="input" id="cpfInsEnd" type="date" value="' + esc(c.insuranceEnd || '') + '"></div>' +
-      '<div class="form-row"><label class="mini-label" for="cpfInsCompany" style="margin-top:0">보험사 (선택)</label><input class="input" id="cpfInsCompany" type="text" placeholder="예: 삼성화재" maxlength="20" value="' + esc(c.insuranceCompany || '') + '"></div></div>' +
-      '<div class="form-row"><label class="mini-label" for="cpfMemo" style="margin-top:0">메모 (선택)</label><input class="input" id="cpfMemo" type="text" placeholder="예: 엔진오일은 합성유로 교체" maxlength="60" value="' + esc(c.memo || '') + '"></div>' +
-      '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
-      '<button type="button" class="btn btn-primary" data-action="save-car-profile">저장</button></div>'
-    );
-  }
-  function saveCarProfile() {
-    snapshot();
-    var c = state.car;
-    c.model = document.getElementById('cpfModel').value.trim();
-    c.plate = document.getElementById('cpfPlate').value.trim();
-    c.fuelType = document.getElementById('cpfFuel').value;
-    var odo = Math.round(U.num(document.getElementById('cpfOdo').value));
-    var maxLogOdo = state.car.fuelLogs.reduce(function (a, l) { return Math.max(a, Number(l.odometer) || 0); }, 0);
-    c.odometer = Math.max(odo, maxLogOdo);
-    c.tireSpec = document.getElementById('cpfTire').value.trim();
-    c.insuranceEnd = document.getElementById('cpfInsEnd').value;
-    c.insuranceCompany = document.getElementById('cpfInsCompany').value.trim();
-    c.memo = document.getElementById('cpfMemo').value.trim();
-    saveState(); closeModal(); renderAll();
-    showToast('내 차 정보를 저장했어요');
-  }
-
   /* ---------- 주유 기록 모달 ---------- */
   function openFuelModal() {
     var ft = D.fuelInfo(state.car.fuelType);
@@ -2162,20 +3770,35 @@
     showToast('정비 기록 저장 · 가계부 교통/차량에 자동 반영했어요' + (consId ? ' · 소모품 교체일도 갱신' : ''));
   }
 
-  /* ---------- 소모품 모달 ---------- */
+  /* ---------- 소모품 · 내 항목 추가/수정 모달 (주기·알림 기준·알림 ON/OFF·기본값 복원) ---------- */
+  function consumableHasDefault(c) {
+    if (!c) return false;
+    return D.powertrainDefaults(state.car.powertrain || 'gasoline').some(function (d) { return d.name === c.name; });
+  }
   function openConsumableModal(c) {
     var isEdit = !!c;
     var odo = Number(state.car.odometer) || 0;
+    var group = isEdit ? consGroupOf(c) : 'custom';
+    var groupOpts = D.CONS_GROUPS.map(function (g) {
+      return '<option value="' + g.id + '"' + (group === g.id ? ' selected' : '') + '>' + g.name + '</option>';
+    }).join('');
+    var canRestore = isEdit && consumableHasDefault(c);
     openModal(
-      modalHead(isEdit ? '🔩 소모품 항목 수정' : '🔩 소모품 항목 추가', '주기(km·개월)와 마지막 교체 시점을 기준으로 남은 수명을 계산해요') +
+      modalHead(isEdit ? '🔩 소모품 주기 설정' : '🧰 내 항목 추가', isEdit ? '교체 주기(km·개월)와 알림 기준을 내 차에 맞게 바꿔요' : '트렁크 가스쇼바·사이드미러·블랙박스 SD카드처럼 세세한 것까지 내 항목으로 관리해요') +
       '<input type="hidden" id="kId" value="' + (isEdit ? c.id : '') + '">' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kName" style="margin-top:0">항목 이름</label><input class="input" id="kName" type="text" placeholder="예: 냉각수" maxlength="30" value="' + (isEdit ? esc(c.name) : '') + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kName" style="margin-top:0">항목 이름</label><input class="input" id="kName" type="text" placeholder="예: 트렁크 가스쇼바, 사이드미러" maxlength="30" value="' + (isEdit ? esc(c.name) : '') + '"></div>' +
       '<div class="form-row"><label class="mini-label" for="kIcon" style="margin-top:0">아이콘(이모지)</label><input class="input" id="kIcon" type="text" placeholder="🔧" maxlength="4" value="' + (isEdit ? esc(c.icon || '🔧') : '🔧') + '"></div></div>' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kIntervalKm" style="margin-top:0">교체 주기(km)</label><input class="input" id="kIntervalKm" type="text" inputmode="numeric" placeholder="예: 10000" value="' + (isEdit ? (c.intervalKm || '') : '10000') + '"></div>' +
-      '<div class="form-row"><label class="mini-label" for="kIntervalMonths" style="margin-top:0">교체 주기(개월)</label><input class="input" id="kIntervalMonths" type="text" inputmode="numeric" placeholder="예: 12" value="' + (isEdit ? (c.intervalMonths || '') : '12') + '"></div></div>' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kLastDate" style="margin-top:0">마지막 교체일</label><input class="input" id="kLastDate" type="date" value="' + (isEdit ? esc(c.lastDate || '') : todayStr()) + '"></div>' +
-      '<div class="form-row"><label class="mini-label" for="kLastKm" style="margin-top:0">마지막 교체 시 km</label><input class="input" id="kLastKm" type="text" inputmode="numeric" placeholder="예: 120230" value="' + (isEdit ? (c.lastKm != null ? c.lastKm : '') : (odo || '')) + '"></div></div>' +
-      '<div class="form-row"><label class="mini-label" for="kNote" style="margin-top:0">메모 (선택)</label><input class="input" id="kNote" type="text" placeholder="예: 합성유 기준" maxlength="40" value="' + (isEdit ? esc(c.note || '') : '') + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kGroup" style="margin-top:0">분류</label><select class="input" id="kGroup">' + groupOpts + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="kNotify" style="margin-top:0">교체 알림</label><label class="sms-check" style="display:flex;gap:8px;align-items:center;font-size:13px;height:46px;padding:0 12px;background:var(--chip);border-radius:14px"><input type="checkbox" id="kNotify"' + (!isEdit || c.notify !== false ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:var(--primary)"><span>알림 ON/OFF</span></label></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kIntervalKm" style="margin-top:0">교체 주기(km)</label><input class="input" id="kIntervalKm" type="text" inputmode="numeric" placeholder="수시 교체면 비움" value="' + (isEdit ? (c.intervalKm || '') : '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="kIntervalMonths" style="margin-top:0">교체 주기(개월)</label><input class="input" id="kIntervalMonths" type="text" inputmode="numeric" placeholder="수시 교체면 비움" value="' + (isEdit ? (c.intervalMonths || '') : '') + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kNotifyKm" style="margin-top:0">임박 알림 기준(km)</label><input class="input" id="kNotifyKm" type="text" inputmode="numeric" placeholder="1000" value="' + (isEdit ? (c.notifyKm != null ? c.notifyKm : 1000) : 1000) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="kNotifyDays" style="margin-top:0">임박 알림 기준(일)</label><input class="input" id="kNotifyDays" type="text" inputmode="numeric" placeholder="30" value="' + (isEdit ? (c.notifyDays != null ? c.notifyDays : 30) : 30) + '"></div></div>' +
+      '<p class="hint" style="margin-top:-2px">남은 km 또는 남은 일수가 알림 기준 이하(또는 남은 수명 15% 이하)면 <b>임박</b>, 0 이하이면 <b>교체 필요</b>로 표시하고 앱을 열 때 팝업으로 알려드려요. 주기를 비워두면 「수시 교체」 항목이에요.</p>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="kLastDate" style="margin-top:0">마지막 교체일 (선택)</label><input class="input" id="kLastDate" type="date" value="' + (isEdit ? esc(c.lastDate || '') : '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="kLastKm" style="margin-top:0">마지막 교체 시 km (선택)</label><input class="input" id="kLastKm" type="text" inputmode="numeric" placeholder="예: 120230" value="' + (isEdit ? (c.lastKm != null ? c.lastKm : '') : (odo || '')) + '"></div></div>' +
+      '<div class="form-row"><label class="mini-label" for="kNote" style="margin-top:0">메모 (선택)</label><input class="input" id="kNote" type="text" placeholder="예: 합성유 기준 · 부품 번호" maxlength="40" value="' + (isEdit ? esc(c.note || '') : '') + '"></div>' +
+      (canRestore ? '<button type="button" class="btn btn-soft btn-sm" data-action="restore-consumable-default" data-id="' + c.id + '" style="width:100%;margin-top:4px">↺ 차종 기본값으로 복원 (' + D.powertrainInfo(state.car.powertrain).name + ')</button>' : '') +
       '<div class="modal-foot">' + (isEdit ? '<button type="button" class="btn btn-ghost" data-action="delete-consumable" data-id="' + c.id + '" style="margin-right:auto;color:var(--red)">삭제</button>' : '') +
       '<button type="button" class="btn btn-ghost" data-action="modal-close">취소</button><button type="button" class="btn btn-primary" data-action="save-consumable">저장</button></div>'
     );
@@ -2184,22 +3807,29 @@
     var id = document.getElementById('kId').value;
     var name = document.getElementById('kName').value.trim();
     var icon = document.getElementById('kIcon').value.trim() || '🔧';
+    var groupEl = document.getElementById('kGroup');
+    var group = groupEl && CONS_GROUP_IDS.indexOf(groupEl.value) >= 0 ? groupEl.value : 'custom';
+    var notifyEl = document.getElementById('kNotify');
+    var notify = notifyEl ? !!notifyEl.checked : true;
     var intervalKm = Math.round(U.num(document.getElementById('kIntervalKm').value));
     var intervalMonths = Math.round(U.num(document.getElementById('kIntervalMonths').value));
+    var notifyKmEl = document.getElementById('kNotifyKm');
+    var notifyDaysEl = document.getElementById('kNotifyDays');
+    var notifyKm = notifyKmEl && notifyKmEl.value.trim() !== '' ? Math.max(0, Math.round(U.num(notifyKmEl.value))) : 1000;
+    var notifyDays = notifyDaysEl && notifyDaysEl.value.trim() !== '' ? Math.max(0, Math.round(U.num(notifyDaysEl.value))) : 30;
     var lastDate = document.getElementById('kLastDate').value;
     var lastKmRaw = document.getElementById('kLastKm').value.trim();
     var lastKm = lastKmRaw === '' ? null : Math.round(U.num(lastKmRaw));
     var note = document.getElementById('kNote').value.trim();
     if (!name) { showToast('항목 이름을 입력해 주세요'); return; }
-    if (intervalKm <= 0 && intervalMonths <= 0) { showToast('교체 주기(km 또는 개월)를 입력해 주세요'); return; }
     snapshot();
     if (id) {
       var c = state.car.consumables.filter(function (x) { return x.id === id; })[0];
-      if (c) Object.assign(c, { name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note });
-      showToast('소모품 항목을 수정했어요');
+      if (c) Object.assign(c, { name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note, group: group, notify: notify, notifyKm: notifyKm, notifyDays: notifyDays });
+      showToast('주기·알림 설정을 저장했어요');
     } else {
-      state.car.consumables.push({ id: U.uid(), name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note, custom: true });
-      showToast('소모품 항목을 추가했어요');
+      state.car.consumables.push({ id: U.uid(), name: name, icon: icon, intervalKm: intervalKm, intervalMonths: intervalMonths, lastDate: lastDate, lastKm: lastKm, note: note, custom: true, group: group, notify: notify, notifyKm: notifyKm, notifyDays: notifyDays });
+      showToast('내 항목을 추가했어요 · 「' + consGroupName(group) + '」 분류에 저장');
     }
     saveState(); closeModal(); renderAll();
   }
@@ -2235,6 +3865,17 @@
       tx: tx || null
     };
     if (ui.sheet.payment !== 'credit' || ui.sheet.type !== 'expense') ui.sheet.installment = 1;
+    var pf = opts.prefill;
+    if (pf && !tx) {
+      if (pf.type) ui.sheet.type = pf.type;
+      if (pf.category && (D.CATEGORIES[ui.sheet.type] || []).some(function (c) { return c.name === pf.category; })) ui.sheet.category = pf.category;
+      if (pf.payment && paysAll.some(function (p) { return p.id === pf.payment; })) ui.sheet.payment = pf.payment;
+      if (pf.amount != null) ui.sheet.amountStr = String(pf.amount);
+      if (pf.memo != null) ui.sheet.memo = pf.memo;
+      if (pf.installment) ui.sheet.installment = Math.max(1, Math.min(24, Number(pf.installment) || 1));
+      if (pf.date) ui.sheet.date = pf.date;
+      ui.sheet.fixed = suggestFixed(ui.sheet.category);
+    }
 
     document.getElementById('sheetTitle').textContent = tx ? '내역 수정' : '빠른 입력';
     document.getElementById('sheetTemplatesWrap').classList.toggle('hidden', !!tx);
@@ -2247,9 +3888,9 @@
     // 할부 옵션
     var sel = document.getElementById('sheetInstallment');
     var opt = '<option value="1">일시불</option>';
-    for (var m = 2; m <= 12; m++) opt += '<option value="' + m + '">' + m + '개월 할부</option>';
+    for (var m = 2; m <= 24; m++) opt += '<option value="' + m + '">' + m + '개월 할부</option>';
     sel.innerHTML = opt;
-    sel.value = '1';
+    sel.value = String(ui.sheet.installment || 1);
     var note = document.getElementById('sheetEditNote');
     if (tx) {
       var n = '수정 중인 내역: ' + U.dateKo(tx.date) + ' · ' + U.won(tx.amount);
@@ -2397,7 +4038,7 @@
       showToast('내역을 수정했어요', '되돌리기', undoLast);
       return;
     }
-    var inst = (s.type === 'expense' && s.payment === 'credit') ? Math.max(1, Math.min(12, Number(s.installment) || 1)) : 1;
+    var inst = (s.type === 'expense' && s.payment === 'credit') ? Math.max(1, Math.min(24, Number(s.installment) || 1)) : 1;
     var count = 0;
     if (inst > 1) {
       var groupId = 'inst-' + U.uid();
@@ -2640,6 +4281,7 @@
     ui.view = v;
     renderAll();
     try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+    if (v === 'car') setTimeout(function () { if (ui.view === 'car' && !isModalOpen()) maybeShowCarAlerts('tab'); }, 260);
   }
   function changeMonth(delta) {
     ui.month = U.monthAdd(ui.month, delta);
@@ -2700,13 +4342,24 @@
     var parsed = (window.SmsParser && text.trim()) ? window.SmsParser.parse(text, { now: new Date() }) : [];
     smsState.items = parsed.map(function (p, i) {
       var list = D.CATEGORIES[p.type] || D.CATEGORIES.expense;
-      var cat = p.category;
-      if (!list.some(function (c) { return c.name === cat; })) cat = list[0].name;
+      var baseCat = p.category;
+      if (!list.some(function (c) { return c.name === baseCat; })) baseCat = list[0].name;
+      var cat = baseCat;
+      var origMemo = p.memo || '';
+      var memo = origMemo;
+      var rule = findMerchantRule(p.raw, origMemo);
+      var autoMapped = false, ruleId = null;
+      if (rule) {
+        memo = rule.displayName;
+        if (list.some(function (c) { return c.name === rule.category; })) cat = rule.category;
+        autoMapped = true; ruleId = rule.id;
+      }
       return {
         idx: i, raw: p.raw, cancelled: !!p.cancelled, type: p.type, amount: p.amount, date: p.date, time: p.time,
         category: cat, payment: (function () { var pl = payList(); return pl.some(function (x) { return x.id === p.payment; }) ? p.payment : (pl.some(function (x) { return x.id === 'credit'; }) ? 'credit' : pl[0].id); })(), payLabel: p.payLabel || '', installment: p.installment || 1,
-        memo: p.memo || '', fuel: !!p.fuel, fuelReg: false, checked: !p.cancelled,
-        origPayment: p.payment, origCategory: cat
+        memo: memo, origMemo: origMemo, origCategory: baseCat, ruleId: ruleId, autoMapped: autoMapped, rulePrompt: false, saveRule: false,
+        fuel: !!p.fuel, fuelReg: false, checked: !p.cancelled,
+        origPayment: p.payment
       };
     });
     renderSmsResult();
@@ -2734,14 +4387,33 @@
     else tags += '<span class="badge ok">' + ci.icon + ' ' + esc(it.category) + ' 자동 추천</span>';
     if (it.installment > 1) tags += '<span class="badge violet">💳 ' + it.installment + '개월 할부</span>';
     if (it.fuel) tags += '<span class="badge warn">⛽ 주유</span>';
+    if (it.autoMapped) {
+      tags += '<span class="badge blue sms-auto-badge">🔄 자동 치환됨</span>';
+      tags += '<button type="button" class="mini-btn sms-rule-mini" data-action="sms-rule-edit" data-idx="' + i + '">✏️ 수정</button>';
+      tags += '<button type="button" class="mini-btn sms-rule-mini" data-action="sms-rule-disable" data-idx="' + i + '">해제</button>';
+      if (it.origMemo) tags += '<span class="badge">원본: ' + esc(it.origMemo) + '</span>';
+    } else if (!it.cancelled) {
+      tags += '<button type="button" class="mini-btn sms-rule-mini" data-action="sms-rule-toggle" data-idx="' + i + '">⚙ 규칙 저장</button>';
+    }
+    var rulePromptHtml = '';
+    if (it.rulePrompt) {
+      var origRaw = it.origMemo || '';
+      rulePromptHtml = '<div class="sms-rule-prompt" data-rule-prompt="' + i + '">' +
+        '<div class="sms-rule-q">앞으로도 \'<b>' + esc(origRaw) + '</b>\'가 오면 \'<b>' + esc(it.memo) + '</b>\'로 자동 적용할까요?</div>' +
+        '<div class="sms-rule-actions">' +
+        '<label class="sms-check sms-rule-save"><input type="checkbox" data-sms-idx="' + i + '" data-sms-field="saveRule"' + (it.saveRule ? ' checked' : '') + '><span>규칙 저장 · 카테고리 <b>' + esc(it.category) + '</b></span></label>' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="sms-rule-apply-now" data-idx="' + i + '">지금 규칙 저장</button>' +
+        '</div></div>';
+    }
     return '<div class="sms-card' + (it.checked ? '' : ' off') + '" data-sms-idx="' + i + '">' +
       '<div class="sms-card-head">' +
         '<label class="sms-check"><input type="checkbox" data-sms-idx="' + i + '" data-sms-field="checked"' + (it.checked ? ' checked' : '') + ' aria-label="이 내역 선택"></label>' +
         '<span class="sms-cat-ico">' + ci.icon + '</span>' +
-        '<input class="input sms-memo" type="text" data-sms-idx="' + i + '" data-sms-field="memo" value="' + esc(it.memo) + '" maxlength="60" aria-label="가맹점·메모">' +
+        '<input class="input sms-memo" type="text" data-sms-idx="' + i + '" data-sms-field="memo" value="' + esc(it.memo) + '" maxlength="60" placeholder="표시 상호명" aria-label="표시 상호명">' +
         '<button type="button" class="mini-btn" data-action="sms-remove" data-idx="' + i + '" aria-label="이 항목 빼기">✕</button>' +
       '</div>' +
       '<div class="sms-tags">' + tags + '</div>' +
+      rulePromptHtml +
       '<div class="sms-grid">' +
         '<label class="sms-field"><span>구분</span><select class="input" data-sms-idx="' + i + '" data-sms-field="type">' +
           '<option value="expense"' + (it.type === 'expense' ? ' selected' : '') + '>💸 지출</option>' +
@@ -2775,6 +4447,14 @@
     box.innerHTML = html;
     updateSmsSummary();
   }
+  function rerenderSmsKeepFocus(idx, field) {
+    renderSmsResult();
+    try {
+      var sel = '.sms-card[data-sms-idx="' + idx + '"] [data-sms-field="' + field + '"]';
+      var el = document.querySelector(sel);
+      if (el) { el.focus(); if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); }
+    } catch (e) {}
+  }
   function updateSmsSummary() {
     var sum = document.getElementById('smsSummary');
     var btn = document.getElementById('smsSaveBtn');
@@ -2803,7 +4483,22 @@
     if (!it) return;
     var f = t.dataset.smsField;
     if (f === 'amount') it.amount = U.num(t.value);
-    else if (f === 'memo') it.memo = t.value;
+    else if (f === 'memo') {
+      it.memo = t.value;
+      var orig = String(it.origMemo || '').trim();
+      var cur = String(it.memo || '').trim();
+      var need = cur !== '' && cur !== orig;
+      if (need && !it.rulePrompt) {
+        it.rulePrompt = true; it.saveRule = true;
+        rerenderSmsKeepFocus(it.idx, 'memo');
+        return;
+      }
+      if (!need && it.rulePrompt && !it.autoMapped) {
+        it.rulePrompt = false;
+        rerenderSmsKeepFocus(it.idx, 'memo');
+        return;
+      }
+    }
     updateSmsSummary();
   }
   function onSmsFieldChange(t) {
@@ -2818,6 +4513,7 @@
     }
     if (f === 'amount') { it.amount = U.num(t.value); t.value = it.amount ? U.fmt(it.amount) : ''; updateSmsSummary(); return; }
     if (f === 'memo') { it.memo = t.value; return; }
+    if (f === 'saveRule') { it.saveRule = !!t.checked; return; }
     if (f === 'type') {
       it.type = t.value === 'income' ? 'income' : 'expense';
       if (it.type === 'income') { it.payment = 'account'; it.installment = 1; }
@@ -2903,8 +4599,13 @@
     var invalid = picked.filter(function (x) { return !(U.num(x.amount) > 0) || !x.date || !x.category; });
     if (invalid.length) { showToast('금액·날짜·카테고리를 확인해 주세요'); return; }
     snapshot();
-    var count = 0, fuelCount = 0, lastDate = '';
+    var count = 0, fuelCount = 0, lastDate = '', ruleCount = 0;
     picked.forEach(function (it) {
+      /* 수정된 표시 상호명을 규칙으로 저장 (체크된 경우) */
+      if (it.rulePrompt && it.saveRule && String(it.memo || '').trim() && String(it.origMemo || '').trim() && String(it.memo).trim() !== String(it.origMemo).trim()) {
+        var rr = upsertMerchantRule({ id: it.ruleId, rawPattern: it.origMemo, displayName: it.memo, category: it.category, matchType: 'contains' });
+        if (rr) ruleCount++;
+      }
       var txs = smsBuildTransactions(it);
       txs.forEach(function (tx) {
         state.transactions.push(tx);
@@ -2918,7 +4619,7 @@
     closeSmsModal();
     if (lastDate) { ui.month = U.periodKeyOf(lastDate, paydayVal()); ui.selectedDate = lastDate; }
     renderAll();
-    var msg = picked.length + '건 등록 완료' + (count > picked.length ? ' · 할부 포함 ' + count + '건 기록' : '') + (fuelCount ? ' · 주유 ' + fuelCount + '건 차계부 연동' : '');
+    var msg = picked.length + '건 등록 완료' + (count > picked.length ? ' · 할부 포함 ' + count + '건 기록' : '') + (fuelCount ? ' · 주유 ' + fuelCount + '건 차계부 연동' : '') + (ruleCount ? ' · 상호명 규칙 ' + ruleCount + '개 저장' : '');
     showToast(msg, '되돌리기', undoLast, 4200);
   }
 
@@ -3080,7 +4781,11 @@
       }
       case 'save-consumable': saveConsumable(); break;
       case 'delete-consumable': deleteConsumable(el.dataset.id); break;
-      case 'cons-done': consDone(el.dataset.id); break;
+      case 'cons-done': {
+        var cdone = state.car.consumables.filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (cdone) openConsDoneModal(cdone);
+        break;
+      }
       case 'export-json': exportJSON(); break;
       case 'export-csv': exportCSV(); break;
       case 'import-json': { var f = document.getElementById('restoreFile'); if (f) f.click(); break; }
@@ -3154,6 +4859,162 @@
       case 'contribute-goal': {
         var gc = state.goals.filter(function (x) { return x.id === el.dataset.id; })[0];
         if (gc) openGoalContributeModal(gc);
+        break;
+      }
+      case 'open-inst-calc': openInstCalcModal(); break;
+      case 'ic-preset': {
+        syncInstCalcInputs();
+        var pr = D.CARD_INSTALLMENT_PRESETS.filter(function (x) { return x.id === el.dataset.preset; })[0];
+        if (pr) { instCalc.presetId = pr.id; instCalc.rate = pr.rate; }
+        renderInstCalcModal();
+        break;
+      }
+      case 'ic-save': saveInstCalcResult(); break;
+      case 'ic-to-quick': instCalcToQuick(); break;
+      case 'ic-load-sim': {
+        var sim = (state.installmentSims || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (sim) openInstCalcModal({ name: sim.name, amount: sim.amount, months: sim.months, presetId: sim.presetId, rate: sim.rate, cardId: sim.cardId });
+        break;
+      }
+      case 'ic-del-sim': {
+        snapshot();
+        state.installmentSims = (state.installmentSims || []).filter(function (x) { return x.id !== el.dataset.id; });
+        saveState(); renderInstCalcResult(); renderReportCalcCard();
+        showToast('저장된 계산을 삭제했어요', '되돌리기', undoLast);
+        break;
+      }
+      case 'add-merchant-rule': openMerchantRuleModal(null); break;
+      case 'edit-merchant-rule': {
+        var mrule = (state.merchantRules || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (mrule) openMerchantRuleModal(mrule);
+        break;
+      }
+      case 'save-merchant-rule': saveMerchantRuleForm(); break;
+      case 'toggle-merchant-rule': {
+        var tr = (state.merchantRules || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (tr) { snapshot(); tr.enabled = !tr.enabled; tr.updatedAt = new Date().toISOString(); saveState(); renderAll(); showToast('상호명 규칙을 ' + (tr.enabled ? '켰어요' : '꺼요') + ' · ' + tr.rawPattern, '되돌리기', undoLast); }
+        break;
+      }
+      case 'delete-merchant-rule': deleteMerchantRule(el.dataset.id); break;
+      case 'delete-merchant-rule-from-modal': { var did = el.dataset.id; closeModal(); deleteMerchantRule(did); break; }
+      case 'sms-rule-toggle': {
+        var si1 = smsState.items[Number(el.dataset.idx)];
+        if (si1) {
+          var mi1 = document.querySelector('.sms-card[data-sms-idx="' + si1.idx + '"] [data-sms-field="memo"]');
+          if (mi1) si1.memo = mi1.value;
+          si1.rulePrompt = !si1.rulePrompt; if (si1.rulePrompt) si1.saveRule = true;
+          renderSmsResult();
+        }
+        break;
+      }
+      case 'sms-rule-edit': {
+        var si2 = smsState.items[Number(el.dataset.idx)];
+        if (si2) { si2.rulePrompt = true; si2.saveRule = true; renderSmsResult(); var mi2 = document.querySelector('.sms-card[data-sms-idx="' + si2.idx + '"] [data-sms-field="memo"]'); if (mi2) mi2.focus(); }
+        break;
+      }
+      case 'sms-rule-disable': {
+        var si3 = smsState.items[Number(el.dataset.idx)];
+        if (si3) {
+          var dr = si3.ruleId ? state.merchantRules.filter(function (x) { return x.id === si3.ruleId; })[0] : findMerchantRule(si3.raw, si3.origMemo);
+          if (dr) { snapshot(); dr.enabled = false; dr.updatedAt = new Date().toISOString(); saveState(); }
+          si3.memo = si3.origMemo; si3.category = si3.origCategory || autoSmsCategory(si3.origMemo, si3.type);
+          si3.autoMapped = false; si3.ruleId = null; si3.rulePrompt = false;
+          renderSmsResult(); renderSettings();
+          showToast('자동 치환을 해제했어요 · 설정에서 다시 켤 수 있어요');
+        }
+        break;
+      }
+      case 'sms-rule-apply-now': {
+        var si4 = smsState.items[Number(el.dataset.idx)];
+        if (si4) {
+          var mi4 = document.querySelector('.sms-card[data-sms-idx="' + si4.idx + '"] [data-sms-field="memo"]');
+          if (mi4) si4.memo = mi4.value;
+          if (!String(si4.memo || '').trim() || !String(si4.origMemo || '').trim()) { showToast('원본 상호명과 표시 상호명을 확인해 주세요'); break; }
+          snapshot();
+          var nr = upsertMerchantRule({ id: si4.ruleId, rawPattern: si4.origMemo, displayName: si4.memo, category: si4.category, matchType: 'contains' });
+          if (nr) { saveState(); si4.ruleId = nr.id; si4.autoMapped = true; si4.rulePrompt = false; renderSmsResult(); renderSettings(); showToast("앞으로 '" + si4.origMemo + "' → '" + si4.memo + "' 자동 적용 규칙을 저장했어요", '되돌리기', undoLast); }
+        }
+        break;
+      }
+      case 'open-cons-history': {
+        var hc = state.car.consumables.filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (hc) openConsHistoryModal(hc);
+        break;
+      }
+      case 'open-service-timeline': openServiceTimelineModal(); break;
+      case 'tl-group': {
+        tlState.group = el.dataset.group || 'all';
+        document.querySelectorAll('#tlGroups [data-action="tl-group"]').forEach(function (b) { b.classList.toggle('on', b.dataset.group === tlState.group); });
+        renderTimelineList();
+        break;
+      }
+      case 'cons-group-filter': {
+        ui.consGroup = el.dataset.group || 'all';
+        renderCar();
+        break;
+      }
+      case 'open-interval-ref': openIntervalRefModal(); break;
+      case 'car-alert-cons-done': {
+        var ac = state.car.consumables.filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (ac) openConsDoneModal(ac);
+        break;
+      }
+      case 'car-alert-snooze': {
+        state.car.notifSnoozeDate = todayStr();
+        saveState(); closeModal();
+        showToast('오늘 하루는 정비·교체 알림을 보여드리지 않을게요');
+        break;
+      }
+      case 'cpf-powertrain': {
+        var draft1 = readCarProfileForm();
+        draft1.powertrain = el.dataset.pt;
+        draft1.fuelType = D.powertrainInfo(draft1.powertrain).fuelType;
+        openCarProfileModal(draft1);
+        break;
+      }
+      case 'cpf-apply-replace': applyCarProfileDraft(carProfileDraft, true); break;
+      case 'cpf-apply-keep': applyCarProfileDraft(carProfileDraft, false); break;
+      case 'cpf-apply-cancel': openCarProfileModal(carProfileDraft); break;
+      case 'shop-part': {
+        var regEl0 = document.getElementById('shopRegion'); var cusEl0 = document.getElementById('shopCustom');
+        if (regEl0) shopState.region = regEl0.value;
+        if (cusEl0) shopState.custom = cusEl0.value;
+        shopState.part = el.dataset.part || '엔진오일';
+        renderShopFinderBody();
+        break;
+      }
+      case 'shop-gps': {
+        var regEl1 = document.getElementById('shopRegion'); var cusEl1 = document.getElementById('shopCustom');
+        if (regEl1) shopState.region = regEl1.value;
+        if (cusEl1) shopState.custom = cusEl1.value;
+        shopUseGps();
+        break;
+      }
+      case 'open-shop-finder': openShopFinder(el.dataset.part || null); break;
+      case 'ref-edit-consumable': {
+        var rn = el.dataset.name || '';
+        var rc = ensureConsumableByName(rn);
+        if (rc) openConsumableModal(rc);
+        break;
+      }
+      case 'restore-consumable-default': restoreConsumableDefault(el.dataset.id); break;
+      case 'restore-all-consumable-defaults': restoreAllConsumableDefaults(); break;
+      case 'car-quick-parse': parseCarQuickAndPreview(); break;
+      case 'car-quick-clear': clearCarQuick(); break;
+      case 'car-quick-save': saveCarQuick(); break;
+      case 'save-cons-done': saveConsDone(); break;
+      case 'toggle-major': {
+        var mid = el.dataset.major;
+        var mItem = el.closest('.major-item');
+        var mOpen = mItem ? mItem.classList.contains('open') : false;
+        ui.majorOpen[mid] = !mOpen;
+        if (mItem) {
+          mItem.classList.toggle('open', !mOpen);
+          var mBody = mItem.querySelector('.major-sub');
+          if (mBody) mBody.classList.toggle('hidden', mOpen);
+          var mBtn = mItem.querySelector('.major-row');
+          if (mBtn) mBtn.setAttribute('aria-expanded', String(!mOpen));
+        }
         break;
       }
       case 'save-goal-contrib': saveGoalContrib(); break;
@@ -3238,6 +5099,25 @@
         onSmsFieldInput(t);
       } else if (t.id === 'fAmount' || t.id === 'fUnit' || t.id === 'fLiters' || t.id === 'fOdo' || t.id === 'fDate') {
         if (t.id !== 'fOdo' && t.id !== 'fDate') recalcFuel(t.id); else updateFuelPreview();
+      } else if (t.id === 'icName' || t.id === 'icAmount' || t.id === 'icRate') {
+        syncInstCalcInputs();
+        if (t.id === 'icRate') {
+          instCalc.presetId = 'custom';
+          document.querySelectorAll('#icPresets [data-preset]').forEach(function (b) { b.classList.toggle('on', b.dataset.preset === 'custom'); });
+        }
+        renderInstCalcResult();
+      } else if (t.id === 'cdKm') {
+        updateConsDonePreview();
+      } else if (t.id === 'shopRegion') {
+        shopState.region = t.value; shopRefreshLinks();
+      } else if (t.id === 'shopCustom') {
+        shopState.custom = t.value; shopRefreshLinks();
+      } else if (t.id === 'tlSearch') {
+        tlState.search = t.value; renderTimelineList();
+      } else if (t.id === 'carQuickText') {
+        carQuick.text = t.value; scheduleCarQuickParse();
+      } else if (t.id === 'cqKm' || t.id === 'cqAmount') {
+        updateCarQuickNext();
       }
     });
 
@@ -3254,6 +5134,16 @@
       else if (t.id === 'sKind') updateServiceConsWrap();
       else if (t.id === 'paydaySelect') changePayday(t.value);
       else if (t.id === 'restoreFile') handleRestoreFile(t.files && t.files[0]);
+      else if (t.id === 'icAmount') {
+        var amt = Math.round(U.num(t.value));
+        t.value = amt ? U.fmt(amt) : '';
+        syncInstCalcInputs(); renderInstCalcResult();
+      }
+      else if (t.id === 'icMonths' || t.id === 'icCard') { syncInstCalcInputs(); renderInstCalcResult(); }
+      else if (t.id === 'cdDate') updateConsDonePreview();
+      else if (t.id === 'shopRegion') { shopState.region = t.value; shopRefreshLinks(); }
+      else if (t.id === 'cqCons' || t.id === 'cqRotation') { updateCarQuickNext(); }
+      else if (t.id === 'cqAmount') { var cqa = Math.round(U.num(t.value)); t.value = cqa ? U.fmt(cqa) : ''; updateCarQuickNext(); }
       else if (t.dataset && t.dataset.smsField) onSmsFieldChange(t);
     });
 
@@ -3280,13 +5170,17 @@
   function maybeShowAlertsOnBoot() {
     try {
       var today = todayStr();
-      if (sessionStorage.getItem('moneyapp.alertsShown') === today) return;
-      var alerts = getAlerts();
-      if (alerts.length) {
-        openAlertsModal();
+      if (sessionStorage.getItem('moneyapp.alertsShown') !== today) {
+        var alerts = getAlerts();
+        if (alerts.length) {
+          openAlertsModal();
+          sessionStorage.setItem('moneyapp.alertsShown', today);
+          return;
+        }
         sessionStorage.setItem('moneyapp.alertsShown', today);
       }
     } catch (e) {}
+    maybeShowCarAlerts('boot');
   }
 
   function registerSW() {
@@ -3328,9 +5222,19 @@
         fuelStats: fuelStats, carMonthStats: carMonthStats, consumableStats: consumableStats, recurringDue: recurringDue,
         noSpendStats: noSpendStats, fixedStats: fixedStats, moodStats: moodStats, paymentStats: paymentStats,
         yearStats: yearStats, balanceOf: balanceOf, periodRange: periodRangeOf, periodKeyOf: function (d) { return U.periodKeyOf(d, paydayVal()); },
-        isFixedTx: isFixedTx, paydayVal: paydayVal
+        isFixedTx: isFixedTx, paydayVal: paydayVal,
+        monthlyDrivingKm: monthlyDrivingKm, instCalcParams: instCalcParams, instCalcBreakdown: instCalcBreakdown,
+        paceFrom: paceFrom, budgetPace: budgetPace, getPaceAlerts: getPaceAlerts, majorStats: majorStats
       },
-      version: '3.0.0'
+      instCalc: { open: openInstCalcModal, params: instCalcParams },
+      car: {
+        dueItems: carDueItems, showAlert: openCarAlertModal, maybeShowAlert: maybeShowCarAlerts,
+        historyFor: consHistoryFor, openHistory: openConsHistoryModal, openTimeline: openServiceTimelineModal,
+        monthlyDrivingKm: monthlyDrivingKm, timelineRecords: timelineRecords
+      },
+      shop: { open: openShopFinder, state: function () { return shopState; } },
+      rules: { find: findMerchantRule },
+      version: '3.1.0'
     };
   }
 
