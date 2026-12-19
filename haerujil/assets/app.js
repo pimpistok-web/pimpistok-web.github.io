@@ -12,7 +12,8 @@
     last: "hj.lastSpot",
     favs: "hj.favs",
     gear: "hj.gear",
-    base: "hj.mapBase"
+    base: "hj.mapBase",
+    mode: "hj.mode"
   };
 
   var state = {
@@ -24,6 +25,9 @@
     region: "전체",
     base: "sat",
     theme: "dark",
+    mode: "haerujil",
+    banQuery: "",
+    banCls: "all",
     fromGeocode: false,
     initialView: ""
   };
@@ -116,6 +120,32 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", state.theme === "dark" ? "#05121e" : "#eef6fb");
     $("#themeBtn").textContent = state.theme === "dark" ? "🌙" : "☀️";
+  }
+
+  /* ---------------- mode: 🌊 해루질 ↔ 🎣 바다낚시 ---------------- */
+  function getMode() { return state.mode === "fishing" ? "fishing" : "haerujil"; }
+  function applyMode() {
+    var mode = getMode();
+    document.documentElement.setAttribute("data-mode", mode);
+    $$("#modeToggle [data-mode]").forEach(function (b) {
+      var on = b.dataset.mode === mode;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    var sub = $("#brandSub");
+    if (sub) sub.textContent = mode === "fishing" ? "물때 · 입질타임 · 금어기 · 조과" : "물때 · 바다날씨 · 지도 · 조과";
+    var mark = $(".brand-mark");
+    if (mark) mark.textContent = mode === "fishing" ? "🎣" : "🌊";
+  }
+  function setMode(m) {
+    var next = m === "fishing" ? "fishing" : "haerujil";
+    if (getMode() === next) return;
+    state.mode = next;
+    setJSON(LS.mode, next);
+    applyMode();
+    if (state.model) renderSea();
+    if (window.HJ_CATCH) window.HJ_CATCH.render();
+    toast(next === "fishing" ? "🎣 바다낚시 모드로 바꿨습니다." : "🌊 해루질 모드로 바꿨습니다.");
   }
 
   /* ---------------- tabs ---------------- */
@@ -323,9 +353,15 @@
     });
     var area = d + " L " + x(1440).toFixed(1) + " " + (H - padB) + " L " + x(0).toFixed(1) + " " + (H - padB) + " Z";
 
-    /* 골든타임 밴드 — 금색 세로 그라데이션 + 상단 바 + 좌우 경계선 */
-    var shade = model.windows.map(function (w) {
-      var st = Math.max(0, w.t - 90), en = Math.min(1440, w.t + 90);
+    /* 골든타임 밴드 — 금색 세로 그라데이션 + 상단 바 + 좌우 경계선
+       바다낚시 모드에서는 만조·간조 전후 120분(입질 피크)을 같은 금색으로 표시합니다. */
+    var fishing = getMode() === "fishing";
+    var shadeBands = fishing
+      ? ((tide.extremes || []).map(function (e) { return { t: e.t }; }))
+      : (model.windows || []);
+    var shadeHalf = fishing ? 120 : 90;
+    var shade = shadeBands.map(function (w) {
+      var st = Math.max(0, w.t - shadeHalf), en = Math.min(1440, w.t + shadeHalf);
       var w0 = x(st), w1 = Math.max(x(st) + 0.5, x(en));
       var x0 = w0.toFixed(1), x1 = w1.toFixed(1);
       var bw = (w1 - w0).toFixed(1), bh = (H - padT - padB).toFixed(1);
@@ -400,10 +436,226 @@
       " · " + label + " " + next.hhmm + " (약 " + (h ? h + "시간 " : "") + m + "분 후)";
   }
 
+  /* ---------------- 바다낚시 모드: 입질 타임 · 금어기 신호등 ---------------- */
+  function toMinOfDay(hhmm) {
+    if (!hhmm || String(hhmm).indexOf(":") < 0) return null;
+    var p = String(hhmm).split(":");
+    return Number(p[0]) * 60 + Number(p[1]);
+  }
+
+  /* 만조·간조 전후 120분 = 입질 피크 */
+  function biteWindows(model) {
+    if (!model.tide || !model.tide.extremes) return [];
+    var sr = toMinOfDay(model.sun && model.sun.sunrise);
+    var ss = toMinOfDay(model.sun && model.sun.sunset);
+    return model.tide.extremes.slice().sort(function (a, b) { return a.t - b.t; }).map(function (e) {
+      var isNight = (sr !== null && ss !== null) ? !(e.t >= sr && e.t <= ss) : false;
+      return {
+        t: e.t, type: e.type, hhmm: e.hhmm, cm: e.cm,
+        start: A.fmtHM(Math.max(0, e.t - 120)), end: A.fmtHM(Math.min(1439, e.t + 120)),
+        isNight: isNight
+      };
+    });
+  }
+
+  /* 하루 물 흐름을 초·중·끝 들물/날물 3등분 구간으로 나눔 */
+  function phaseSegments(model) {
+    var ex = (model.tide && model.tide.extremes) ? model.tide.extremes.slice().sort(function (a, b) { return a.t - b.t; }) : [];
+    if (ex.length < 2) return [];
+    var anchors = [];
+    if (ex[0].t > 1) anchors.push({ t: 0, type: ex[0].type === "high" ? "low" : "high", virtual: true });
+    anchors = anchors.concat(ex);
+    var segs = [];
+    for (var i = 0; i < anchors.length - 1; i++) {
+      var a = anchors[i], b = anchors[i + 1];
+      var rising = b.type === "high";
+      var names = rising ? ["초들물", "중들물", "끝들물"] : ["초날물", "중날물", "끝날물"];
+      var dur = b.t - a.t;
+      for (var k = 0; k < 3; k++) {
+        var ss = a.t + dur * k / 3, ee = a.t + dur * (k + 1) / 3;
+        segs.push({ name: names[k], rising: rising, s: ss, e: ee, from: A.fmtHM(ss), to: A.fmtHM(ee) });
+      }
+    }
+    return segs;
+  }
+
+  function fishingPhaseNow(model) {
+    if (!model.tide || !model.tide.extremes || model.tide.extremes.length < 2) return null;
+    if (model.date !== A.todayISO()) return null;
+    var k = A.kstNow();
+    var nowM = k.getHours() * 60 + k.getMinutes();
+    var segs = phaseSegments(model);
+    for (var i = 0; i < segs.length; i++) {
+      if (nowM >= segs[i].s && nowM < segs[i].e) {
+        var next = null;
+        for (var j = 0; j < model.tide.extremes.length; j++) {
+          if (model.tide.extremes[j].t > nowM) { next = model.tide.extremes[j]; break; }
+        }
+        return { name: segs[i].name, rising: segs[i].rising, seg: segs[i], next: next, nowM: nowM };
+      }
+    }
+    return null;
+  }
+
+  function heroPhaseLine(m) {
+    if (getMode() === "fishing") {
+      var ph = fishingPhaseNow(m);
+      if (!ph) return "";
+      var gap = ph.next ? Math.round(ph.next.t - ph.nowM) : 0;
+      var gh = Math.floor(gap / 60), gm = gap % 60;
+      var nt = ph.next ? " · " + (ph.next.type === "high" ? "만조 " : "간조 ") + ph.next.hhmm +
+        " (약 " + (gh ? gh + "시간 " : "") + gm + "분 후)" : "";
+      return '<div class="hint-row" style="font-size:12.5px;color:var(--cyan);font-weight:700">🎣 지금은 ' +
+        esc(ph.name) + esc(nt) + "</div>";
+    }
+    var t = tidePhaseText(m);
+    return t ? '<div class="hint-row" style="font-size:12.5px;color:var(--cyan);font-weight:700">🌊 ' + esc(t) + "</div>" : "";
+  }
+
+  function metricLine(label, value) {
+    return '<span class="bm"><em>' + esc(label) + "</em> " + esc(value) + "</span>";
+  }
+
+  function biteTimeHtml(m) {
+    var wins = biteWindows(m);
+    if (!wins.length) {
+      return '<article class="card"><div class="status">이 날짜의 조위 정보를 계산할 수 없어 입질 타임을 표시할 수 없습니다.</div></article>';
+    }
+    var now = fishingPhaseNow(m);
+    var nowM = now ? now.nowM : null;
+    var segs = phaseSegments(m);
+    var isToday = m.date === A.todayISO();
+
+    var nowLine = "";
+    if (now) {
+      var gap = now.next ? Math.round(now.next.t - nowM) : 0;
+      var gh = Math.floor(gap / 60), gm = gap % 60;
+      var nextTxt = now.next ? ((now.next.type === "high" ? "만조 " : "간조 ") + now.next.hhmm +
+        " (약 " + (gh ? gh + "시간 " : "") + gm + "분 후)") : "";
+      nowLine = '<div class="bite-now">🎣 지금은 <b>' + esc(now.name) + "</b>" + (nextTxt ? " · 다음 " + esc(nextTxt) : "") + "</div>";
+    } else if (!isToday) {
+      nowLine = '<div class="bite-now" style="background:var(--surface-2);border-color:var(--border)">📅 ' +
+        esc(A.fmtDayLabel(m.date)) + " (" + esc(A.weekdayKR(m.date)) + ") 물 흐름 — 아래 시간표 참고</div>";
+    }
+
+    var winHtml = wins.map(function (w) {
+      var inNow = nowM !== null && nowM >= w.t - 120 && nowM <= w.t + 120;
+      var high = w.type === "high";
+      return '<div class="bite-win' + (inNow ? " is-now" : "") + '">' +
+        '<div><div class="bw-time">' + (high ? "▲ " : "▼ ") + w.start + " ~ " + w.end + "</div>" +
+        '<div class="bw-sub">' + (high ? "만조" : "간조") + " " + w.hhmm + " (" + w.cm + "cm) 전후 2시간" +
+          (w.isNight ? " · 🌙 야간" : " · ☀️ 주간") + "</div></div>" +
+        '<span class="bw-ico">' + (inNow ? "🔥" : (high ? "⬆️" : "⬇️")) + "</span></div>";
+    }).join("");
+
+    var phaseChips = segs.map(function (sg) {
+      var on = !!(now && now.seg === sg);
+      return '<span class="chip phase-chip' + (sg.rising ? " rising" : " falling") + (on ? " is-now" : "") + '">' +
+        esc(sg.name) + ' <span class="mono small">' + sg.from + "~" + sg.to + "</span>" + (on ? " <b>지금</b>" : "") + "</span>";
+    }).join("");
+
+    var s = m.summary || {};
+    var wind = (m.now && m.now.wind !== null && m.now.wind !== undefined) ? m.now.wind : s.windAvg;
+    var wave = (m.now && m.now.wave !== null && m.now.wave !== undefined) ? m.now.wave : s.waveMax;
+    var pT = s.pressTrend;
+    var baro = (pT === null || pT === undefined) ? "기압 추세 없음"
+      : pT > 1 ? "기압 ↗ 상승 (+" + pT.toFixed(1) + "hPa)"
+      : pT < -1 ? "기압 ↘ 하강 (" + pT.toFixed(1) + "hPa)"
+      : "기압 → 유지";
+    var tip = "만조·간조 전후 2시간에 입질이 집중되는 경향이 있어요. 물 흐름이 멈추는 만조·간조 정각보다 흐름이 살아나는 초들물·초날물을 노려 보세요.";
+    if (wave !== null && wave !== undefined && wave >= 1.5) tip = "파고가 " + Number(wave).toFixed(1) + "m로 높아요. 갯바위·방파제 출조는 미루고 안전한 자리만 고르세요.";
+    else if (wind !== null && wind !== undefined && wind >= 10) tip = "바람이 " + Number(wind).toFixed(1) + "m/s로 강해 캐스팅과 채비 투척이 어려워요. 방파제 안쪽이나 다른 날을 권해요.";
+    else if (pT !== null && pT !== undefined && pT < -1) tip = "기압이 내려가는 중이에요. 저기압이 다가올 때 입질이 좋아지는 경향이 있지만, 바람·파고가 함께 나빠지지 않는지 꼭 확인하세요.";
+
+    return '<article class="card" id="biteCard">' +
+      '<div class="sec-title"><span>🎣 입질 타임 (만조·간조 전후 2시간)</span><span class="mono small">' +
+        (m.tide ? "조차 " + m.tide.rangeCm + "cm" : "") + "</span></div>" +
+      nowLine +
+      '<div class="bite-list">' + winHtml + "</div>" +
+      '<div class="sec-title" style="margin-top:12px"><span>🌊 들물 · 날물 흐름</span><span class="mono small">초 · 중 · 끝</span></div>' +
+      '<div class="chips phase-chips" id="phaseChips">' + phaseChips + "</div>" +
+      '<div class="bite-meta">' +
+        metricLine("💨 바람", num(wind, 1) + "m/s" + (s.windDir !== null && s.windDir !== undefined ? " " + A.windDirName(s.windDir) + "풍" : "")) +
+        metricLine("〰 파고", num(wave, 1) + "m") +
+        metricLine("⏱ 기압", baro) +
+      "</div>" +
+      '<p class="bite-tip">' + esc(tip) + "</p>" +
+      '<p class="muted small" style="margin-top:8px">입질 시간대는 조위(물때)를 바탕으로 계산한 참고값이에요. 어종·계절·수온에 따라 달라요.</p>' +
+    "</article>";
+  }
+
+  function mdShort(md) {
+    var a = String(md).split("-");
+    return Number(a[0]) + "." + Number(a[1]);
+  }
+
+  function banItemsHtml() {
+    var iso = state.date;
+    var q = String(state.banQuery || "").trim().toLowerCase();
+    var cls = state.banCls || "all";
+    var rules = D.SPECIES_RULES || [];
+    var rows = [];
+    rules.forEach(function (r) {
+      var st = D.fishStatusForDate(r, iso);
+      if (cls !== "all" && st.cls !== cls) return;
+      if (q && (r.name || "").toLowerCase().indexOf(q) < 0) return;
+      rows.push({ r: r, st: st });
+    });
+    if (!rows.length) {
+      return '<div class="status">‘' + esc(state.banQuery || "") + "’에 맞는 어종이 없습니다.<br>감성돔 · 참돔 · 돌돔 · 농어 · 우럭 · 광어 · 볼락 · 고등어 · 삼치 · 갈치 · 주꾸미 · 갑오징어 · 문어 · 대문어</div>";
+    }
+    return rows.map(function (x) {
+      var st = x.st, r = x.r;
+      var shortSize = st.sizeTxt ? st.sizeTxt.replace(/\s*\([^)]*\)\s*$/, "") : "";
+      var badge = st.badge + (st.cls === "size" && shortSize ? " (" + shortSize + ")" : "");
+      var notes = [];
+      if (r.note) notes.push(r.note);
+      if (st.cls === "size" && r.ban && r.ban.length && !st.banUnknown) {
+        notes.unshift("금어기 " + r.ban.map(function (b) { return mdShort(b.from) + "~" + mdShort(b.to); }).join(" / "));
+      }
+      return '<div class="ban-item ban-' + st.cls + '" data-key="' + esc(r.key) + '" data-cls="' + st.cls + '">' +
+        '<div class="ban-top"><b class="ban-name">' + esc(r.name) + '</b><span class="ban-badge ban-' + st.cls + '">' + esc(badge) + "</span></div>" +
+        '<div class="ban-detail">' + esc(st.detail) + "</div>" +
+        (notes.length ? '<div class="ban-note muted small">' + esc(notes.join(" · ")) + "</div>" : "") +
+      "</div>";
+    }).join("");
+  }
+
+  function banCardHtml() {
+    var iso = state.date;
+    var rules = D.SPECIES_RULES || [];
+    var counts = { ok: 0, size: 0, ban: 0 };
+    rules.forEach(function (r) {
+      var st = D.fishStatusForDate(r, iso);
+      counts[st.cls] = (counts[st.cls] || 0) + 1;
+    });
+    var isoLabel = iso + (iso === A.todayISO() ? " 오늘" : " (" + A.weekdayKR(iso) + ")");
+    var chips = [
+      { k: "all", t: "전체 " + rules.length },
+      { k: "ok", t: "🟢 포획 가능 " + counts.ok },
+      { k: "size", t: "🟡 체장 주의 " + counts.size },
+      { k: "ban", t: "🔴 금어기 " + counts.ban }
+    ].map(function (c) {
+      return '<button type="button" class="chip' + (state.banCls === c.k ? " is-active" : "") + '" data-bancls="' + c.k + '">' + c.t + "</button>";
+    }).join("");
+    return '<article class="card" id="banCard">' +
+      '<div class="sec-title"><span>🚦 어종별 금어기 · 금지체장</span><span class="mono small">' + esc(isoLabel) + " 기준</span></div>" +
+      '<p class="muted small" style="margin:-2px 0 9px">수산자원관리법 시행령 별표 1(금어기)·별표 2(금지체장) 및 해양수산부 고시(고등어) 기준 · 기준 확인 2026-12-19 · <b>지자체별 고시가 다를 수 있으니 출조 전 재확인하세요.</b></p>' +
+      '<div class="chips" id="banClsChips" style="margin-bottom:7px">' + chips + "</div>" +
+      '<form class="gear-search" id="banSearchForm" role="search" autocomplete="off">' +
+        '<input id="banSearchInput" type="search" value="' + esc(state.banQuery) + '" placeholder="어종 검색 (예: 감성돔, 우럭, 광어, 문어)" aria-label="어종 검색" />' +
+        '<button class="btn btn-ghost btn-sm" type="submit">검색</button>' +
+      "</form>" +
+      '<div class="ban-list" id="banList">' + banItemsHtml() + "</div>" +
+      '<p class="muted small" style="margin-top:9px">‘이하’는 그 길이와 같은 경우도 금지입니다. 어류는 전장(주둥이~꼬리지느러미 끝) 기준, 갈치는 항문장, 대문어는 체중(600g) 기준입니다. 금지 크기 이하는 즉시 방생하세요.</p>' +
+    "</article>";
+  }
+
   /* ---------------- render: sea ---------------- */
   function renderSea() {
     var m = state.model;
     if (!m) return;
+    var fishing = getMode() === "fishing";
     var s = m.summary || {};
     var info = A.weatherInfo(s.code);
     var fav = isFav(state.spot.lat, state.spot.lon);
@@ -439,7 +691,7 @@
           "</div>" +
         "</div>" +
 
-        (tidePhaseText(m) ? '<div class="hint-row" style="font-size:12.5px;color:var(--cyan);font-weight:700">🌊 ' + esc(tidePhaseText(m)) + "</div>" : "") +
+        heroPhaseLine(m) +
 
         '<div class="hero-actions">' +
           '<button class="btn btn-ghost btn-sm" id="favBtn" type="button">' + (fav ? "★ 저장됨" : "☆ 즐겨찾기") + "</button>" +
@@ -450,8 +702,8 @@
         "</div>" +
       "</article>";
 
-    /* 골든타임 */
-    var winHtml = windows.length
+    /* 골든타임 (해루질) / 입질 타임 (바다낚시) */
+    var goldenHtml = windows.length
       ? '<article class="card">' +
           '<div class="sec-title"><span>⏰ 해루질 골든타임 (간조 전후 90분)</span><span class="mono">' +
             (m.tide ? "조차 " + m.tide.rangeCm + "cm" : "") + "</span></div>" +
@@ -464,13 +716,14 @@
           }).join("") + "</div>" +
         "</article>"
       : '<article class="card"><div class="status">이 날짜의 간조 정보를 계산할 수 없습니다.</div></article>';
+    var winHtml = fishing ? biteTimeHtml(m) : goldenHtml;
 
     /* 조위 */
     var tideHtml = '<article class="card">' +
-      '<div class="sec-title"><span>🌓 조위 곡선 · 고·저조</span><span class="mono">' + esc(tc.label || "") + "</span></div>" +
+      '<div class="sec-title"><span>' + (fishing ? "🌓 조위 곡선 · 입질 피크" : "🌓 조위 곡선 · 고·저조") + '</span><span class="mono">' + esc(tc.label || "") + "</span></div>" +
       tideSvg(m) +
       '<div class="tide-legend"><span><i class="dot high"></i>만조</span><span><i class="dot low"></i>간조</span>' +
-      '<span class="lg-gold">▮ 골든타임</span>' +
+      '<span class="lg-gold">' + (fishing ? "▮ 입질 피크(±2시간)" : "▮ 골든타임") + "</span>" +
       '<span>기준: 평균해면(MSL)</span></div>' +
       '<div class="tide-cols">' +
         '<div class="tide-col low"><h4>▼ 간조</h4>' +
@@ -547,35 +800,44 @@
       }).join("") +
       "</div></article>";
 
-    /* 준비물 체크리스트(🥾 워킹 · 🤿 스킨 2모드) + 계절별 장비 최저가 + 장비 검색 */
+    /* 준비물 체크리스트(모드별 프리셋) + 알리익스프레스 장비 최저가 + 장비 검색 */
     var gearState = getGearState();
-    var gearModeKey = gearState.mode;
+    var presetGroup = fishing ? "fishing" : "haerujil";
+    var presetKeys = Object.keys(D.GEAR_MODES).filter(function (k) { return D.GEAR_MODES[k].mode === presetGroup; });
+    var gearModeKey = presetKeys.indexOf(gearState.mode) >= 0 ? gearState.mode : presetKeys[0];
     var gearMode = D.GEAR_MODES[gearModeKey];
     var seasonKey = D.gearSeasonForDate(state.date);
     var season = D.GEAR_SEASONS[seasonKey] || D.GEAR_SEASONS.winter;
     var seasonMonth = Number(String(state.date).split("-")[1]) || (A.kstNow().getMonth() + 1);
+    var gearItems = fishing ? D.FISHING_GEAR : season.items;
+    var presetBtns = presetKeys.map(function (k) {
+      var gm = D.GEAR_MODES[k];
+      return '<button type="button" data-mode="' + esc(k) + '" role="tab" aria-selected="' + (gearModeKey === k) + '"' +
+        (gearModeKey === k ? ' class="is-active"' : "") + ">" + gm.label + "</button>";
+    }).join("");
+    var gearBestHead = fishing
+      ? '<div class="sec-title" style="margin-top:16px"><span>🎣 낚시 장비 최저가</span>' +
+          '<span class="season-badge season-fishing" id="gearSeasonBadge" data-season="fishing">AliExpress</span></div>' +
+        '<p class="gear-season-note muted small">바다낚시 추천 장비 ' + D.FISHING_GEAR.length + "종 · 알리익스프레스 제휴 최저가</p>"
+      : '<div class="sec-title" style="margin-top:16px"><span>🌊 해루질 장비 최저가</span>' +
+          '<span class="season-badge season-' + seasonKey + '" id="gearSeasonBadge" data-season="' + seasonKey + '">' + esc(season.label) + "</span></div>" +
+        '<p class="gear-season-note muted small">' + seasonMonth + "월 선택 기준 · " + esc(season.monthsLabel) + " 추천 장비 " + season.items.length + "종 · 알리익스프레스 제휴 최저가</p>";
     var gearHtml = '<article class="card" id="gearCard">' +
-      '<div class="sec-title"><span>🎒 준비물 체크리스트</span><span class="mono small" id="gearCount">' +
-        gearCountText() + "</span></div>" +
+      '<div class="sec-title"><span>🎒 ' + (fishing ? "낚시" : "해루질") + ' 준비물 체크리스트</span><span class="mono small" id="gearCount">' +
+        gearCountTextFor(gearMode.items, gearState[gearModeKey]) + "</span></div>" +
       '<div class="gear-mode-bar">' +
-        '<div class="seg" id="gearModeToggle" role="tablist" aria-label="해루질 방식 선택">' +
-          '<button type="button" data-mode="walking" role="tab" aria-selected="' + (gearModeKey === "walking") + '"' +
-            (gearModeKey === "walking" ? ' class="is-active"' : "") + ">" + D.GEAR_MODES.walking.label + "</button>" +
-          '<button type="button" data-mode="skin" role="tab" aria-selected="' + (gearModeKey === "skin") + '"' +
-            (gearModeKey === "skin" ? ' class="is-active"' : "") + ">" + D.GEAR_MODES.skin.label + "</button>" +
-        "</div>" +
+        '<div class="seg' + (presetKeys.length > 2 ? " three" : "") + '" id="gearModeToggle" role="tablist" aria-label="' + (fishing ? "낚시 방식" : "해루질 방식") + ' 선택">' + presetBtns + "</div>" +
         '<p class="gear-mode-note muted small" id="gearModeNote">' + esc(gearMode.note) + "</p>" +
       "</div>" +
-      '<div class="check-list" id="gearList">' + gearChecksHtml(gearMode.items, gearState[gearModeKey]) + "</div>" +
+      '<div class="check-list" id="gearList">' + gearChecksHtml(gearMode.items, gearState[gearModeKey], gearModeKey) + "</div>" +
       '<div class="gear-best" id="gearBest">' +
-        '<div class="sec-title" style="margin-top:16px"><span>장비 최저가</span>' +
-          '<span class="season-badge season-' + seasonKey + '" id="gearSeasonBadge" data-season="' + seasonKey + '">' + esc(season.label) + "</span></div>" +
-        '<p class="gear-season-note muted small">' + seasonMonth + "월 선택 기준 · " + esc(season.monthsLabel) + " 추천 장비 8종</p>" +
+        gearBestHead +
+        '<p class="aff-note">ℹ️ ' + esc(D.AFFILIATE.disclosure) + " 가격·배송은 알리익스프레스에서 확인하세요.</p>" +
         '<form class="gear-search" id="gearSearchForm" role="search" autocomplete="off">' +
-          '<input id="gearSearchInput" type="search" placeholder="필요한 장비 검색 (예: 가슴장화, 해루질 집게, 수중랜턴)" aria-label="장비 검색" />' +
+          '<input id="gearSearchInput" type="search" placeholder="' + (fishing ? "낚시 장비 검색 (예: 원투대, 스피닝릴, 에기)" : "해루질 장비 검색 (예: 가슴장화, 조과망, 수중랜턴)") + '" aria-label="장비 검색" />' +
           '<button class="btn btn-primary btn-sm" type="submit">검색</button>' +
         "</form>" +
-        '<div class="gear-grid" id="gearGrid" data-season="' + seasonKey + '">' + season.items.map(function (g) {
+        '<div class="gear-grid" id="gearGrid" data-season="' + (fishing ? "fishing" : seasonKey) + '">' + gearItems.map(function (g) {
           return '<div class="gear" data-key="' + esc(g.key) + '" data-q="' + esc(g.q) + '"><span class="g-ico">' + g.icon + "</span>" +
             '<span class="g-name">' + esc(g.name) + "</span>" +
             '<span class="g-why">' + esc(g.why) + "</span>" +
@@ -584,10 +846,11 @@
       "</div>" +
     "</article>";
 
-    /* 안전 수칙 */
+    /* 안전 수칙 (모드별) */
+    var safeRules = fishing ? D.FISHING_RULES : D.SAFETY_RULES;
     var rulesHtml = '<article class="card" id="rules">' +
-      '<div class="sec-title"><span>🛡 해루질 안전 수칙</span><span class="mono small">꼭 읽어 주세요</span></div>' +
-      '<div class="rules">' + D.SAFETY_RULES.map(function (r, i) {
+      '<div class="sec-title"><span>' + (fishing ? "🛡 바다낚시 안전 수칙" : "🛡 해루질 안전 수칙") + '</span><span class="mono small">꼭 읽어 주세요</span></div>' +
+      '<div class="rules">' + safeRules.map(function (r, i) {
         return '<div class="rule"><span class="r-num">' + (i + 1) + "</span><div><h4>" + esc(r.t) + "</h4>" +
           "<p>" + esc(r.d) + "</p></div></div>";
       }).join("") + "</div></article>";
@@ -600,6 +863,8 @@
         "<p>이 앱은 선택한 날짜의 <b>조차(만조 − 간조)</b>를 앞뒤 3일과 비교해 사리·중간·조금을 표시합니다. 절대적인 수치가 아니라 상대적인 분류이니, 옆 동네 물때표와 함께 보세요.</p>" +
         "<p><b>골든타임</b>은 간조 시각 전후 90분입니다. 물이 가장 낮을 때 갯벌이 넓게 드러나지만, 그때부터 다시 물이 차오르기 시작한다는 뜻이기도 합니다. 간조 30분 전 철수를 원칙으로 하세요.</p>" +
         "<p>안전 점수는 <b>파고 · 풍속 · 돌풍 · 강수확률 · 기온 · 수온 · 시정</b>을 종합해 0~100점으로 계산합니다. 80점 이상이면 좋음, 65점 이상 양호, 45점 이상 주의, 그 아래는 입수를 권하지 않습니다.</p>" +
+        (fishing ? "<p><b>입질 타임</b>은 만조·간조 시각 전후 2시간을 금색으로 표시합니다. 물이 차오르는 <b>들물</b>과 빠지는 <b>날물</b>을 각각 초·중·끝 세 구간으로 나눠 흐름을 보여 주며, 물이 멈추는 만조·간조 정각보다 흐름이 살아나는 초들물·초날물에 입질이 집중되는 경향이 있습니다.</p>" +
+          "<p><b>금어기·금지체장</b>은 수산자원관리법 시행령 별표와 해양수산부 고시를 바탕으로 오늘 날짜(또는 위에서 고른 날짜) 기준으로 표시합니다. 시·도지사 고시나 조례로 더 강화될 수 있으니 출조 전에 꼭 다시 확인하세요.</p>" : "") +
       "</div></article>";
 
     /* FAQ */
@@ -616,7 +881,8 @@
     var adTop = adSlotHtml("sea-top", D.ADSENSE && D.ADSENSE.topSlot);
     var adBottom = adSlotHtml("sea-bottom", D.ADSENSE && D.ADSENSE.bottomSlot);
 
-    $("#seaContent").innerHTML = heroHtml + winHtml + tideHtml + metrics + hourlyHtml + adTop +
+    var banHtml = fishing ? banCardHtml() : "";
+    $("#seaContent").innerHTML = heroHtml + winHtml + tideHtml + banHtml + metrics + hourlyHtml + adTop +
       daysHtml + gearHtml + adBottom + rulesHtml + guideHtml + faqHtml;
 
     if (adTop || adBottom) {
@@ -648,35 +914,37 @@
       '<path d="M12 3 L16 18 L12 15 L8 18 Z" fill="var(--cyan)"/></svg></span>';
   }
 
-  /* ---------------- 준비물 체크리스트 (🥾 워킹 · 🤿 스킨) ----------------
-     선택한 모드와 모드별 체크 상태를 localStorage(hj.gear)에 저장합니다.
-     저장 형태: { mode: "walking"|"skin", walking: {키:true}, skin: {키:true} } */
+  /* ---------------- 준비물 체크리스트 (모드별 프리셋) ----------------
+     선택한 프리셋과 프리셋별 체크 상태를 localStorage(hj.gear)에 저장합니다.
+     해루질: walking · skin / 바다낚시: casting · luring · float
+     저장 형태: { mode: "walking"|"skin"|"casting"|"luring"|"float", walking: {키:true}, ... } */
   function getGearState() {
     var raw = getJSON(LS.gear, null);
-    var st = { mode: "walking", walking: {}, skin: {} };
+    var st = { mode: "walking" };
+    Object.keys(D.GEAR_MODES).forEach(function (k) { st[k] = {}; });
     if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-      if (raw.mode === "skin") st.mode = "skin";
-      if (raw.walking && typeof raw.walking === "object") st.walking = raw.walking;
-      if (raw.skin && typeof raw.skin === "object") st.skin = raw.skin;
+      if (raw.mode && D.GEAR_MODES[raw.mode]) st.mode = raw.mode;
+      Object.keys(D.GEAR_MODES).forEach(function (k) {
+        if (raw[k] && typeof raw[k] === "object") st[k] = raw[k];
+      });
     }
     return st;
   }
 
-  function gearChecksHtml(items, checks) {
+  function gearChecksHtml(items, checks, modeKey) {
     var done = checks || {};
     return items.map(function (g) {
       var on = !!done[g.key];
       return '<div class="check' + (on ? " done" : "") + '">' +
-        '<input type="checkbox" id="gear-' + g.key + '" data-gear="' + g.key + '"' + (on ? " checked" : "") + " />" +
+        '<input type="checkbox" id="gear-' + g.key + '" data-gear="' + g.key + '" data-preset="' + esc(modeKey || "") + '"' + (on ? " checked" : "") + " />" +
         '<label for="gear-' + g.key + '">' + g.icon + " " + esc(g.name) +
           '<div class="g-why muted">' + esc(g.why) + "</div></label></div>";
     }).join("");
   }
 
-  function gearCountText() {
-    var st = getGearState();
-    var items = D.GEAR_MODES[st.mode].items;
-    var n = items.filter(function (g) { return !!st[st.mode][g.key]; }).length;
+  function gearCountTextFor(items, checks) {
+    var done = checks || {};
+    var n = items.filter(function (g) { return !!done[g.key]; }).length;
     return n + "/" + items.length;
   }
 
@@ -684,12 +952,15 @@
     $$("#gearList [data-gear]").forEach(function (cb) {
       cb.onchange = function () {
         var st = getGearState();
-        st[st.mode][cb.dataset.gear] = cb.checked;
+        var key = cb.dataset.preset || st.mode;
+        if (!D.GEAR_MODES[key]) return;
+        if (!st[key] || typeof st[key] !== "object") st[key] = {};
+        st[key][cb.dataset.gear] = cb.checked;
         setJSON(LS.gear, st);
         var row = cb.closest(".check");
         if (row) row.classList.toggle("done", cb.checked);
         var counter = $("#gearCount");
-        if (counter) counter.textContent = gearCountText();
+        if (counter) counter.textContent = gearCountTextFor(D.GEAR_MODES[key].items, st[key]);
       };
     });
   }
@@ -698,8 +969,8 @@
     $$("#gearModeToggle [data-mode]").forEach(function (b) {
       b.onclick = function () {
         var st = getGearState();
-        var next = b.dataset.mode === "skin" ? "skin" : "walking";
-        if (st.mode === next) return;
+        var next = b.dataset.mode;
+        if (!D.GEAR_MODES[next] || st.mode === next) return;
         st.mode = next;
         setJSON(LS.gear, st);
         var mode = D.GEAR_MODES[next];
@@ -712,11 +983,11 @@
         if (note) note.textContent = mode.note;
         var list = $("#gearList");
         if (list) {
-          list.innerHTML = gearChecksHtml(mode.items, st[next]);
+          list.innerHTML = gearChecksHtml(mode.items, st[next], next);
           bindGearChecks();
         }
         var counter = $("#gearCount");
-        if (counter) counter.textContent = gearCountText();
+        if (counter) counter.textContent = gearCountTextFor(mode.items, st[next]);
       };
     });
   }
@@ -739,6 +1010,35 @@
     bindGearChecks();
     bindGearMode();
 
+    /* 금어기·금지체장 카드: 어종 검색 + 상태 칩 */
+    var banInput = $("#banSearchInput");
+    if (banInput) {
+      banInput.oninput = function () {
+        state.banQuery = banInput.value.trim();
+        var list = $("#banList");
+        if (list) list.innerHTML = banItemsHtml();
+      };
+    }
+    var banForm = $("#banSearchForm");
+    if (banForm) {
+      banForm.onsubmit = function (e) {
+        e.preventDefault();
+        if (banInput) state.banQuery = banInput.value.trim();
+        var list = $("#banList");
+        if (list) list.innerHTML = banItemsHtml();
+      };
+    }
+    $$("#banClsChips [data-bancls]").forEach(function (b) {
+      b.onclick = function () {
+        state.banCls = b.dataset.bancls;
+        $$("#banClsChips [data-bancls]").forEach(function (x) {
+          x.classList.toggle("is-active", x.dataset.bancls === state.banCls);
+        });
+        var list = $("#banList");
+        if (list) list.innerHTML = banItemsHtml();
+      };
+    });
+
     var gearSearchForm = $("#gearSearchForm");
     if (gearSearchForm) {
       gearSearchForm.onsubmit = function (e) {
@@ -757,7 +1057,7 @@
         } else {
           location.href = url;
         }
-        toast("‘" + keyword + "’ 장비 최저가를 새 창에서 검색합니다.");
+        toast("‘" + keyword + "’ 알리익스프레스 검색을 새 창에서 엽니다.");
       };
     }
 
@@ -1365,6 +1665,8 @@
       var lon = parseFloat(p.get("lon"));
       var name = p.get("name");
       var date = p.get("date");
+      var md = p.get("mode");
+      if (md === "fishing" || md === "haerujil") state.mode = md;
       if (isFinite(lat) && isFinite(lon)) {
         state.spot = { name: name || "공유 지점", area: "", lat: lat, lon: lon, id: "" };
       }
@@ -1408,6 +1710,7 @@
   function init() {
     state.theme = getJSON(LS.theme, "dark") === "light" ? "light" : "dark";
     state.base = getJSON(LS.base, "sat") === "osm" ? "osm" : "sat";
+    state.mode = getJSON(LS.mode, "haerujil") === "fishing" ? "fishing" : "haerujil";
     applyTheme();
 
     var last = getJSON(LS.last, null);
@@ -1418,6 +1721,10 @@
       };
     }
     readParams();
+    applyMode();
+    $$("#modeToggle [data-mode]").forEach(function (b) {
+      b.onclick = function () { setMode(b.dataset.mode); };
+    });
 
     $("#themeBtn").onclick = function () {
       state.theme = state.theme === "dark" ? "light" : "dark";

@@ -7,7 +7,12 @@
   var D = window.HJ_DATA;
   var KEY = "hj.catches";
   var editingId = null;
-  var filter = "all";
+  var filter = "all";      /* 어종 칩 필터 */
+  var tagFilter = "all";   /* 구분 칩 필터: all | haerujil | fishing */
+
+  /* 기록 구분 태그. 태그가 없는 예전 기록은 해루질 기록으로 취급합니다. */
+  function tagOf(x) { return x && x.tag === "fishing" ? "fishing" : "haerujil"; }
+  function tagLabel(t) { return t === "fishing" ? "🎣 낚시" : "🌊 해루질"; }
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -40,11 +45,15 @@
     var item = editingId ? list.find(function (x) { return x.id === editingId; }) : null;
 
     fillSpecies();
-    $("#catchSheetTitle").textContent = item ? "조과 수정" : "조과 기록";
+    var curTag = (window.HJ && HJ.state && HJ.state.mode === "fishing") ? "fishing" : "haerujil";
+    var tag = item ? tagOf(item) : ((prefill && prefill.tag === "fishing") ? "fishing" : (prefill && prefill.tag === "haerujil" ? "haerujil" : curTag));
+    var tagSel = $("#cTag");
+    if (tagSel) tagSel.value = tag;
+    $("#catchSheetTitle").textContent = item ? "조과 수정" : "통합 조과 일지 · 기록";
     $("#cId").value = item ? item.id : "";
     $("#cDate").value = item ? item.date : (prefill && prefill.date) || todayISO();
     $("#cSpot").value = item ? item.spot : (prefill && prefill.spot) || currentSpotLabel();
-    $("#cSpecies").value = item ? item.species : "낙지";
+    setSelectValue($("#cSpecies"), item ? item.species : (tag === "fishing" ? "감성돔" : "낙지"));
     $("#cCount").value = item ? item.count : 1;
     $("#cSize").value = item && item.size ? item.size : "";
     $("#cMethod").value = item ? item.method || "" : "";
@@ -102,6 +111,17 @@
     return Number(v).toFixed(d || 0);
   }
 
+  function setSelectValue(sel, v) {
+    if (!sel || !v) return;
+    var exists = Array.prototype.some.call(sel.options, function (o) { return o.value === v; });
+    if (!exists) {
+      var o = document.createElement("option");
+      o.value = v; o.textContent = v;
+      sel.appendChild(o);
+    }
+    sel.value = v;
+  }
+
   function fillSpecies() {
     var sel = $("#cSpecies");
     if (!sel || sel.options.length) return;
@@ -115,6 +135,7 @@
     e.preventDefault();
     var item = {
       id: editingId || "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      tag: $("#cTag") ? $("#cTag").value : "haerujil",
       date: $("#cDate").value || todayISO(),
       spot: $("#cSpot").value.trim() || currentSpotLabel(),
       species: $("#cSpecies").value,
@@ -180,12 +201,33 @@
   }
 
   function renderFilters(all) {
+    /* 구분 칩: 전체 | 해루질 | 낚시 */
+    var counts = { all: all.length, haerujil: 0, fishing: 0 };
+    all.forEach(function (x) { counts[tagOf(x)]++; });
+    var tagBox = $("#catchTagFilters");
+    if (tagBox) {
+      var tagChips = [
+        ["all", "전체 " + counts.all],
+        ["haerujil", "🌊 해루질 " + counts.haerujil],
+        ["fishing", "🎣 낚시 " + counts.fishing]
+      ].map(function (c) {
+        return '<button class="chip' + (tagFilter === c[0] ? " is-active" : "") + '" data-tf="' + c[0] + '">' + c[1] + "</button>";
+      });
+      tagBox.innerHTML = tagChips.join("");
+      $$("#catchTagFilters .chip").forEach(function (b) {
+        b.onclick = function () { tagFilter = b.dataset.tf; filter = "all"; render(); };
+      });
+    }
+
+    /* 어종 칩: 지금 구분 필터에 보이는 기록의 어종만 */
     var box = $("#catchFilters");
     if (!box) return;
+    var subset = all.filter(function (x) { return tagFilter === "all" || tagOf(x) === tagFilter; });
     var species = {};
-    all.forEach(function (x) { species[x.species] = 1; });
-    var keys = Object.keys(species).slice(0, 10);
-    var chips = ['<button class="chip' + (filter === "all" ? " is-active" : "") + '" data-f="all">전체 ' + all.length + "</button>"];
+    subset.forEach(function (x) { species[x.species] = 1; });
+    var keys = Object.keys(species).slice(0, 12);
+    if (filter !== "all" && !species[filter]) filter = "all";
+    var chips = ['<button class="chip' + (filter === "all" ? " is-active" : "") + '" data-f="all">전체 어종 ' + subset.length + "</button>"];
     keys.forEach(function (k) {
       chips.push('<button class="chip' + (filter === k ? " is-active" : "") + '" data-f="' + k + '">' + k + "</button>");
     });
@@ -198,7 +240,11 @@
   function renderList(all) {
     var box = $("#catchList");
     if (!box) return;
-    var list = filter === "all" ? all : all.filter(function (x) { return x.species === filter; });
+    var list = all.filter(function (x) {
+      if (tagFilter !== "all" && tagOf(x) !== tagFilter) return false;
+      if (filter !== "all" && x.species !== filter) return false;
+      return true;
+    });
     list = list.slice().sort(function (a, b) { return (b.date || "") < (a.date || "") ? -1 : 1; });
 
     if (!list.length) {
@@ -215,9 +261,11 @@
         '<div class="catch-main">' +
           '<div class="catch-species">' + HJ.esc(x.species) +
             (x.size ? '<span class="tag" style="font-size:10px;padding:1px 6px;border-radius:5px;background:var(--surface-3);color:var(--text-2)">' + x.size + "cm</span>" : "") +
+            '<span class="catch-tag catch-tag-' + tagOf(x) + '">' + tagLabel(tagOf(x)) + "</span>" +
           "</div>" +
           '<div class="catch-meta"><span>📅 ' + HJ.esc(x.date) + "</span><span>📍 " + HJ.esc(x.spot) + "</span>" +
-            (x.tide ? "<span>🌊 " + HJ.esc(x.tide) + "</span>" : "") + "</div>" +
+            (x.tide ? "<span>🌊 " + HJ.esc(x.tide) + "</span>" : "") +
+            (x.method ? "<span>🪱 " + HJ.esc(x.method) + "</span>" : "") + "</div>" +
           (condText ? '<div class="catch-cond">' + condText + "</div>" : "") +
           (x.note ? '<div class="catch-cond" style="font-family:var(--font)">' + HJ.esc(x.note) + "</div>" : "") +
         "</div>" +
@@ -284,11 +332,11 @@
   function exportCSV() {
     var all = load();
     if (!all.length) { HJ.toast("내보낼 기록이 없습니다.", true); return; }
-    var head = ["date", "spot", "species", "count", "size_cm", "tide", "method", "wave_m", "wind_ms", "sst_c", "note"];
+    var head = ["date", "tag", "spot", "species", "count", "size_cm", "tide", "method", "wave_m", "wind_ms", "sst_c", "note"];
     var rows = [head.join(",")];
     all.forEach(function (x) {
       var c = x.cond || {};
-      rows.push([x.date, x.spot, x.species, x.count, x.size || "", x.tide || "", x.method || "",
+      rows.push([x.date, tagOf(x), x.spot, x.species, x.count, x.size || "", x.tide || "", x.method || "",
         c.wave !== undefined ? c.wave : "", c.wind !== undefined ? c.wind : "", c.sst !== undefined ? c.sst : "",
         (x.note || "").replace(/"/g, '""')].map(function (v) {
         var s = v === null || v === undefined ? "" : String(v);

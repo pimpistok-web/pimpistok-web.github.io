@@ -1030,3 +1030,96 @@ select {
   #cctvSheet.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 20px); }
 }
 .cctv-viewer-msg { white-space: pre-line; }
+
+/* =========================================================
+   v2.0 — 해루질 ↔ 바다낚시 모드 · 입질 타임 · 금어기 신호등
+   ========================================================= */
+html[data-mode="fishing"] {
+  --cyan: #2dd4bf;
+  --accent: #2dd4bf;
+  --accent-soft: rgba(45, 212, 191, .13);
+}
+html[data-mode="fishing"][data-theme="light"] {
+  --cyan: #0d9488;
+  --accent: #0d9488;
+  --accent-soft: rgba(13, 148, 136, .11);
+}
+.mode-bar { display: flex; }
+.mode-seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.mode-seg button { padding: 9px 8px; font-size: 14px; font-weight: 750; border-radius: 9px; }
+.mode-seg button.is-active { background: var(--accent-soft); color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
+html[data-mode="fishing"] .brand-mark { background: linear-gradient(135deg, #0f766e, #2dd4bf 60%, #38bdf8); }
+
+/* 준비물 프리셋 버튼이 3개일 때 폭에 맞춤 */
+.gear-mode-bar .seg.three { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.gear-mode-bar .seg.three::-webkit-scrollbar { display: none; }
+.gear-mode-bar .seg.three button { padding: 9px 11px; font-size: 12.5px; }
+
+/* 제휴(어필리에이트) 고지 */
+.aff-note {
+  font-size: 11px; color: var(--muted); line-height: 1.5; margin: 0 0 10px;
+  padding: 7px 9px; background: var(--surface-2); border: 1px dashed var(--border); border-radius: 9px;
+  word-break: keep-all;
+}
+.season-badge.season-fishing { color: #5eead4; background: rgba(45, 212, 191, .14); border-color: rgba(45, 212, 191, .4); }
+html[data-theme="light"] .season-badge.season-fishing { color: #0f766e; }
+
+/* 입질 타임 카드 */
+.bite-now {
+  display: inline-block; font-size: 12.5px; font-weight: 700; color: var(--text);
+  background: var(--accent-soft); border: 1px solid var(--cyan); border-radius: 10px;
+  padding: 6px 10px; margin-bottom: 9px; line-height: 1.45;
+}
+.bite-now b { color: var(--cyan); }
+.bite-list { display: flex; flex-direction: column; gap: 7px; }
+.bite-win {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 12px; padding: 9px 11px;
+}
+.bite-win.is-now { border-color: var(--gold); background: var(--gold-soft); }
+.bw-time { font-family: var(--mono); font-weight: 800; font-size: 14px; color: var(--text); }
+.bw-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.bw-ico { font-size: 17px; flex: 0 0 auto; }
+.bite-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bite-meta .bm {
+  font-size: 11.5px; color: var(--text-2); background: var(--surface-2);
+  border: 1px solid var(--border-soft); border-radius: 8px; padding: 4px 8px;
+}
+.bite-meta .bm em { font-style: normal; color: var(--muted); margin-right: 2px; }
+.bite-tip { font-size: 12px; color: var(--text-2); line-height: 1.55; margin-top: 9px; word-break: keep-all; }
+.phase-chips .chip { font-size: 11.5px; padding: 5px 10px; }
+.phase-chips .chip.rising { border-color: rgba(45, 212, 191, .35); }
+.phase-chips .chip.falling { border-color: rgba(125, 211, 252, .3); }
+.phase-chips .chip.is-now { border-color: var(--gold); background: var(--gold-soft); color: var(--gold); font-weight: 800; }
+
+/* 금어기 · 금지체장 신호등 카드 */
+.ban-list { display: grid; grid-template-columns: 1fr; gap: 7px; }
+@media (min-width: 620px) { .ban-list { grid-template-columns: 1fr 1fr; } }
+.ban-item {
+  background: var(--surface-2); border: 1px solid var(--border-soft); border-left: 3px solid var(--border);
+  border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.ban-item.ban-ok { border-left-color: var(--good); }
+.ban-item.ban-size { border-left-color: var(--caution); }
+.ban-item.ban-ban { border-left-color: var(--danger); }
+.ban-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ban-name { font-size: 13.5px; font-weight: 750; color: var(--text); }
+.ban-badge {
+  font-size: 10.5px; font-weight: 750; padding: 3px 8px; border-radius: 999px;
+  border: 1px solid transparent; white-space: nowrap; flex: 0 0 auto;
+}
+.ban-badge.ban-ok { background: var(--good-soft); color: var(--good); border-color: rgba(52, 211, 153, .35); }
+.ban-badge.ban-size { background: var(--caution-soft); color: var(--caution); border-color: rgba(251, 191, 36, .4); }
+.ban-badge.ban-ban { background: var(--danger-soft); color: var(--danger); border-color: rgba(251, 113, 133, .4); }
+.ban-detail { font-size: 12px; color: var(--text-2); line-height: 1.45; word-break: keep-all; }
+.ban-note { font-size: 11px; line-height: 1.45; word-break: keep-all; }
+
+/* 통합 조과 일지 — 구분 태그 */
+.catch-tag {
+  font-size: 10px; font-weight: 750; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid transparent; white-space: nowrap; line-height: 1.5;
+}
+.catch-tag-haerujil { background: var(--accent-soft); color: var(--cyan); border-color: rgba(34, 211, 238, .35); }
+.catch-tag-fishing { background: rgba(45, 212, 191, .13); color: #5eead4; border-color: rgba(45, 212, 191, .35); }
+html[data-theme="light"] .catch-tag-haerujil { color: #0e7490; }
+html[data-theme="light"] .catch-tag-fishing { color: #0f766e; }

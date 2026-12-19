@@ -3,20 +3,20 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>해루질 올인원 — 물때·바다날씨·위성지도·조과기록·숨참기</title>
-<meta name="description" content="물때와 바다 날씨, 조위 곡선, 입수 안전 점수, 위성지도 포인트, 조과 기록, 프리다이빙 숨참기 타이머까지 한 화면에. 무료 웹앱." />
-<meta name="keywords" content="해루질, 물때표, 바다날씨, 조위, 갯벌, 서해, 남해, 동해, 프리다이빙, 조과, 해루질지도" />
+<title>해루질·낚시 올인원 — 물때·바다날씨·입질타임·금어기·위성지도·조과기록</title>
+<meta name="description" content="해루질과 바다낚시를 한 화면에. 물때와 바다 날씨, 조위 곡선, 입질 타임과 들물·날물 흐름, 어종별 금어기·금지체장, 입수 안전 점수, 위성지도 포인트, 통합 조과 일지, 숨참기 타이머까지. 무료 웹앱." />
+<meta name="keywords" content="해루질, 바다낚시, 물때표, 바다날씨, 조위, 입질타임, 금어기, 금지체장, 갯벌, 서해, 남해, 동해, 프리다이빙, 조과, 해루질지도" />
 <meta name="theme-color" content="#05121e" />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="해루질 올인원 — 물때·바다날씨·위성지도·조과기록" />
-<meta property="og:description" content="간조 시각과 조위, 파고·풍속·수온·기압, 입수 안전 점수, 위성지도로 포인트 확인, 조과 기록, 숨참기 훈련까지." />
+<meta property="og:title" content="해루질·낚시 올인원 — 물때·입질타임·금어기·위성지도·조과기록" />
+<meta property="og:description" content="간조 시각과 조위, 입질 타임과 들물·날물 흐름, 어종별 금어기·금지체장, 입수 안전 점수, 위성지도 포인트, 통합 조과 일지, 숨참기 훈련까지." />
 <meta name="robots" content="index, follow" />
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="해루질" />
+<meta name="apple-mobile-web-app-title" content="해루질·낚시" />
 <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css"
       onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'" />
 <link rel="stylesheet" href="assets/style.css" />
@@ -24,11 +24,11 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "해루질 올인원",
+  "name": "해루질·낚시 올인원",
   "applicationCategory": "WeatherApplication",
   "operatingSystem": "Any (web browser)",
   "inLanguage": "ko-KR",
-  "description": "물때·조위 곡선·바다 날씨·입수 안전 점수·위성지도·조과 기록·숨참기 타이머를 한 화면에 담은 무료 해루질 웹앱.",
+  "description": "물때·조위 곡선·바다 날씨·입질 타임·금어기·입수 안전 점수·위성지도·통합 조과 일지·숨참기 타이머를 한 화면에 담은 무료 해루질·바다낚시 웹앱.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" }
 }
 </script>
@@ -39,7 +39,7 @@
   <div class="brand">
     <span class="brand-mark" aria-hidden="true">🌊</span>
     <span class="brand-text">
-      <strong>해루질 올인원</strong>
+      <strong>해루질·낚시 올인원</strong>
       <small id="brandSub">물때 · 바다날씨 · 지도 · 조과</small>
     </span>
   </div>
@@ -52,6 +52,13 @@
 <main>
   <!-- ================= 바다 ================= -->
   <section class="view is-active" id="view-sea">
+    <div class="mode-bar">
+      <div class="seg mode-seg" id="modeToggle" role="tablist" aria-label="해루질 · 바다낚시 모드 선택">
+        <button type="button" data-mode="haerujil" role="tab" aria-selected="true" class="is-active">🌊 해루질</button>
+        <button type="button" data-mode="fishing" role="tab" aria-selected="false">🎣 바다낚시</button>
+      </div>
+    </div>
+
     <div class="search-wrap">
       <form class="search-row" id="searchForm" autocomplete="off">
         <div class="search-input">
@@ -112,12 +119,13 @@
     <article class="card">
       <header class="card-head">
         <div>
-          <h2><span class="em">🐟</span> 조과 기록장</h2>
-          <p>포인트 · 어종 · 수량 · 그날의 바다 조건까지</p>
+          <h2><span class="em">🐟</span> 통합 조과 일지</h2>
+          <p>해루질 · 바다낚시 구분 태그 · 어종 · 길이(cm) · 미끼/채비</p>
         </div>
         <button class="btn btn-primary btn-sm" id="catchAddBtn" type="button">+ 기록</button>
       </header>
 
+      <div class="chips" id="catchTagFilters" style="margin-bottom:6px"></div>
       <div class="chips" id="catchFilters" style="margin-bottom:8px"></div>
       <div id="catchList"></div>
       <div class="form-actions" style="justify-content:space-between;margin-top:12px">
@@ -254,7 +262,8 @@
   </div>
   <p>예보·조위 데이터: Open-Meteo (Forecast · Marine API) · 지도: Esri World Imagery, © OpenStreetMap contributors · 지명·항구 색인: © OpenStreetMap contributors (ODbL), 한국어 위키백과 (CC BY-SA).</p>
   <p>인근 CCTV는 해양수산부 연안포털(연안침식모니터링 실시간 사진 · 앱 안에서 4초마다 자동 갱신) · 부산광역시(부산 안전 ON 해안 CCTV) · 기상청 해양기상기후정보포털 · 국립해양조사원 · KBS 재난포털 · 국립공원공단 · 제주특별자치도 재난안전대책본부(목록형) · 공식 YouTube 라이브에서 골라 보여 주며, 각 기관이 공개한 영상은 새 창에서 엽니다.</p>
-  <p>이 앱의 정보는 참고용입니다. 조위는 평균해면(MSL) 기준 모델 값으로 국립해양조사원 물때표와 수십 cm 차이가 날 수 있습니다. 출조 전 기상특보와 현장 상황을 반드시 확인하세요.</p>
+  <p>이 앱의 정보는 참고용입니다. 조위는 평균해면(MSL) 기준 모델 값으로 국립해양조사원 물때표와 수십 cm 차이가 날 수 있습니다. 금어기·금지체장은 수산자원관리법 시행령 별표와 해양수산부 고시를 기준(확인일 2026-12-19)으로 하며, 지자체별 고시가 다를 수 있습니다. 출조 전 기상특보와 현장 상황을 반드시 확인하세요.</p>
+  <p>장비 최저가 링크는 알리익스프레스 어필리에이트(제휴) 링크로, 이 링크를 통해 구매하시면 소정의 제휴 수수료를 받을 수 있습니다. 가격과 배송 조건은 알리익스프레스에서 확인하세요.</p>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -272,18 +281,24 @@
     <form class="inline-form" id="catchForm">
       <input type="hidden" id="cId" />
       <div class="form-grid two">
+        <label class="field"><span>구분</span>
+          <select id="cTag">
+            <option value="haerujil">🌊 해루질</option>
+            <option value="fishing">🎣 낚시</option>
+          </select>
+        </label>
         <label class="field"><span>날짜</span><input id="cDate" type="date" required /></label>
-        <label class="field"><span>포인트</span><input id="cSpot" type="text" list="spotNames" placeholder="지역 · 포인트" required /></label>
       </div>
+      <label class="field"><span>포인트</span><input id="cSpot" type="text" list="spotNames" placeholder="지역 · 포인트" required /></label>
       <div class="form-grid three">
         <label class="field"><span>어종</span>
           <select id="cSpecies"></select>
         </label>
         <label class="field"><span>수량</span><input id="cCount" type="number" min="1" value="1" /></label>
-        <label class="field"><span>크기 (cm)</span><input id="cSize" type="number" min="0" step="0.5" placeholder="선택" /></label>
+        <label class="field"><span>길이 (cm)</span><input id="cSize" type="number" min="0" step="0.5" placeholder="선택" /></label>
       </div>
       <div class="form-grid two">
-        <label class="field"><span>채비 · 미끼</span><input id="cMethod" type="text" placeholder="예: 집게, 손채집" /></label>
+        <label class="field"><span>미끼 · 채비</span><input id="cMethod" type="text" placeholder="예: 갯지렁이, 에기, 집게" /></label>
         <label class="field"><span>물때</span><input id="cTide" type="text" placeholder="자동 입력" /></label>
       </div>
       <label class="field"><span>메모</span><textarea id="cNote" placeholder="수심, 지형, 다음에 시도할 것"></textarea></label>
