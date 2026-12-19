@@ -152,7 +152,8 @@
     diesel: { id: 'diesel', name: '경유', icon: '⛽', unit: 'L', priceUnit: '원/L', fillLabel: '주유' },
     lpg: { id: 'lpg', name: 'LPG', icon: '⛽', unit: 'L', priceUnit: '원/L', fillLabel: '충전' },
     hybrid: { id: 'hybrid', name: '하이브리드', icon: '⛽', unit: 'L', priceUnit: '원/L', fillLabel: '주유' },
-    electric: { id: 'electric', name: '전기', icon: '⚡', unit: 'kWh', priceUnit: '원/kWh', fillLabel: '충전' }
+    electric: { id: 'electric', name: '전기', icon: '⚡', unit: 'kWh', priceUnit: '원/kWh', fillLabel: '충전' },
+    hydrogen: { id: 'hydrogen', name: '수소', icon: '💠', unit: 'kg', priceUnit: '원/kg', fillLabel: '수소 충전' }
   };
 
   var SERVICE_KINDS = [
@@ -173,16 +174,186 @@
     { id: 'other', name: '기타', icon: '📌' }
   ];
 
-  var DEFAULT_CONSUMABLES = [
-    { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 10000, intervalMonths: 12, note: '합성유 기준' },
-    { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '' },
-    { name: '타이어 위치교환', icon: '🛞', intervalKm: 10000, intervalMonths: 12, note: '8,000~10,000km 마다' },
-    { name: '타이어 교체', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '' },
-    { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '' },
-    { name: '와이퍼', icon: '🌧️', intervalKm: 20000, intervalMonths: 12, note: '' },
-    { name: '배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '' },
-    { name: '미션오일', icon: '⚙️', intervalKm: 80000, intervalMonths: 48, note: '' }
+  /* ---------- 차종(파워트레인) 5종 & 차종별 맞춤 교체주기 ---------- */
+  var POWERTRAINS = {
+    gasoline: {
+      id: 'gasoline', name: '가솔린', icon: '⛽', fuelType: 'gasoline', desc: '휘발유 내연기관',
+      defaults: [
+        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 15000, intervalMonths: 12, note: '통상 15,000km·12개월 (터보 10,000km, 가혹 7,500km·6개월)' },
+        { name: '에어클리너', icon: '🌬️', intervalKm: 40000, intervalMonths: 0, note: '매 10,000km 점검 · 40,000km 교체' },
+        { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
+        { name: '점화플러그', icon: '⚡', intervalKm: 70000, intervalMonths: 0, note: '터보 70,000km · 2.0 자연흡기 165,000km' },
+        { name: '미션오일', icon: '⚙️', intervalKm: 0, intervalMonths: 0, note: '설명서: 통상 무점검·무교체 (가혹 조건 100,000km 교체)' },
+        { name: '냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 매 40,000km·2년' },
+        { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
+        { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '마모 한계 1.6mm · 통상 40,000~60,000km / 5~6년' },
+        { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '설명서: 매 10,000km 점검 · 상태 따라 교체 (통상 30,000~50,000km)' },
+        { name: '12V 배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년 교체' }
+      ]
+    },
+    diesel: {
+      id: 'diesel', name: '디젤', icon: '🛢️', fuelType: 'diesel', desc: '경유 내연기관',
+      defaults: [
+        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 20000, intervalMonths: 12, note: '통상 20,000km·12개월 (스마트스트림 D2.2, 가혹 10,000km·6개월)' },
+        { name: '연료필터', icon: '⛽', intervalKm: 60000, intervalMonths: 0, note: '쏘렌토 D2.2: 30,000km 점검 · 60,000km 교체 · 물 배출 일일 점검' },
+        { name: '요소수(SCR)', icon: '💧', intervalKm: 0, intervalMonths: 0, note: '부족 경고 시 즉시 보충 · 통상 10,000km당 8~10L' },
+        { name: 'DPF 점검', icon: '🌫️', intervalKm: 0, intervalMonths: 0, note: '정기 교체 없음 · 경고등 점등·출력 저하 시 점검/클리닝' },
+        { name: '에어클리너', icon: '🌬️', intervalKm: 40000, intervalMonths: 0, note: '매 10,000km 점검 · 40,000km 교체' },
+        { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
+        { name: '미션오일', icon: '⚙️', intervalKm: 0, intervalMonths: 0, note: '설명서: 통상 무점검·무교체 (가혹 조건 100,000km 교체)' },
+        { name: '냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 매 40,000km·2년' },
+        { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
+        { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '마모 한계 1.6mm · 통상 40,000~60,000km / 5~6년' },
+        { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '설명서: 매 10,000km 점검 · 상태 따라 교체' },
+        { name: '12V 배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년 교체' }
+      ]
+    },
+    hybrid: {
+      id: 'hybrid', name: '하이브리드', icon: '🔋', fuelType: 'hybrid', desc: '엔진 + 전동 모터',
+      defaults: [
+        { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 15000, intervalMonths: 12, note: '하이브리드 2.0 통상 15,000km·12개월 (가혹 7,500km·6개월)' },
+        { name: 'HSG 구동벨트', icon: '🔗', intervalKm: 105000, intervalMonths: 48, note: '점검 15,000km·12개월 · 교체 105,000km·48개월' },
+        { name: '점화플러그', icon: '⚡', intervalKm: 165000, intervalMonths: 0, note: '2.0 HEV 165,000km' },
+        { name: '하이브리드 배터리 냉각팬 필터', icon: '❄️', intervalKm: 30000, intervalMonths: 24, note: '고전압 배터리 냉각 덕트 · 설명서 수시 청소, 정비소 권장 30,000km' },
+        { name: '엔진 냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 40,000km·2년' },
+        { name: '인버터 냉각수', icon: '⚡', intervalKm: 40000, intervalMonths: 24, note: '설명서 냉각수 주기 적용 (최초 200,000km·10년, 이후 40,000km·2년)' },
+        { name: '에어클리너', icon: '🌬️', intervalKm: 40000, intervalMonths: 0, note: '매 10,000km 점검 · 40,000km 교체' },
+        { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
+        { name: '미션오일', icon: '⚙️', intervalKm: 0, intervalMonths: 0, note: '설명서: 통상 무점검·무교체 (가혹 조건 100,000km 교체)' },
+        { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
+        { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '마모 한계 1.6mm · 통상 40,000~60,000km / 5~6년' },
+        { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '설명서: 매 10,000km 점검 · 회생제동으로 긴 주기' },
+        { name: '12V 보조배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년' }
+      ]
+    },
+    electric: {
+      id: 'electric', name: '전기', icon: '⚡', fuelType: 'electric', desc: '순수 전기 (EV)',
+      defaults: [
+        { name: '감속기 오일', icon: '⚙️', intervalKm: 60000, intervalMonths: 0, note: '통상 60,000km·120,000km 점검 · 가혹 120,000km 교체' },
+        { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
+        { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
+        { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 40000, intervalMonths: 48, note: '마모 한계 1.6mm · 전기차 중량으로 통상 30,000~40,000km' },
+        { name: '브레이크 패드', icon: '🛑', intervalKm: 80000, intervalMonths: 60, note: '설명서: 매 10,000km 점검 · 회생제동으로 교체 주기 김' },
+        { name: '12V 보조배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년' },
+        { name: '냉각수(저전도성)', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 40,000km·2년 · 전용 냉각수(서비스센터)' },
+        { name: '하부 · 충전포트 점검', icon: '🔌', intervalKm: 20000, intervalMonths: 12, note: 'EV 안심 점검 12개월 · 하체·충전구 상태' }
+      ]
+    },
+    hydrogen: {
+      id: 'hydrogen', name: '수소', icon: '💠', fuelType: 'hydrogen', desc: '수소연료전지 (FCEV)',
+      defaults: [
+        { name: '스택 공기 필터', icon: '🌬️', intervalKm: 20000, intervalMonths: 0, note: '연료전지 스택 공기 필터 · 매 10,000km 점검 · 20,000km 교체' },
+        { name: '이온 필터', icon: '💧', intervalKm: 60000, intervalMonths: 36, note: '연료전지 냉각수 이온 필터 · 60,000km 또는 36개월' },
+        { name: '저전도성 냉각수', icon: '🧊', intervalKm: 60000, intervalMonths: 36, note: '연료전지 스택 냉각수 · 60,000km 또는 36개월' },
+        { name: '구동모터 냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 이후 40,000km·2년' },
+        { name: '수소 센서 점검', icon: '📡', intervalKm: 20000, intervalMonths: 0, note: '수소 센서 · 매 20,000km 점검' },
+        { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
+        { name: '감속기 오일', icon: '⚙️', intervalKm: 60000, intervalMonths: 0, note: '매 60,000km 점검 (교체 주기 아님)' },
+        { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
+        { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 40000, intervalMonths: 48, note: '마모 한계 1.6mm · 통상 30,000~40,000km' },
+        { name: '브레이크 패드', icon: '🛑', intervalKm: 80000, intervalMonths: 60, note: '설명서: 매 10,000km 점검 · 회생제동으로 교체 주기 김' },
+        { name: '12V 보조배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년' },
+        { name: '수소탱크 · 고압밸브 정기점검', icon: '🔐', intervalKm: 10000, intervalMonths: 24, note: '수소 시스템 누출 점검 매 10,000km · 수소용기 법정 정기검사 주기 확인' }
+      ]
+    }
+  };
+  var POWERTRAIN_ORDER = ['gasoline', 'diesel', 'hybrid', 'electric', 'hydrogen'];
+
+  /* 모든 차종 공통 — 등화 · 와이퍼 · 외장 (상태 점검 / 수시 교체, 주기 0 = 수시 기록) */
+  var LIGHT_DEFAULTS = [
+    { name: '전조등 (좌)', icon: '💡', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체 (나가면 교체 기록)', group: 'light' },
+    { name: '전조등 (우)', icon: '💡', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체 (나가면 교체 기록)', group: 'light' },
+    { name: '후미등 (좌)', icon: '🔴', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체 (깨지면 교체 기록)', group: 'light' },
+    { name: '후미등 (우)', icon: '🔴', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체 (깨지면 교체 기록)', group: 'light' },
+    { name: '브레이크등', icon: '🛑', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체', group: 'light' },
+    { name: '방향지시등 (깜빡이)', icon: '🟠', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체', group: 'light' },
+    { name: '실내등 · 번호판등', icon: '🔆', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체', group: 'light' },
+    { name: '앞 와이퍼', icon: '🌧️', intervalKm: 0, intervalMonths: 0, note: '수시 교체 · 필요 시 주기 설정', group: 'light' },
+    { name: '뒷 와이퍼', icon: '🌧️', intervalKm: 0, intervalMonths: 0, note: '수시 교체 · 필요 시 주기 설정', group: 'light' },
+    { name: '워셔액', icon: '💧', intervalKm: 0, intervalMonths: 0, note: '부족 시 보충 · 수시 기록', group: 'light' }
   ];
+
+  var CONS_GROUPS = [
+    { id: 'regular', name: '정기 소모품' },
+    { id: 'light', name: '등화·와이퍼' },
+    { id: 'tire', name: '타이어·하부' },
+    { id: 'custom', name: '직접 추가' }
+  ];
+  function groupForConsumableName(name) {
+    var n = String(name || '');
+    if (/전조등|후미등|브레이크등|방향지시등|실내등|번호판등|와이퍼|워셔액/.test(n)) return 'light';
+    if (/타이어|브레이크 패드|배터리|하부|충전포트/.test(n)) return 'tire';
+    return 'regular';
+  }
+  function powertrainInfo(id) { return POWERTRAINS[id] || POWERTRAINS.gasoline; }
+  function powertrainDefaults(id) {
+    var pt = powertrainInfo(id);
+    return pt.defaults.map(function (c) {
+      return { name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, note: c.note, group: groupForConsumableName(c.name), light: false };
+    }).concat(LIGHT_DEFAULTS.map(function (c) {
+      return { name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, note: c.note, group: 'light', light: true };
+    }));
+  }
+  function powertrainConsumables(id) {
+    var pt = powertrainInfo(id);
+    return powertrainDefaults(id).map(function (c) {
+      return { id: uid(), name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, note: c.note, lastDate: '', lastKm: null, custom: false, group: c.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt.id };
+    });
+  }
+  var INTERVAL_SOURCE = '현대·기아 취급설명서 참고 기준 · 2026-12 확인 (통상 조건)';
+  var INTERVAL_SEVERE = '가혹 조건(짧은 거리 반복·정체·혹한/혹서·비포장·급가감속·견인 등)은 주기를 더 짧게 잡으세요 — 예: 엔진오일 15,000km → 7,500km·6개월, 디젤 20,000km → 10,000km·6개월.';
+  var INTERVAL_DISCLAIMER = '차종·연식·엔진·트림·주행 환경에 따라 다를 수 있으니 내 차 취급설명서를 우선 확인하세요. 타이어 위치교환은 설명서 10,000km 기준이지만 이 앱은 타이어 매장 권장(4개 교체 후 15,000km)을 기본값으로 하며 항목별로 직접 수정할 수 있어요.';
+  function powertrainFromFuel(fuelType) {
+    if (fuelType === 'diesel') return 'diesel';
+    if (fuelType === 'hybrid') return 'hybrid';
+    if (fuelType === 'electric') return 'electric';
+    if (fuelType === 'hydrogen') return 'hydrogen';
+    return 'gasoline';
+  }
+
+  /* 기본(가솔린) 소모품 정의 — 하위 호환용 */
+  var DEFAULT_CONSUMABLES = POWERTRAINS.gasoline.defaults;
+
+  /* ---------- 대분류(Major) → 중분류 카테고리 계층 ---------- */
+  var MAJOR_GROUPS = [
+    { id: 'living', name: '식생활', icon: '🍚', color: '#22c55e', cats: ['식비', '외식', '카페', '마트'] },
+    { id: 'home', name: '주거·생활', icon: '🏠', color: '#0ea5e9', cats: ['주거/통신'] },
+    { id: 'mobility', name: '차량·이동', icon: '🚗', color: '#3b82f6', cats: ['교통/차량'] },
+    { id: 'leisure', name: '쇼핑·건강·여가', icon: '🛍️', color: '#ec4899', cats: ['쇼핑', '건강', '문화', '교육'] },
+    { id: 'etc', name: '관계·기타', icon: '🎁', color: '#64748b', cats: ['경조사', '기타'] }
+  ];
+  function majorGroupInfo(id) {
+    for (var i = 0; i < MAJOR_GROUPS.length; i++) if (MAJOR_GROUPS[i].id === id) return MAJOR_GROUPS[i];
+    return MAJOR_GROUPS[MAJOR_GROUPS.length - 1];
+  }
+  function majorGroupOf(cat) {
+    for (var i = 0; i < MAJOR_GROUPS.length; i++) {
+      if (MAJOR_GROUPS[i].cats.indexOf(cat) >= 0) return MAJOR_GROUPS[i];
+    }
+    return MAJOR_GROUPS[MAJOR_GROUPS.length - 1];
+  }
+
+  /* ---------- 카드 할부 계산기 프리셋 (참고용 연 수수료율) ---------- */
+  var CARD_INSTALLMENT_PRESETS = [
+    { id: 'shinhan', name: '신한', rate: 13.9 },
+    { id: 'samsung', name: '삼성', rate: 14.9 },
+    { id: 'hyundai', name: '현대', rate: 14.5 },
+    { id: 'kb', name: '국민', rate: 13.5 },
+    { id: 'lotte', name: '롯데', rate: 15.5 },
+    { id: 'hana', name: '하나', rate: 14.2 },
+    { id: 'woori', name: '우리', rate: 15.0 },
+    { id: 'nh', name: '농협', rate: 13.8 },
+    { id: 'zero', name: '무이자 0%', rate: 0 },
+    { id: 'custom', name: '직접 입력', rate: 12.0 }
+  ];
+
+  /* ---------- 정비소·최저가 찾기 부품 목록 ---------- */
+  var SHOP_PARTS = ['엔진오일', '연료필터', '배터리', '타이어', '브레이크 패드', '에어컨 필터', '미션오일', '냉각수', '와이퍼', '공임비 비교', '직접 검색'];
 
   var DEFAULT_TEMPLATES = [
     { id: 'tpl-coffee', name: '아메리카노', type: 'expense', category: '카페', payment: 'credit', amount: 4500, memo: '아메리카노' },
@@ -229,21 +400,24 @@
   /* ---------- 기본(빈) 상태 ---------- */
   function freshState() {
     return {
-      version: 2,
+      version: 3,
       demo: false,
       settings: { theme: 'light', alertDays: [0, 1, 3, 7], payday: 1 },
       budgets: {},
+      groupBudgets: {},
       payments: defaultPayments(),
       goals: [],
       transactions: [],
       templates: DEFAULT_TEMPLATES.map(function (t) { return Object.assign({ id: uid() }, t); }),
       recurring: [],
       dismissedInstallments: [],
+      merchantRules: [],
+      installmentSims: [],
       car: {
-        model: '', plate: '', fuelType: 'gasoline', odometer: 0, tireSpec: '',
-        insuranceEnd: '', insuranceCompany: '', memo: '',
+        model: '', plate: '', fuelType: 'gasoline', powertrain: 'gasoline', odometer: 0, monthlyKm: 0, tireSpec: '',
+        insuranceEnd: '', insuranceCompany: '', memo: '', lastShopRegion: '', notifSnoozeDate: '',
         fuelLogs: [], services: [],
-        consumables: DEFAULT_CONSUMABLES.map(function (c) { return Object.assign({ id: uid(), lastDate: '', lastKm: null }, c); }),
+        consumables: powertrainConsumables('gasoline'),
         dismissed: []
       }
     };
@@ -450,20 +624,43 @@
     addService({ kind: 'toll', item: '하이패스 충전', date: D(11), odometer: 0, amount: 8200, payment: 'credit', memo: '하이패스', time: '08:10' });
     addService({ kind: 'parking', item: '광복점 주차', date: D(16), odometer: 0, amount: 3000, payment: 'cash', memo: '근무지 주차', time: '20:10' });
 
-    /* 소모품 (오늘 기준 상대 날짜) */
+    /* 소모품 (오늘 기준 상대 날짜) — 가솔린 차종 기본 체크리스트 */
     function cons(name, lastKm, agoDays) {
       var c = s.car.consumables.filter(function (x) { return x.name === name; })[0];
       if (c) { c.lastKm = lastKm; c.lastDate = addDays(today, -agoDays); }
       return c;
     }
     cons('엔진오일 · 오일필터', 119860, 28);
+    cons('에어클리너', 112000, 300);
     cons('에어컨 필터', 118000, 190);
-    cons('타이어 위치교환', 112000, 69);
-    cons('타이어 교체', 75000, 1300);
-    cons('브레이크 패드', 82000, 1287);
-    cons('와이퍼', 114000, 340);
-    cons('배터리', 98000, 1008);
-    cons('미션오일', 85000, 838);
+    cons('브레이크액', 90000, 500);
+    cons('점화플러그', 50000, 900); // 다음 120,000km → 교체 필요(초과)
+    cons('타이어 위치교환 (앞↔뒤)', 110730, 69);
+    cons('타이어 교체 (4개/전·후)', 75000, 1300); // 다음 125,000km → 남은 4,770km(9.5%) → 임박
+    cons('브레이크 패드', 80000, 700); // 다음 교체 120,000km → 현재 120,230km → 교체 필요(초과)
+    cons('12V 배터리', 98000, 1008);
+    var wfC0 = cons('앞 와이퍼', 114000, 340); // 수시 교체 항목에 주기(20,000km / 12개월)를 설정한 예시 → 임박
+    if (wfC0) { wfC0.intervalKm = 20000; wfC0.intervalMonths = 12; }
+    cons('전조등 (좌)', 112000, 400);
+    cons('워셔액', 119000, 40);
+
+    /* 과거 교체 이력(차계부 타임라인) — 엔진오일 서비스는 체크리스트 항목과 연결 */
+    (function () {
+      function byName(n) { return s.car.consumables.filter(function (x) { return x.name === n; })[0]; }
+      var oilC = byName('엔진오일 · 오일필터');
+      var oilSvc = services.filter(function (x) { return x.item.indexOf('엔진오일') >= 0; })[0];
+      if (oilC && oilSvc) oilSvc.consumableId = oilC.id;
+      var padC = byName('브레이크 패드');
+      if (padC) addService({ kind: 'maintenance', item: '브레이크 패드 교체', date: addDays(today, -700), odometer: 80000, amount: 180000, payment: 'credit', memo: '앞 패드 교체 · 금정 정비소', time: '14:10', consumableId: padC.id });
+      var lampC = byName('전조등 (좌)');
+      if (lampC) addService({ kind: 'maintenance', item: '전조등 (좌) 교체', date: addDays(today, -400), odometer: 112000, amount: 35000, payment: 'credit', memo: '오일뱅크 광복점', time: '10:40', consumableId: lampC.id });
+      var wfC = byName('앞 와이퍼');
+      if (wfC) addService({ kind: 'maintenance', item: '앞 와이퍼 교체', date: addDays(today, -340), odometer: 114000, amount: 22000, payment: 'credit', memo: '블레이드 2개 교체', time: '11:20', consumableId: wfC.id });
+    })();
+
+    /* 차종(파워트레인) · 월평균 주행거리는 기본 자동 계산 */
+    s.car.powertrain = 'gasoline';
+    s.car.monthlyKm = 0;
 
     /* --- 지난 정산기간 급여 --- */
     addTx({ type: 'income', date: prevRange.start, time: '09:00', amount: 3200000, category: '급여', payment: 'account', memo: '급여' });
@@ -565,12 +762,19 @@
   window.MoneyData = {
     U: U, CATEGORIES: CATEGORIES, PAYMENTS: PAYMENTS, PAYMENT_KINDS: PAYMENT_KINDS,
     FIXED_CATS: FIXED_CATS, MOODS: MOODS, FUEL_TYPES: FUEL_TYPES,
+    MAJOR_GROUPS: MAJOR_GROUPS,
     SERVICE_KINDS: SERVICE_KINDS, RECURRING_TYPES: RECURRING_TYPES,
     DEFAULT_CONSUMABLES: DEFAULT_CONSUMABLES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES,
+    POWERTRAINS: POWERTRAINS, POWERTRAIN_ORDER: POWERTRAIN_ORDER, LIGHT_DEFAULTS: LIGHT_DEFAULTS,
+    CONS_GROUPS: CONS_GROUPS, INTERVAL_SOURCE: INTERVAL_SOURCE, INTERVAL_SEVERE: INTERVAL_SEVERE, INTERVAL_DISCLAIMER: INTERVAL_DISCLAIMER,
+    CARD_INSTALLMENT_PRESETS: CARD_INSTALLMENT_PRESETS, SHOP_PARTS: SHOP_PARTS,
     TYPE_LABEL: TYPE_LABEL,
     catInfo: catInfo, payInfo: payInfo, fuelInfo: fuelInfo,
     paymentKindInfo: paymentKindInfo, moodInfo: moodInfo, defaultPayments: defaultPayments,
     serviceKindInfo: serviceKindInfo, recurringTypeInfo: recurringTypeInfo,
+    majorGroupOf: majorGroupOf, majorGroupInfo: majorGroupInfo,
+    powertrainInfo: powertrainInfo, powertrainDefaults: powertrainDefaults, powertrainConsumables: powertrainConsumables,
+    powertrainFromFuel: powertrainFromFuel, groupForConsumableName: groupForConsumableName,
     freshState: freshState, buildDemoData: buildDemoData
   };
 })();
