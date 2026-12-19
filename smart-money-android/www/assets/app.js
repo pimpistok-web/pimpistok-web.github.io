@@ -3031,7 +3031,7 @@
         register ? '마지막으로 교체한 km·날짜를 입력하면 다음 교체 시점을 계산해요 (둘 중 하나만 넣어도 돼요)' : '실제 교체한 주행거리·날짜로 다음 교체 km와 예상 날짜를 자동 계산해요') +
       '<input type="hidden" id="cdConsId" value="' + c.id + '">' +
       '<input type="hidden" id="cdMode" value="' + (register ? 'register' : 'done') + '">' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdKm" style="margin-top:0">' + (register ? '마지막 교체 km (선택)' : '실제 교체 주행거리(km)') + '</label><input class="input" id="cdKm" type="text" inputmode="numeric" placeholder="' + (register ? '예: 351000 · 모르면 비워두세요' : '예: 350000') + '" value="' + (register ? '' : (odo || '')) + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdKm" style="margin-top:0">' + (register ? '마지막 교체 km (선택)' : '실제 교체 주행거리(km)') + '</label><input class="input" id="cdKm" type="text" inputmode="numeric" placeholder="' + (register ? '예: 150000 · 모르면 비워두세요' : '예: 350000') + '" value="' + (register ? '' : (odo || '')) + '"></div>' +
       '<div class="form-row"><label class="mini-label" for="cdDate" style="margin-top:0">' + (register ? '마지막 교체 날짜 (선택)' : '교체 날짜') + '</label><input class="input" id="cdDate" type="date" value="' + (register ? '' : todayStr()) + '"></div></div>' +
       '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="cdCost" style="margin-top:0">비용(원, 선택)</label><input class="input" id="cdCost" type="text" inputmode="numeric" placeholder="예: 480000"></div>' +
       '<div class="form-row"><label class="mini-label" for="cdPay" style="margin-top:0">결제수단 (현금/카드/계좌)</label><select class="input" id="cdPay">' + pays + '</select></div></div>' +
@@ -3934,7 +3934,7 @@
     openModal(
       modalHead('🎯 카테고리별 월 예산', '예산 소진 속도(페이스)까지 알려드려요 · 남은 기간보다 지출이 빠르면 🟠 지출 빠름, 예산을 넘으면 🔴 예산 초과') +
       '<div class="form-row"><label class="mini-label" for="monthlyBudgetInput" style="margin-top:0">💰 월 총 생활비 예산 (선택)</label>' +
-      '<input class="input" id="monthlyBudgetInput" data-monthly-budget type="text" inputmode="numeric" placeholder="예: 1000000" value="' + (state.monthlyBudget ? U.fmt(state.monthlyBudget) : '') + '" autocomplete="off">' +
+      '<input class="input" id="monthlyBudgetInput" data-monthly-budget type="text" inputmode="numeric" placeholder="예: 1500000" value="' + (state.monthlyBudget ? U.fmt(state.monthlyBudget) : '') + '" autocomplete="off">' +
       '<div class="hint" id="mbHint">' + fbHint + '</div></div>' +
       '<div class="set-actions" style="margin-bottom:8px"><button type="button" class="btn btn-soft btn-xs" data-action="open-recurring-items">📋 정기 지출 · 자동이체 관리</button></div>' +
       '<div class="divider"></div>' +
@@ -4228,7 +4228,7 @@
       '<button type="button" class="btn btn-primary btn-sm" data-action="add-recurring-item" data-kind="fixed">🔒 고정 자동이체 추가</button>' +
       '<button type="button" class="btn btn-soft btn-sm" data-action="add-recurring-item" data-kind="variable">📝 변동 정기 지출 추가</button></div>';
     if (!list.length) {
-      html += emptyState('📋', '아직 등록된 정기 지출이 없어요.<br>예: <b>보험료 120,000원 · 고정 · 매월 5일 자동이체</b><br>예: <b>관리비 · 변동 · 참고 예상 150,000원 · 매월 20일</b>', '');
+      html += emptyState('📋', '아직 등록된 정기 지출이 없어요.<br>예: <b>보험료 50,000원 · 고정 · 매월 5일 자동이체</b><br>예: <b>관리비 · 변동 · 참고 예상 100,000원 · 매월 20일</b>', '');
     } else {
       html += '<div class="ri-list" id="riList">';
       list.forEach(function (r) {
@@ -4274,7 +4274,7 @@
         '<option value="variable"' + (!isFixed ? ' selected' : '') + '>📝 변동 금액 (매달 입력 — 관리비·전기·가스·수도)</option>' +
       '</select></div>' +
       '<div class="form-row"><label class="mini-label" for="riName" style="margin-top:0">이름</label><input class="input" id="riName" type="text" placeholder="예: 보험료, 관리비" maxlength="30" value="' + esc(r.name || '') + '"></div>' +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riAmountInput" id="riAmountLabel" style="margin-top:0">' + (isFixed ? '금액(원)' : '참고 예상액(원, 선택)') + '</label><input class="input" id="riAmountInput" type="text" inputmode="numeric" placeholder="' + (isFixed ? '예: 120000' : '예: 150000') + '" value="' + (r.amount ? U.fmt(r.amount) : '') + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riAmountInput" id="riAmountLabel" style="margin-top:0">' + (isFixed ? '금액(원)' : '참고 예상액(원, 선택)') + '</label><input class="input" id="riAmountInput" type="text" inputmode="numeric" placeholder="' + (isFixed ? '예: 50000' : '예: 100000') + '" value="' + (r.amount ? U.fmt(r.amount) : '') + '"></div>' +
       '<div class="form-row"><label class="mini-label" for="riDay" style="margin-top:0">결제일 · 기준일 (1~31)</label><input class="input" id="riDay" type="number" min="1" max="31" value="' + (r.day || 1) + '"></div></div>' +
       '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riCategory" style="margin-top:0">카테고리</label><select class="input" id="riCategory">' + cats + '</select></div>' +
       '<div class="form-row"><label class="mini-label" for="riPayment" style="margin-top:0">결제수단</label><select class="input" id="riPayment">' + pays + '</select></div></div>' +
@@ -4355,7 +4355,7 @@
       modalHead('📝 ' + esc(r.name) + ' 이번 달 금액 입력', U.monthLabel(cm) + ' · 참고 예상액 ' + U.won(r.amount) + ' · 매월 ' + r.day + '일') +
       '<input type="hidden" id="riEnterId" value="' + r.id + '">' +
       (rec ? '<div class="ic-note">이번 달은 이미 <b>' + U.won(rec.amount) + '</b>(으)로 등록됐어요. 금액을 고치면 기존 기록을 새 금액으로 업데이트해요.</div>' : '') +
-      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riEnterAmount" style="margin-top:0">실제 금액(원)</label><input class="input" id="riEnterAmount" type="text" inputmode="numeric" placeholder="예: 162000" value="' + (rec ? U.fmt(rec.amount) : (r.amount ? U.fmt(r.amount) : '')) + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riEnterAmount" style="margin-top:0">실제 금액(원)</label><input class="input" id="riEnterAmount" type="text" inputmode="numeric" placeholder="예: 95000" value="' + (rec ? U.fmt(rec.amount) : (r.amount ? U.fmt(r.amount) : '')) + '"></div>' +
       '<div class="form-row"><label class="mini-label" for="riEnterDate" style="margin-top:0">날짜</label><input class="input" id="riEnterDate" type="date" value="' + ((recTx && recTx.date) || today) + '"></div></div>' +
       '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="riEnterPay" style="margin-top:0">결제수단</label><select class="input" id="riEnterPay">' + pays + '</select></div>' +
       '<div class="form-row"><label class="mini-label" for="riEnterMemo" style="margin-top:0">메모 (선택)</label><input class="input" id="riEnterMemo" type="text" placeholder="예: 12월 관리비" maxlength="40" value="' + esc(recTx ? String(recTx.memo || '').replace(r.name, '').replace(/^\s*·\s*/, '') : '') + '"></div></div>' +
