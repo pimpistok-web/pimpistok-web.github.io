@@ -180,65 +180,68 @@
       id: 'gasoline', name: '가솔린', icon: '⛽', fuelType: 'gasoline', desc: '휘발유 내연기관',
       defaults: [
         { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 7500, intervalMonths: 6, note: '최소·보수적 기준 · 가혹 조건 7,500km / 통상 10,000~15,000km 참고' },
-        { name: '에어클리너', icon: '🌬️', intervalKm: 40000, intervalMonths: 0, note: '매 10,000km 점검 · 40,000km 교체' },
+        { name: '에어클리너', icon: '🌬️', intervalKm: 30000, intervalMonths: 24, note: '매 10,000km 점검 · 40,000km 교체 → 평균 30,000km·24개월' },
         { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
-        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 40000, intervalMonths: 24, note: '현대·기아 50,000km · 타사 40,000~45,000km / 2년 참고 → 평균 40,000km·24개월' },
         { name: '점화플러그', icon: '⚡', intervalKm: 70000, intervalMonths: 0, note: '터보 70,000km · 2.0 자연흡기 165,000km' },
-        { name: '미션오일', icon: '⚙️', intervalKm: 0, intervalMonths: 0, note: '설명서: 통상 무점검·무교체 (가혹 조건 100,000km 교체)' },
+        { name: '미션오일', icon: '⚙️', intervalKm: 90000, intervalMonths: 60, note: '설명서: 통상 무점검·무교체 · 가혹 조건 100,000km(DCT 120,000km) 참고 → 평균 90,000km' },
         { name: '냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 매 40,000km·2년' },
+        { name: '구동벨트 (알터네이터·에어컨)', icon: '🔗', intervalKm: 80000, intervalMonths: 48, note: '디젤 80,000km · 가솔린 90,000km 점검 기준 · 마모/균열 시 교체' },
         { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
         { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '마모 한계 1.6mm · 통상 40,000~60,000km / 5~6년' },
         { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '설명서: 매 10,000km 점검 · 상태 따라 교체 (통상 30,000~50,000km)' },
-        { name: '12V 배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년 교체' }
+        { name: '12V 배터리', icon: '🔋', intervalKm: 50000, intervalMonths: 48, note: '통상 3~5년 교체 · 12개월마다 상태 점검' }
       ]
     },
     diesel: {
       id: 'diesel', name: '디젤', icon: '🛢️', fuelType: 'diesel', desc: '경유 내연기관',
       defaults: [
         { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 10000, intervalMonths: 6, note: '최소·보수적 기준 · 가혹 조건 10,000km / 통상 15,000~20,000km 참고' },
-        { name: '연료필터', icon: '⛽', intervalKm: 60000, intervalMonths: 0, note: '쏘렌토 D2.2: 30,000km 점검 · 60,000km 교체 · 물 배출 일일 점검' },
+        { name: '연료필터', icon: '⛽', intervalKm: 45000, intervalMonths: 36, note: '30,000km 점검 · 60,000km 교체 → 평균 45,000km·36개월' },
         { name: '요소수(SCR)', icon: '💧', intervalKm: 0, intervalMonths: 0, note: '부족 경고 시 즉시 보충 · 통상 10,000km당 8~10L' },
         { name: 'DPF 점검', icon: '🌫️', intervalKm: 0, intervalMonths: 0, note: '정기 교체 없음 · 경고등 점등·출력 저하 시 점검/클리닝' },
-        { name: '에어클리너', icon: '🌬️', intervalKm: 40000, intervalMonths: 0, note: '매 10,000km 점검 · 40,000km 교체' },
+        { name: '에어클리너', icon: '🌬️', intervalKm: 30000, intervalMonths: 24, note: '매 10,000km 점검 · 40,000km 교체 → 평균 30,000km·24개월' },
         { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
-        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
-        { name: '미션오일', icon: '⚙️', intervalKm: 0, intervalMonths: 0, note: '설명서: 통상 무점검·무교체 (가혹 조건 100,000km 교체)' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 40000, intervalMonths: 24, note: '현대·기아 50,000km · 타사 40,000~45,000km / 2년 참고 → 평균 40,000km·24개월' },
+        { name: '미션오일', icon: '⚙️', intervalKm: 90000, intervalMonths: 60, note: '설명서: 통상 무점검·무교체 · 가혹 조건 100,000km(DCT 120,000km) 참고 → 평균 90,000km' },
         { name: '냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 매 40,000km·2년' },
+        { name: '구동벨트 (알터네이터·에어컨)', icon: '🔗', intervalKm: 80000, intervalMonths: 48, note: '디젤 80,000km · 가솔린 90,000km 점검 기준 · 마모/균열 시 교체' },
+        { name: '타이밍벨트 시스템 (워터펌프 포함)', icon: '⛓️', intervalKm: 120000, intervalMonths: 0, note: '벨트 방식 120,000km 점검 · 240,000km 교체 (체인 방식은 점검 위주)' },
         { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
         { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '마모 한계 1.6mm · 통상 40,000~60,000km / 5~6년' },
         { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '설명서: 매 10,000km 점검 · 상태 따라 교체' },
-        { name: '12V 배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년 교체' }
+        { name: '12V 배터리', icon: '🔋', intervalKm: 50000, intervalMonths: 48, note: '통상 3~5년 교체 · 12개월마다 상태 점검' }
       ]
     },
     hybrid: {
       id: 'hybrid', name: '하이브리드', icon: '🔋', fuelType: 'hybrid', desc: '엔진 + 전동 모터',
       defaults: [
         { name: '엔진오일 · 오일필터', icon: '🛢️', intervalKm: 7500, intervalMonths: 6, note: '최소·보수적 기준 · 가혹 조건 7,500km / 통상 10,000~15,000km 참고 (하이브리드)' },
-        { name: 'HSG 구동벨트', icon: '🔗', intervalKm: 105000, intervalMonths: 48, note: '점검 15,000km·12개월 · 교체 105,000km·48개월' },
-        { name: '점화플러그', icon: '⚡', intervalKm: 165000, intervalMonths: 0, note: '2.0 HEV 165,000km' },
+        { name: 'HSG 구동벨트', icon: '🔗', intervalKm: 80000, intervalMonths: 48, note: '통상 105,000km·48개월 · 가혹 조건 50,000km 참고 → 보수적 평균 80,000km·48개월' },
+        { name: '점화플러그', icon: '⚡', intervalKm: 100000, intervalMonths: 0, note: '터보 70,000km · 자연흡기/2.0 HEV 165,000km → 보수적 평균 100,000km' },
         { name: '하이브리드 배터리 냉각팬 필터', icon: '❄️', intervalKm: 30000, intervalMonths: 24, note: '고전압 배터리 냉각 덕트 · 설명서 수시 청소, 정비소 권장 30,000km' },
         { name: '엔진 냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 40,000km·2년' },
         { name: '인버터 냉각수', icon: '⚡', intervalKm: 40000, intervalMonths: 24, note: '설명서 냉각수 주기 적용 (최초 200,000km·10년, 이후 40,000km·2년)' },
-        { name: '에어클리너', icon: '🌬️', intervalKm: 40000, intervalMonths: 0, note: '매 10,000km 점검 · 40,000km 교체' },
+        { name: '에어클리너', icon: '🌬️', intervalKm: 30000, intervalMonths: 24, note: '매 10,000km 점검 · 40,000km 교체 → 평균 30,000km·24개월' },
         { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
-        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
-        { name: '미션오일', icon: '⚙️', intervalKm: 0, intervalMonths: 0, note: '설명서: 통상 무점검·무교체 (가혹 조건 100,000km 교체)' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 40000, intervalMonths: 24, note: '현대·기아 50,000km · 타사 40,000~45,000km / 2년 참고 → 평균 40,000km·24개월' },
+        { name: '미션오일', icon: '⚙️', intervalKm: 90000, intervalMonths: 60, note: '설명서: 통상 무점검·무교체 · 가혹 조건 100,000km(DCT 120,000km) 참고 → 평균 90,000km' },
         { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
         { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 50000, intervalMonths: 60, note: '마모 한계 1.6mm · 통상 40,000~60,000km / 5~6년' },
         { name: '브레이크 패드', icon: '🛑', intervalKm: 40000, intervalMonths: 36, note: '설명서: 매 10,000km 점검 · 회생제동으로 긴 주기' },
-        { name: '12V 보조배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년' }
+        { name: '12V 보조배터리', icon: '🔋', intervalKm: 50000, intervalMonths: 48, note: '통상 3~5년 교체 · 12개월마다 상태 점검' }
       ]
     },
     electric: {
       id: 'electric', name: '전기', icon: '⚡', fuelType: 'electric', desc: '순수 전기 (EV)',
       defaults: [
-        { name: '감속기 오일', icon: '⚙️', intervalKm: 60000, intervalMonths: 0, note: '통상 60,000km·120,000km 점검 · 가혹 120,000km 교체' },
+        { name: '감속기 오일', icon: '⚙️', intervalKm: 80000, intervalMonths: 60, note: '현대·기아 60,000/120,000km 점검·가혹 120,000km 교체 · 타사 EV 40,000km → 평균 80,000km' },
         { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
-        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 40000, intervalMonths: 24, note: '현대·기아 50,000km · 타사 40,000~45,000km / 2년 참고 → 평균 40,000km·24개월' },
         { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
         { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 40000, intervalMonths: 48, note: '마모 한계 1.6mm · 전기차 중량으로 통상 30,000~40,000km' },
         { name: '브레이크 패드', icon: '🛑', intervalKm: 80000, intervalMonths: 60, note: '설명서: 매 10,000km 점검 · 회생제동으로 교체 주기 김' },
-        { name: '12V 보조배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년' },
+        { name: '12V 보조배터리', icon: '🔋', intervalKm: 50000, intervalMonths: 48, note: '통상 3~5년 교체 · 12개월마다 상태 점검' },
         { name: '냉각수(저전도성)', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 교체 후 40,000km·2년 · 전용 냉각수(서비스센터)' },
         { name: '하부 · 충전포트 점검', icon: '🔌', intervalKm: 20000, intervalMonths: 12, note: 'EV 안심 점검 12개월 · 하체·충전구 상태' }
       ]
@@ -252,12 +255,12 @@
         { name: '구동모터 냉각수', icon: '🧊', intervalKm: 40000, intervalMonths: 24, note: '최초 200,000km·10년, 이후 40,000km·2년' },
         { name: '수소 센서 점검', icon: '📡', intervalKm: 20000, intervalMonths: 0, note: '수소 센서 · 매 20,000km 점검' },
         { name: '에어컨 필터', icon: '🍃', intervalKm: 15000, intervalMonths: 12, note: '공조 필터 · 15,000km 또는 12개월' },
-        { name: '브레이크액', icon: '🧪', intervalKm: 50000, intervalMonths: 0, note: '매 50,000km마다 교체 (설명서 기준)' },
-        { name: '감속기 오일', icon: '⚙️', intervalKm: 60000, intervalMonths: 0, note: '매 60,000km 점검 (교체 주기 아님)' },
+        { name: '브레이크액', icon: '🧪', intervalKm: 40000, intervalMonths: 24, note: '현대·기아 50,000km · 타사 40,000~45,000km / 2년 참고 → 평균 40,000km·24개월' },
+        { name: '감속기 오일', icon: '⚙️', intervalKm: 80000, intervalMonths: 60, note: '현대·기아 60,000/120,000km 점검·가혹 120,000km 교체 · 타사 EV 40,000km → 평균 80,000km' },
         { name: '타이어 위치교환 (앞↔뒤)', icon: '🛞', intervalKm: 15000, intervalMonths: 12, note: '설명서 10,000km·12개월 / 타이어 매장 권장 4개 교체 후 15,000km' },
         { name: '타이어 교체 (4개/전·후)', icon: '🛞', intervalKm: 40000, intervalMonths: 48, note: '마모 한계 1.6mm · 통상 30,000~40,000km' },
         { name: '브레이크 패드', icon: '🛑', intervalKm: 80000, intervalMonths: 60, note: '설명서: 매 10,000km 점검 · 회생제동으로 교체 주기 김' },
-        { name: '12V 보조배터리', icon: '🔋', intervalKm: 60000, intervalMonths: 48, note: '상태 점검 12,000km·12개월 · 통상 4~5년' },
+        { name: '12V 보조배터리', icon: '🔋', intervalKm: 50000, intervalMonths: 48, note: '통상 3~5년 교체 · 12개월마다 상태 점검' },
         { name: '수소탱크 · 고압밸브 정기점검', icon: '🔐', intervalKm: 10000, intervalMonths: 24, note: '수소 시스템 누출 점검 매 10,000km · 수소용기 법정 정기검사 주기 확인' }
       ]
     }
@@ -273,8 +276,8 @@
     { name: '브레이크등', icon: '🛑', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체', group: 'light' },
     { name: '방향지시등 (깜빡이)', icon: '🟠', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체', group: 'light' },
     { name: '실내등 · 번호판등', icon: '🔆', intervalKm: 0, intervalMonths: 0, note: '상태 점검 · 수시 교체', group: 'light' },
-    { name: '앞 와이퍼', icon: '🌧️', intervalKm: 0, intervalMonths: 0, note: '수시 교체 · 필요 시 주기 설정', group: 'light' },
-    { name: '뒷 와이퍼', icon: '🌧️', intervalKm: 0, intervalMonths: 0, note: '수시 교체 · 필요 시 주기 설정', group: 'light' },
+    { name: '앞 와이퍼', icon: '🌧️', intervalKm: 10000, intervalMonths: 12, note: '통상 6~12개월 / 10,000km 주기 권장 · 닦임 불량 시 즉시 교체', group: 'light' },
+    { name: '뒷 와이퍼', icon: '🌧️', intervalKm: 10000, intervalMonths: 12, note: '통상 6~12개월 / 10,000km 주기 권장 · 닦임 불량 시 즉시 교체', group: 'light' }, 
     { name: '워셔액', icon: '💧', intervalKm: 0, intervalMonths: 0, note: '부족 시 보충 · 수시 기록', group: 'light' }
   ];
 
@@ -305,9 +308,43 @@
       return { id: uid(), name: c.name, icon: c.icon, intervalKm: c.intervalKm, intervalMonths: c.intervalMonths, note: c.note, lastDate: '', lastKm: null, custom: false, customInterval: false, group: c.group, notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt.id };
     });
   }
-  var INTERVAL_SOURCE = '현대·기아 취급설명서 참고 기준 · 2026-12 확인 (엔진오일 기본값 = 최소·보수적 기준, 통상 조건 참고 병기)';
-  var INTERVAL_SEVERE = '가혹 조건(짧은 거리 반복·정체·혹한/혹서·비포장·급가감속·견인 등)을 기준으로 엔진오일 기본 주기를 최소·보수적 값으로 잡았어요 — 가솔린·하이브리드 7,500km·6개월(통상 10,000~15,000km 참고), 디젤 10,000km·6개월(통상 15,000~20,000km 참고). 주행 환경에 따라 「주기 설정」에서 더 짧게도 바꿀 수 있어요.';
-  var INTERVAL_DISCLAIMER = '차종·연식·엔진·트림·주행 환경에 따라 다를 수 있으니 내 차 취급설명서를 우선 확인하세요. 타이어 위치교환은 설명서 10,000km 기준이지만 이 앱은 타이어 매장 권장(4개 교체 후 15,000km)을 기본값으로 하며 항목별로 직접 수정할 수 있어요.';
+  var INTERVAL_SOURCE = '국산차 78차종 사용설명서 참고 기준 (차톡24 2026-11 조사) · 평균/보수적 기본값';
+  var INTERVAL_SEVERE = '국산차 78차종 사용설명서 기준을 평균·보수적으로 정리했어요 — 엔진오일은 가혹 조건 기준(가솔린·하이브리드 7,500km·6개월, 디젤 10,000km·6개월), 미션오일 90,000km·60개월, 브레이크액 40,000km·24개월, 에어클리너 30,000km·24개월, 디젤 연료필터 45,000km·36개월, 구동벨트 80,000km·48개월, 타이밍벨트 120,000km 점검, 감속기 오일 80,000km·60개월, 12V 배터리 50,000km·48개월, 와이퍼 10,000km·12개월. 가혹 조건(짧은 거리 반복·정체·혹한/혹서·비포장·급가감속·견인 등)이면 「주기 설정」에서 더 짧게 바꿀 수 있어요.';
+  var INTERVAL_DISCLAIMER = '차종·연식·엔진·트림·주행 환경에 따라 다를 수 있으니 내 차 취급설명서를 우선 확인하세요. 타이밍벨트는 차종에 따라 체인 방식(점검 위주)일 수 있고, 타이어 위치교환은 설명서 10,000km 기준이지만 이 앱은 타이어 매장 권장(4개 교체 후 15,000km)을 기본값으로 하며 항목별로 직접 수정할 수 있어요.';
+
+  /* v3.2.1 이전(v3.1·v3.2.0) 기본값 참고표 — 마이그레이션에서 "예전 기본값 그대로"와 "사용자가 직접 바꾼 값"을 구분하는 데 써요. [intervalKm, intervalMonths] */
+  var INTERVAL_LEGACY = {
+    gasoline: {
+      '엔진오일 · 오일필터': [7500, 6], '에어클리너': [40000, 0], '에어컨 필터': [15000, 12], '브레이크액': [50000, 0],
+      '점화플러그': [70000, 0], '미션오일': [0, 0], '냉각수': [40000, 24], '타이어 위치교환 (앞↔뒤)': [15000, 12],
+      '타이어 교체 (4개/전·후)': [50000, 60], '브레이크 패드': [40000, 36], '12V 배터리': [60000, 48]
+    },
+    diesel: {
+      '엔진오일 · 오일필터': [10000, 6], '연료필터': [60000, 0], '요소수(SCR)': [0, 0], 'DPF 점검': [0, 0],
+      '에어클리너': [40000, 0], '에어컨 필터': [15000, 12], '브레이크액': [50000, 0], '미션오일': [0, 0], '냉각수': [40000, 24],
+      '타이어 위치교환 (앞↔뒤)': [15000, 12], '타이어 교체 (4개/전·후)': [50000, 60], '브레이크 패드': [40000, 36], '12V 배터리': [60000, 48]
+    },
+    hybrid: {
+      '엔진오일 · 오일필터': [7500, 6], 'HSG 구동벨트': [105000, 48], '점화플러그': [165000, 0], '하이브리드 배터리 냉각팬 필터': [30000, 24],
+      '엔진 냉각수': [40000, 24], '인버터 냉각수': [40000, 24], '에어클리너': [40000, 0], '에어컨 필터': [15000, 12], '브레이크액': [50000, 0],
+      '미션오일': [0, 0], '타이어 위치교환 (앞↔뒤)': [15000, 12], '타이어 교체 (4개/전·후)': [50000, 60], '브레이크 패드': [40000, 36], '12V 보조배터리': [60000, 48]
+    },
+    electric: {
+      '감속기 오일': [60000, 0], '에어컨 필터': [15000, 12], '브레이크액': [50000, 0], '타이어 위치교환 (앞↔뒤)': [15000, 12],
+      '타이어 교체 (4개/전·후)': [40000, 48], '브레이크 패드': [80000, 60], '12V 보조배터리': [60000, 48],
+      '냉각수(저전도성)': [40000, 24], '하부 · 충전포트 점검': [20000, 12]
+    },
+    hydrogen: {
+      '스택 공기 필터': [20000, 0], '이온 필터': [60000, 36], '저전도성 냉각수': [60000, 36], '구동모터 냉각수': [40000, 24],
+      '수소 센서 점검': [20000, 0], '에어컨 필터': [15000, 12], '브레이크액': [50000, 0], '감속기 오일': [60000, 0],
+      '타이어 위치교환 (앞↔뒤)': [15000, 12], '타이어 교체 (4개/전·후)': [40000, 48], '브레이크 패드': [80000, 60],
+      '12V 보조배터리': [60000, 48], '수소탱크 · 고압밸브 정기점검': [10000, 24]
+    },
+    light: {
+      '전조등 (좌)': [0, 0], '전조등 (우)': [0, 0], '후미등 (좌)': [0, 0], '후미등 (우)': [0, 0], '브레이크등': [0, 0],
+      '방향지시등 (깜빡이)': [0, 0], '실내등 · 번호판등': [0, 0], '앞 와이퍼': [0, 0], '뒷 와이퍼': [0, 0], '워셔액': [0, 0]
+    }
+  };
   function powertrainFromFuel(fuelType) {
     if (fuelType === 'diesel') return 'diesel';
     if (fuelType === 'hybrid') return 'hybrid';
@@ -405,6 +442,7 @@
     var qp = DEFAULT_QUICK_PRESETS.map(function (t) { return Object.assign({}, t); });
     return {
       version: 3,
+      schema: 321,
       demo: false,
       settings: { theme: 'light', alertDays: [0, 1, 3, 7], payday: 1 },
       budgets: {},
@@ -773,7 +811,7 @@
     SERVICE_KINDS: SERVICE_KINDS, RECURRING_TYPES: RECURRING_TYPES,
     DEFAULT_CONSUMABLES: DEFAULT_CONSUMABLES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES, DEFAULT_QUICK_PRESETS: DEFAULT_QUICK_PRESETS,
     POWERTRAINS: POWERTRAINS, POWERTRAIN_ORDER: POWERTRAIN_ORDER, LIGHT_DEFAULTS: LIGHT_DEFAULTS,
-    CONS_GROUPS: CONS_GROUPS, INTERVAL_SOURCE: INTERVAL_SOURCE, INTERVAL_SEVERE: INTERVAL_SEVERE, INTERVAL_DISCLAIMER: INTERVAL_DISCLAIMER,
+    CONS_GROUPS: CONS_GROUPS, INTERVAL_SOURCE: INTERVAL_SOURCE, INTERVAL_SEVERE: INTERVAL_SEVERE, INTERVAL_DISCLAIMER: INTERVAL_DISCLAIMER, INTERVAL_LEGACY: INTERVAL_LEGACY,
     CARD_INSTALLMENT_PRESETS: CARD_INSTALLMENT_PRESETS, SHOP_PARTS: SHOP_PARTS,
     TYPE_LABEL: TYPE_LABEL,
     catInfo: catInfo, payInfo: payInfo, fuelInfo: fuelInfo,

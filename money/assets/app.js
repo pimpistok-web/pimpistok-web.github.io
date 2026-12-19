@@ -220,6 +220,7 @@
     var f = D.freshState();
     if (!obj || typeof obj !== 'object') return f;
     var s = f;
+    s.schema = Number(obj.schema) || 0;
     s.demo = !!obj.demo;
     if (obj.settings && typeof obj.settings === 'object') {
       s.settings.theme = obj.settings.theme === 'dark' ? 'dark' : 'light';
@@ -280,6 +281,43 @@
           }
         });
       })();
+      /* v3.2.1 마이그레이션(1회, schema 321) — 5차종 평균·보수적 기본 주기로 일괄 갱신 + 누락된 기본 항목(구동벨트·타이밍벨트 시스템 등) 보충.
+         · customInterval === true 로 사용자가 직접 바꾼 항목은 절대 건드리지 않아요.
+         · 이력(lastKm·lastDate)과 서비스 기록·알림 설정은 그대로 보존해요.
+         · 새로 추가된 항목은 교체 이력이 없는 「미등록」 상태로 넣어요. */
+      if (!(Number(s.schema) >= 321)) {
+        var pt421 = s.car.powertrain || 'gasoline';
+        var defs421 = D.powertrainDefaults(pt421);
+        var legacyAll = D.INTERVAL_LEGACY || {};
+        var legacyPt = legacyAll[pt421] || {};
+        var legacyLight = legacyAll.light || {};
+        var defByName = {};
+        defs421.forEach(function (d) { defByName[d.name] = d; });
+        s.car.consumables.forEach(function (c) {
+          if (c.customInterval || c.custom) return;
+          var d = defByName[c.name];
+          if (!d) return;
+          var newK = Number(d.intervalKm) || 0, newM = Number(d.intervalMonths) || 0;
+          var curK = Number(c.intervalKm) || 0, curM = Number(c.intervalMonths) || 0;
+          if (curK === newK && curM === newM) { c.note = d.note; return; }
+          var old = legacyPt[c.name] || legacyLight[c.name] || null;
+          if (old && curK === Number(old[0]) && curM === Number(old[1])) {
+            c.intervalKm = newK; c.intervalMonths = newM; c.note = d.note;
+          } else {
+            /* v3.1 이하에서 직접 수정해 둔 주기로 추정 → 보존하고 수동 설정으로 표시 */
+            c.customInterval = true;
+          }
+        });
+        defs421.forEach(function (d) {
+          if (s.car.consumables.some(function (c) { return c.name === d.name; })) return;
+          s.car.consumables.push({
+            id: U.uid(), name: d.name, icon: d.icon, intervalKm: d.intervalKm, intervalMonths: d.intervalMonths, note: d.note,
+            lastDate: '', lastKm: null, custom: false, customInterval: false, group: d.group,
+            notify: true, notifyKm: 1000, notifyDays: 30, powertrain: pt421
+          });
+        });
+        s.schema = 321;
+      }
       s.car.dismissed = Array.isArray(obj.car.dismissed) ? obj.car.dismissed : [];
       s.car.monthlyKm = Math.max(0, Math.round(Number(obj.car.monthlyKm) || 0));
       s.car.lastShopRegion = String(obj.car.lastShopRegion || '');
@@ -293,7 +331,14 @@
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return null;
-      return normalizeState(JSON.parse(raw));
+      var obj = JSON.parse(raw);
+      var hadSchema = Number(obj && obj.schema) || 0;
+      var s = normalizeState(obj);
+      if (s && (Number(s.schema) || 0) > hadSchema) {
+        /* 마이그레이션 결과(기본 주기 갱신·새 항목 보충)를 바로 저장해 두어 한 번만 실행되게 함 */
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {}
+      }
+      return s;
     } catch (e) { return null; }
   }
 
@@ -2500,11 +2545,11 @@
 
     document.getElementById('settingsAbout').innerHTML =
       '<div class="card-head"><div class="card-title">정보</div></div>' +
-      '<b>스마트 가계부 · 차계부 올인원</b> v3.2.0<br>' +
+      '<b>스마트 가계부 · 차계부 올인원</b> v3.2.1<br>' +
       '💰 월급일 기준 정산 주기 · 💳 카드별 실적 게이지·계좌 잔액 · 🎯 목표 저축 트래커 · 📌 고정비/변동비 자동 분류 · 😊 소비 만족도·충동소비 분석 · 🔥 무지출 챌린지 · 📈 연간 대시보드.<br>' +
       '⚡ 홈 빠른 입력 칩 자유 편집(추가·수정·삭제·순서) · 💰 월 총 생활비 예산 + 고정 자동이체·변동 정기 지출·일반 지출을 빼는 「실제 남은 자유 생활비」 계산.<br>' +
       '🧮 카드 할부 계산기(수수료·월별 청구 합계) · 🔄 결제 문자 상호명 자동 치환 규칙 · 📝 수입·지출 메모 강화.<br>' +
-      '🚗 차종 5종(가솔린·디젤·하이브리드·전기·수소) 맞춤 교체주기 체크리스트 · 실제 교체 이력이 있을 때만 다음 교체 km·날짜 계산(이력 없으면 「미등록」) · 엔진오일 최소·보수적 기본 주기(가솔린·하이브리드 7,500km/6개월, 디젤 10,000km/6개월) · 정비·교체 알림 팝업 · 📍 내 위치 정비소·최저가 찾기.<br>' +
+      '🚗 차종 5종(가솔린·디젤·하이브리드·전기·수소) 평균·보수적 기본 교체주기(국산차 78차종 사용설명서 참고) — 미션오일 90,000km/60개월, 브레이크액 40,000km/24개월, 에어클리너 30,000km/24개월, 디젤 연료필터 45,000km/36개월, 구동벨트 80,000km/48개월, 감속기 오일 80,000km/60개월, 12V 배터리 50,000km/48개월, 와이퍼 10,000km/12개월 · 실제 교체 이력이 있을 때만 다음 교체 km·날짜 계산(이력 없으면 「미등록」) · 정비·교체 알림 팝업 · 📍 내 위치 정비소·최저가 찾기.<br>' +
       '💬 카드·은행 결제 문자를 붙여넣으면 금액·날짜·할부·카테고리를 자동으로 인식해요.<br>' +
       '모든 기록은 이 기기 브라우저의 <b>localStorage</b>에만 저장되고 외부 서버로 전송되지 않습니다. 오프라인(PWA)에서도 열려요.<br>' +
       '앱처럼 쓰려면: 안드로이드 크롬 <b>⋮ → 홈 화면에 추가</b> · 아이폰 사파리 <b>공유 → 홈 화면에 추가</b>';
@@ -6073,7 +6118,7 @@
       },
       shop: { open: openShopFinder, state: function () { return shopState; } },
       rules: { find: findMerchantRule },
-      version: '3.2.0'
+      version: '3.2.1'
     };
   }
 

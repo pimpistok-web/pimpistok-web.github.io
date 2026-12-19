@@ -10,7 +10,7 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 
 /**
- * 스마트 가계부 v3.2.0 Android 브리지.
+ * 스마트 가계부 v3.2.1 Android 브리지.
  *
  * 「📍 내 위치」 버튼이 Android WebView 의 navigator.geolocation 을 호출하면
  * WebChromeClient.onGeolocationPermissionsShowPrompt 가 불린다.
