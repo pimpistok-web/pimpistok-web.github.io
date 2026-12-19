@@ -549,7 +549,7 @@
     }).join("");
 
     var phaseChips = segs.map(function (sg) {
-      var on = !!(now && now.seg === sg);
+      var on = !!(now && Math.abs(now.seg.s - sg.s) < 0.001);
       return '<span class="chip phase-chip' + (sg.rising ? " rising" : " falling") + (on ? " is-now" : "") + '">' +
         esc(sg.name) + ' <span class="mono small">' + sg.from + "~" + sg.to + "</span>" + (on ? " <b>지금</b>" : "") + "</span>";
     }).join("");
