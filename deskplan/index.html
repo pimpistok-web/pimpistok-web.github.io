@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F0E6">
-<meta name="description" content="DeskPlan 2027 — 달력·오늘 타임라인·주간/연간·D-Day·할 일·습관·메모·뽀모도로·가계부를 한 화면에 모은 통합 플래너 (한국어판). 데이터는 이 기기의 브라우저에만 저장됩니다.">
+<meta name="description" content="DeskPlan 2027 — 달력·오늘 타임라인·주간/연간·D-Day·할 일·습관·메모·뽀모도로·가계부·파일 저장·잠금/동기화를 한 화면에 모은 통합 플래너 (한국어판 v2.1). 데이터는 이 기기의 브라우저에만 저장됩니다.">
+<meta name="generator" content="DeskPlan 2027 v2.1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,13 +15,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon-64.png">
 <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
-<meta name="color-scheme" content="light dark">
-<meta name="generator" content="pipito DeskPlan 2027">
-<title>DeskPlan 2027 — PC 통합 플래너 (달력 · 플래너 · D-Day)</title>
+<title>DeskPlan 2027 — PC·모바일 통합 플래너 (달력 · 플래너 · D-Day)</title>
 <style>
 /* ============================================================
    DeskPlan 2027 — Desktop Planner (offline single-file app)
-   pipito signature theme: ivory / forest green / dark slate
+   DeskPlan signature theme: ivory / forest green / dark slate
    ============================================================ */
 :root{
   --bg:#F4F0E6;
@@ -813,11 +813,9 @@ html[data-theme="dark"] #toast{background:#E9EEF0;color:#131618}
   #print-sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 
-:root{--font-app: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "IBM Plex Sans KR", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif;}
-</style>
-<style id="dp-mobile">
+
 /* ============================================================
-   DeskPlan 2027 KR — Mobile / PWA layer (<= 768px only)
+   DeskPlan 2027 v2.0 — Mobile layer for KR / EN / JP (<= 768px only)
    Desktop layout above 768px is untouched.
    ============================================================ */
 @media (max-width: 768px){
@@ -1043,6 +1041,186 @@ html[data-theme="dark"] #toast{background:#E9EEF0;color:#131618}
   .year-wrap{grid-template-columns:minmax(0,1fr)}
   .cal-cell{height:42px}
 }
+
+
+/* ============================================================
+   DeskPlan 2027 v2.0 — Sync & Lock (AES-256-GCM / PBKDF2)
+   ============================================================ */
+.tb-icon{position:relative}
+.tb-icon.st-ok::after,.tb-icon.st-err::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--card)}
+.tb-icon.st-err::after{background:var(--red)}
+.tb-icon[disabled]{opacity:.55}
+
+.sync-modal{width:min(660px,100%)}
+.sync-badge{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--panel);color:var(--muted);border:1px solid var(--line);white-space:nowrap;margin-left:2px}
+.sync-badge.off{background:var(--panel);color:var(--muted)}
+.sync-badge.ok{background:var(--accent-t);color:var(--accent);border-color:transparent}
+.sync-badge.err{background:var(--red-t);color:var(--red);border-color:transparent}
+.sync-badge.idle{background:var(--blue-t);color:var(--blue);border-color:transparent}
+.sync-badge.warn{background:var(--gold-t);color:var(--gold);border-color:transparent}
+
+.sync-sec .set-h{display:flex;align-items:center;gap:6px}
+.sync-sec .set-h .icon{color:var(--accent)}
+.sync-row{display:flex;align-items:center;gap:8px;min-width:0}
+.sync-row.wrap{flex-wrap:wrap}
+.sync-row .inp{flex:1 1 180px;min-width:0;height:34px;font-size:13px}
+.sync-row .grow{flex:1 1 auto}
+.sync-row .mbtn{flex:none}
+.sync-row .mbtn[disabled],.conn-tab[disabled],.sync-actions .mbtn[disabled],.mbtn[disabled]{opacity:.45;cursor:not-allowed}
+.sync-toggle{margin:0}
+.sync-toggle.is-disabled{opacity:.55;cursor:not-allowed}
+.sync-toggle.small{font-size:11.5px;font-weight:700}
+.sync-lock-pill{display:inline-flex;align-items:center;gap:4px;font-weight:800;color:var(--red);background:var(--red-t);border-radius:999px;padding:2px 8px;margin-right:4px}
+.sync-lock-pill.ok{color:var(--accent);background:var(--accent-t)}
+.sync-lock-pill .icon{width:12px;height:12px}
+.sync-locked-note{display:flex;gap:7px;align-items:flex-start;font-size:11.5px;font-weight:700;color:var(--ink2);background:var(--gold-t);border-radius:9px;padding:8px 10px;margin-bottom:8px;line-height:1.45}
+.sync-locked-note .icon{flex:none;margin-top:1px;color:var(--gold)}
+.sync-warn{color:var(--red) !important;font-weight:700}
+.sync-subform{margin-bottom:8px}
+.conn-tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;margin:8px 0 10px}
+.conn-tab{flex:1 1 0;min-width:0;height:30px;padding:0 6px;border-radius:8px;font-size:11.5px;font-weight:800;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conn-tab:hover{background:var(--hover);color:var(--ink)}
+.conn-tab.active{background:var(--accent);color:var(--accent-ink)}
+.conn-hint{font-size:10.5px;color:var(--muted);line-height:1.5;margin:-2px 0 10px}
+.sync-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.sync-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:11px;min-width:0}
+.sync-state{font-weight:800;border-radius:999px;padding:2px 8px;background:var(--panel);color:var(--ink2)}
+.sync-state.ok{background:var(--accent-t);color:var(--accent)}
+.sync-state.err{background:var(--red-t);color:var(--red)}
+.sync-state.warn{background:var(--gold-t);color:var(--gold)}
+.sync-last{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.sync-msg{flex:1 1 100%;font-weight:700;color:var(--ink2);word-break:break-word}
+.sync-msg.err{color:var(--red)}
+.sync-msg.ok{color:var(--accent)}
+.sync-note{display:flex;gap:7px;align-items:flex-start;font-size:10.5px;line-height:1.5;color:var(--muted);background:var(--panel);border-radius:9px;padding:8px 10px;margin-top:10px}
+.sync-note .icon{flex:none;margin-top:1px;color:var(--accent)}
+.mbtn.ghost.danger-t{color:var(--red)}
+.mbtn.ghost.danger-t:hover{background:var(--red-t)}
+
+.conflict-modal{width:min(520px,100%)}
+.cf-summary{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:5px;margin-bottom:6px}
+.cf-row{display:flex;gap:8px;align-items:baseline;font-size:11.5px}
+.cf-k{flex:none;width:74px;font-weight:800;color:var(--muted)}
+.cf-v{font-weight:700;color:var(--ink2);word-break:break-word}
+.modal-f.wrap{flex-wrap:wrap}
+
+/* lock screen */
+.lock-screen{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);background-image:var(--bg-grad);overflow-y:auto}
+.lock-screen .lock-card{width:min(400px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg);padding:30px 28px 24px;text-align:center}
+.lock-mark{width:56px;height:56px;border-radius:17px;margin:0 auto 12px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#1B806A 0%,#11594A 100%);box-shadow:0 8px 22px rgba(20,107,88,.32)}
+.lock-mark .icon{width:26px;height:26px;stroke-width:2}
+.lock-brand{font-size:15px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
+.lock-brand em{font-style:normal;color:var(--accent)}
+.lock-title{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px}
+.lock-desc{font-size:12.5px;color:var(--ink2);line-height:1.5;margin:0 0 16px}
+.lock-form{display:flex;gap:7px}
+.lock-form .inp{flex:1 1 auto;min-width:0;height:44px;font-size:15px}
+.lock-form .mbtn{height:44px;padding:0 16px;font-size:13.5px}
+.lock-screen .form-err{margin:10px 0 0;text-align:left}
+.lock-forgot{font-size:10.5px;color:var(--muted);line-height:1.55;margin:14px 0 0}
+.lock-card.shake{animation:dp-shake .32s}
+@keyframes dp-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+/* mobile layer for v2 components */
+@media (max-width:768px){
+  .sync-modal{width:100%}
+  .conn-tabs{gap:3px;padding:3px}
+  .conn-tab{height:36px;font-size:12px;padding:0 4px}
+  .sync-row .inp{height:42px;font-size:15px}
+  .sync-row .mbtn,.sync-actions .mbtn{height:42px;font-size:13.5px}
+  .sync-actions{display:grid;grid-template-columns:1fr 1fr}
+  .sync-actions .mbtn:first-child{grid-column:1 / -1}
+  .sync-modal .frow.c2,.sync-modal .frow.c3{grid-template-columns:1fr;gap:0}
+  .sync-subform .field{margin-bottom:8px}
+  .lock-card{padding:26px 20px 20px}
+  .lock-form{flex-direction:column}
+  .lock-form .mbtn{width:100%;justify-content:center}
+  .conflict-modal .modal-f .mbtn{flex:1 1 auto;justify-content:center}
+  .modal-f.wrap .grow{display:none}
+  #btn-help{display:none}
+}
+
+/* ============================================================
+   DeskPlan 2027 v2.1 — Direct File Open / Save (.json & .deskplan)
+   ============================================================ */
+.file-modal{width:min(680px,100%)}
+.file-pill{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 9px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink2);font-weight:700;font-size:11.5px;max-width:220px;min-width:0;flex:none;transition:border-color .12s,background .12s}
+.file-pill:hover{border-color:var(--accent);background:var(--accent-t)}
+.file-pill .icon{color:var(--accent)}
+.file-pill-name{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:var(--ink);min-width:0}
+.file-pill-state{font-size:10px;font-weight:800;white-space:nowrap;padding:2px 6px;border-radius:999px;flex:none}
+.file-pill.saved .file-pill-state{color:var(--accent);background:var(--accent-t)}
+.file-pill.dirty .file-pill-state{color:var(--gold);background:var(--gold-t)}
+.file-pill.dirty{border-color:var(--gold)}
+
+.file-sec{border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:11px 12px;margin-bottom:10px;min-width:0}
+.file-sec-h{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;margin-bottom:8px;color:var(--ink)}
+.file-sec-h .icon{color:var(--accent)}
+.file-fsa-badge{margin-left:auto;font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.file-fsa-badge.fsa{color:var(--accent);background:var(--accent-t)}
+.file-fsa-badge.dl{color:var(--gold);background:var(--gold-t)}
+
+.file-status-row{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;min-width:0}
+.file-status-ico{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--accent-t);color:var(--accent)}
+.file-status-ico .icon{width:15px;height:15px}
+.file-status-txt{flex:1 1 auto;min-width:0}
+.file-status-txt b{display:block;font-size:12.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-status-txt small{display:block;font-size:10.5px;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-modal-pill{flex:none;font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.file-modal-pill.unlinked{color:var(--muted);background:var(--panel)}
+.file-modal-pill.saved{color:var(--accent);background:var(--accent-t)}
+.file-modal-pill.dirty{color:var(--gold);background:var(--gold-t)}
+
+.file-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:8px}
+.file-btn{padding:8px 9px;gap:7px;border-radius:10px}
+.file-btn .bk-ico{width:28px;height:28px;border-radius:8px}
+.file-btn.pri{border-color:var(--accent);background:var(--accent-t)}
+.file-btn.pri .bk-ico{background:var(--accent);color:var(--accent-ink)}
+.file-btn b{font-size:12px}
+.file-btn small{font-size:10px}
+.file-kbd{font-family:inherit;font-size:9.5px;font-weight:800;border:1px solid var(--line2);border-bottom-width:1.5px;border-radius:4px;padding:0 3px;background:var(--card);color:var(--ink2);vertical-align:1px}
+
+.file-opt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.file-format{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.file-opt-lbl{font-size:10.5px;font-weight:800;color:var(--muted);margin-right:2px;white-space:nowrap}
+.fmt-btn{display:inline-flex;align-items:center;gap:4px;height:27px;padding:0 9px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:11px;font-weight:800;color:var(--ink2);white-space:nowrap}
+.fmt-btn .icon{width:12px;height:12px}
+.fmt-btn:hover{border-color:var(--accent);color:var(--ink)}
+.fmt-btn.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.file-auto{font-size:10.5px;margin:0}
+
+.file-pw-row{display:grid;grid-template-columns:1fr 1fr auto;gap:7px;align-items:end;margin:6px 0 2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 9px}
+.file-pw-row .field{margin-bottom:0}
+.file-pw-row .field .inp{height:32px;font-size:12.5px}
+.file-pw-row .mbtn{height:32px;font-size:11.5px;padding:0 11px}
+.file-pw-note{font-size:10px;line-height:1.45;color:var(--muted);font-weight:600;margin-top:4px}
+.file-hint{font-size:10.5px;line-height:1.45;color:var(--ink2);font-weight:600;margin-top:5px}
+.file-msg{font-size:11.5px;font-weight:700;border-radius:8px;padding:6px 9px;margin-top:7px;word-break:break-word}
+.file-msg.err{color:var(--red);background:var(--red-t)}
+.file-msg.ok{color:var(--accent);background:var(--accent-t)}
+.file-sec-sep{height:1px;background:var(--line);margin:10px 0 8px}
+.file-backup-h{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:var(--ink2);margin-bottom:6px}
+.file-backup-h .icon{color:var(--muted)}
+
+@media (max-width:1250px){ .file-pill-name{max-width:82px} }
+@media (max-width:768px){
+  .file-pill{width:36px;height:36px;padding:0;justify-content:center;gap:0;max-width:36px;position:relative}
+  .file-pill-name,.file-pill-state{display:none}
+  .file-pill.dirty::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+  .file-pill.saved::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  .file-actions{grid-template-columns:1fr;gap:6px}
+  .file-btn{padding:9px 10px}
+  .file-btn b{font-size:13px}
+  .file-btn small{font-size:10.5px}
+  .file-opt-row{align-items:flex-start;flex-direction:column}
+  .file-pw-row{grid-template-columns:1fr;align-items:stretch}
+  .file-pw-row .mbtn{width:100%;justify-content:center;height:38px}
+  .file-pw-row .field .inp{height:40px;font-size:14px}
+  .file-modal-pill{font-size:10px;padding:3px 7px}
+}
+.file-btn > span:not(.bk-ico),.file-modal .bk-btn > span:not(.bk-ico){min-width:0;overflow:hidden}
+
+:root{--font-app: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "IBM Plex Sans KR", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif;}
 </style>
 </head>
 <body>
@@ -1050,7 +1228,7 @@ html[data-theme="dark"] #toast{background:#E9EEF0;color:#131618}
 <div id="print-sheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
-window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통합 플래너 (달력 · 플래너 · D-Day)", "locale": "ko-KR", "storageKey": "deskplan2027.kr.v1", "backupLang": "kr", "weekStartDefault": 1, "currency": "KRW", "icalTz": "Asia/Seoul", "months": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "monthsShort": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "daysShort": ["일", "월", "화", "수", "목", "금", "토"], "daysLong": ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"], "fontStack": "\"Pretendard\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"IBM Plex Sans KR\", \"Noto Sans KR\", \"Noto Sans CJK KR\", system-ui, sans-serif", "holidays": [{"date": "2027-01-01", "short": "신정", "name": "신정", "sub": false}, {"date": "2027-02-06", "short": "설 연휴", "name": "설날 연휴 (설날 전날)", "sub": false}, {"date": "2027-02-07", "short": "설날", "name": "설날", "sub": false}, {"date": "2027-02-08", "short": "설 연휴", "name": "설날 연휴 (설날 다음 날)", "sub": false}, {"date": "2027-02-09", "short": "설 대체", "name": "대체공휴일 (설날)", "sub": true}, {"date": "2027-03-01", "short": "삼일절", "name": "삼일절", "sub": false}, {"date": "2027-05-01", "short": "노동절", "name": "노동절", "sub": false}, {"date": "2027-05-03", "short": "노동 대체", "name": "대체공휴일 (노동절)", "sub": true}, {"date": "2027-05-05", "short": "어린이날", "name": "어린이날", "sub": false}, {"date": "2027-05-13", "short": "부처님오신날", "name": "부처님오신날", "sub": false}, {"date": "2027-06-06", "short": "현충일", "name": "현충일", "sub": false}, {"date": "2027-07-17", "short": "제헌절", "name": "제헌절", "sub": false}, {"date": "2027-07-19", "short": "제헌 대체", "name": "대체공휴일 (제헌절)", "sub": true}, {"date": "2027-08-15", "short": "광복절", "name": "광복절", "sub": false}, {"date": "2027-08-16", "short": "광복 대체", "name": "대체공휴일 (광복절)", "sub": true}, {"date": "2027-09-14", "short": "추석 연휴", "name": "추석 연휴 (추석 전날)", "sub": false}, {"date": "2027-09-15", "short": "추석", "name": "추석", "sub": false}, {"date": "2027-09-16", "short": "추석 연휴", "name": "추석 연휴 (추석 다음 날)", "sub": false}, {"date": "2027-10-03", "short": "개천절", "name": "개천절", "sub": false}, {"date": "2027-10-04", "short": "개천 대체", "name": "대체공휴일 (개천절)", "sub": true}, {"date": "2027-10-09", "short": "한글날", "name": "한글날", "sub": false}, {"date": "2027-10-11", "short": "한글 대체", "name": "대체공휴일 (한글날)", "sub": true}, {"date": "2027-12-25", "short": "성탄절", "name": "기독탄신일 (성탄절)", "sub": false}, {"date": "2027-12-27", "short": "성탄 대체", "name": "대체공휴일 (기독탄신일)", "sub": true}], "t": {"appName": "DeskPlan 2027", "tagline": "PC 통합 플래너", "today": "오늘", "prevTitle": "이전 날짜", "nextTitle": "다음 날짜", "viewToday": "오늘", "viewWeek": "주간", "viewYear": "연간", "viewDday": "D-Day", "searchLabel": "검색", "searchKey": "Ctrl+K", "printTitle": "인쇄 (A4)", "themeToDark": "다크 모드로 전환", "themeToLight": "라이트 모드로 전환", "backupTitle": "백업/복원", "helpTitle": "단축키 도움말", "helpBtn": "?", "todayBadge": "오늘", "calPrev": "이전 달", "calNext": "다음 달", "wsSun": "일", "wsMon": "월", "wsSunTitle": "일요일 시작", "wsMonTitle": "월요일 시작", "holidayCardTitle": "이달의 공휴일", "holidayEmpty": "이달에는 공휴일이 없습니다.", "holidaySubBadge": "대체", "ddayCardTitle": "D-Day", "ddayAdd": "추가", "ddayEmpty": "등록된 D-Day가 없습니다.", "ddayMore": "전체 관리", "ddayDaysAgo": "{n}일 지남", "ddayTodayWord": "바로 오늘", "ddayAlarmToday": "오늘 {n}일 전 알림일", "ddayAlarmTodaySame": "오늘 당일 알림일", "ddayMgrTitle": "D-Day 관리", "ddayMgrSub": "중요한 날을 등록하고 당일·1·3·7일 전 등 원하는 시점에 미리 알림을 받으세요. 캘린더 앱용 .ics 내보내기도 한 번에 됩니다.", "ddayAddBig": "새 D-Day 추가", "ddayEmptyBig": "아직 등록한 D-Day가 없습니다. '새 D-Day 추가'로 첫 기념일을 등록해 보세요.", "ddayIcs": ".ics 내보내기", "ddayIcsAll": "전체 .ics 내보내기", "ddayEditTitle": "D-Day 편집", "ddayNewTitle": "새 D-Day", "ddayDoneBtn": "완료 (알림 끄기)", "ddayReopenBtn": "되돌리기", "ddayCompletedLbl": "완료 — 알림 꺼짐", "ddayCompletedSection": "완료한 D-Day", "ddayActiveSection": "진행 중인 D-Day", "ddayAlarmsLabel": "사전 알림", "alarmSame": "당일", "alarmBefore": "{n}일 전", "alarmCustomLabel": "직접 입력:", "alarmCustomSuffix": "일 전", "alarmNone": "사전 알림 없음", "fieldTitle": "제목", "fieldDate": "날짜", "ddTitlePh": "예: 제주 가족여행", "errTitle": "제목을 입력해 주세요.", "errDate": "날짜를 정확히 입력해 주세요.", "evNewTitle": "새 일정", "evEditTitle": "일정 편집", "evTitleLbl": "제목", "evTitlePh": "예: 팀 미팅", "evDateLbl": "날짜", "evStartLbl": "시작", "evEndLbl": "종료", "evColorLbl": "색상 태그", "evNoteLbl": "메모 (선택)", "evNotePh": "메모를 남겨 두세요", "evDoneLbl": "완료한 일정으로 표시", "save": "저장", "cancel": "취소", "delete": "삭제", "close": "닫기", "errEvTitle": "제목을 입력해 주세요.", "errEvTime": "종료 시간은 시작 시간보다 늦어야 합니다.", "errEvDate": "날짜를 정확히 입력해 주세요.", "colorGreen": "포레스트 그린", "colorBlue": "블루", "colorAmber": "앰버", "colorRed": "레드", "colorPurple": "퍼플", "colorSlate": "슬레이트", "timeblockTitle": "타임블록", "addEventTitle": "일정 추가", "slotAddTitle": "{time}에 일정 추가", "outsideLabel": "종일 · 시간 외", "emptyDay": "이 날에는 아직 일정이 없습니다. 시간 옆 ＋ 를 눌러 추가해 보세요.", "nowLabel": "지금", "top3Title": "오늘의 우선순위 TOP 3", "top3EmptySlot": "할 일에서 'TOP'을 눌러 우선순위로 지정하세요", "top3More": "TOP 표시가 더 있습니다 ({n}개)", "tasksTitle": "할 일", "taskPh": "새 할 일을 입력하세요", "add": "추가", "tfAll": "전체", "tfTop": "TOP", "tfOpen": "미완료", "tfDone": "완료", "taskTopTitle": "우선순위 TOP 지정/해제", "taskDelTitle": "할 일 삭제", "taskCount": "{done}/{total} 완료", "taskEmpty": "할 일을 추가해 보세요.", "habitsTitle": "습관 트래커", "habitPh": "새 습관 이름", "habitStreak": "연속 {n}일", "habitStreakZero": "오늘부터 시작", "habitCheckTitle": "오늘 완료 체크", "habitDelTitle": "습관 삭제", "habitEmpty": "습관을 추가해 매일의 리듬을 만들어 보세요.", "weekAddTitle": "{date}에 일정 추가", "weekEmpty": "일정 없음", "weekPickTitle": "이 날 선택", "yearTitle": "{year}년 한눈에 보기", "yearCurBadge": "이번 달", "yearHint": "날짜를 누르면 그 날의 플래너로 이동합니다.", "memoTitle": "빠른 메모", "memoAuto": "자동 저장", "scratchLbl": "고정 스크래치패드", "scratchPh": "떠오르는 생각을 자유롭게 적어 두세요…", "dailyNoteLbl": "{date} 메모", "dailyNotePh": "이 날의 메모를 적어 두세요…", "savedMark": "저장됨", "pomoTitle": "포모도로 집중 타이머", "pomoModeFocus": "집중", "pomoModeBreak": "휴식", "pomoStart": "시작", "pomoPause": "일시정지", "pomoResume": "계속", "pomoReset": "리셋", "pomoFocusLbl": "집중(분)", "pomoBreakLbl": "휴식(분)", "pomoDoneToday": "오늘 완료 {n}회", "pomoSoundOn": "알림음 켜짐", "pomoSoundOff": "알림음 꺼짐", "pomoDoneFocus": "집중 완료! 잠시 쉬어 가세요.", "pomoDoneBreak": "휴식 끝! 다시 집중해 볼까요?", "finTitle": "월간 가계부", "finIncome": "수입", "finExpense": "지출", "finBalance": "잔액", "finLabelPh": "항목", "finAmountPh": "금액", "finEmpty": "이달의 수입·지출 내역이 없습니다.", "finDelTitle": "내역 삭제", "subTitle": "고정 구독", "subMonthlyShort": "월 합계", "subYearlyShort": "연 환산", "subNamePh": "구독 이름", "subAmountPh": "금액", "subCycleM": "월", "subCycleY": "연", "subEmpty": "등록된 구독이 없습니다.", "subDelTitle": "구독 삭제", "subPerM": "/월", "subPerY": "/년", "subFootFmt": "연 {amount}", "searchModalTitle": "전체 검색", "searchPh": "일정, 할 일, 메모, D-Day, 가계부에서 검색", "searchStart": "검색어를 입력하면 일정·할 일·메모·D-Day·가계부에서 한 번에 찾아 줍니다.", "searchEmpty": "검색 결과가 없습니다.", "searchCount": "결과 {n}건", "catEvent": "일정", "catTodo": "할 일", "catNote": "메모", "catScratch": "스크래치패드", "catDday": "D-Day", "catFinance": "가계부", "catSub": "구독", "searchFoot": "Enter 첫 결과 열기 · Esc 닫기", "backupModalTitle": "백업 / 복원", "backupDesc": "모든 데이터는 이 컴퓨터의 브라우저에만 저장됩니다(서버 전송 없음). 가끔 JSON 파일로 백업해 두면 다른 브라우저나 PC로 옮기거나 실수로 지운 데이터를 되살릴 수 있습니다.", "exportTitle": "JSON 백업 내보내기", "exportSub": "현재 데이터를 파일로 저장", "importTitle": "JSON 백업 복원", "importSub": "백업 파일 불러오기", "sampleTitle": "샘플 데이터 복원", "sampleSub": "예시 일정으로 채우기", "emptyTitle": "빈 상태로 시작", "emptySub": "모든 데이터 비우기", "storageInfo": "저장 위치: 이 브라우저 localStorage · {key}", "errBadJson": "백업 파일을 읽을 수 없습니다. 올바른 DeskPlan JSON 백업 파일이 아닙니다.", "errWrongApp": "DeskPlan 2027 백업 파일이 아닙니다.", "errWrongLang": "다른 언어판의 백업 파일입니다. 같은 판에서만 복원할 수 있습니다.", "errBadSchema": "백업 파일의 데이터 형식이 올바르지 않습니다.", "importOk": "백업을 복원했습니다. (일정 {n}개)", "exportOk": "백업 파일을 저장했습니다.", "sampleOk": "샘플 데이터를 불러왔습니다.", "emptyOk": "모든 데이터를 비웠습니다. 빈 상태로 시작합니다.", "cfSample": "샘플 데이터로 되돌리면 지금 데이터를 모두 덮어씁니다. 계속할까요?", "cfEmpty": "일정, 할 일, 메모 등 모든 데이터를 비우고 빈 상태로 시작합니다. 계속할까요?", "cfYes": "계속", "cfNo": "취소", "cfTitle": "확인", "helpModalTitle": "키보드 단축키", "helpFoot": "입력 칸에 글을 쓰는 동안에는 단축키가 동작하지 않습니다. Esc로 열린 창을 닫을 수 있습니다.", "hToday": "오늘로 이동", "hArrows": "선택한 날짜 이동 (하루씩 · 연간은 한 달씩)", "hSearch": "전체 검색 열기", "hNew": "새 일정 추가", "hDark": "라이트 / 다크 모드 전환", "hHelp": "이 단축키 도움말", "hEsc": "열린 창 닫기", "hPrint": "인쇄 미리보기", "sampleToast": "샘플 데이터로 시작했습니다. '백업/복원'에서 빈 상태로 바꿀 수 있어요.", "evSaved": "일정을 저장했습니다.", "evDeleted": "일정을 삭제했습니다.", "ddSaved": "D-Day를 저장했습니다.", "ddDeleted": "D-Day를 삭제했습니다.", "icsExported": ".ics 파일을 저장했습니다.", "printDaily": "오늘의 플래너", "printWeekly": "주간 플래너", "printEvents": "일정", "printTasks": "할 일", "printHabits": "습관", "printNotes": "메모", "printDdays": "다가오는 D-Day", "printNone": "내용 없음", "printPrinted": "인쇄일", "printDoneMark": "완료", "errCustom": "직접 입력 알림은 1~365 사이 숫자로 넣어 주세요."}, "sample": {"events": [{"d": -1, "s": "14:00", "e": "15:00", "title": "주간 매출 회의", "color": "blue"}, {"d": -1, "s": "19:00", "e": "20:00", "title": "동네 한 바퀴 산책", "color": "green"}, {"d": 0, "s": "06:30", "e": "07:10", "title": "아침 러닝 5킬로", "color": "green"}, {"d": 0, "s": "07:30", "e": "08:00", "title": "아침 식사와 뉴스 정리", "color": "amber"}, {"d": 0, "s": "09:00", "e": "10:30", "title": "이번 주 업무 계획 정리", "color": "blue"}, {"d": 0, "s": "11:00", "e": "12:00", "title": "거래처 미팅 자료 준비", "color": "purple"}, {"d": 0, "s": "12:00", "e": "13:00", "title": "점심 약속 — 시청 앞", "color": "amber"}, {"d": 0, "s": "14:00", "e": "15:30", "title": "분기 보고서 초안 작성", "color": "green"}, {"d": 0, "s": "16:00", "e": "16:30", "title": "은행 업무 — 자동이체 확인", "color": "red"}, {"d": 0, "s": "18:30", "e": "19:30", "title": "저녁 운동 — 근력", "color": "blue"}, {"d": 0, "s": "20:00", "e": "21:00", "title": "독서 — 2027 목표 점검", "color": "purple"}, {"d": 0, "s": "21:30", "e": "22:00", "title": "내일 일정 점검", "color": "slate", "done": true}, {"d": 1, "s": "10:00", "e": "11:00", "title": "치과 정기검진", "color": "red"}, {"d": 1, "s": "15:00", "e": "16:00", "title": "팀 회의", "color": "blue"}, {"d": 2, "s": "09:30", "e": "11:00", "title": "보험 갱신 상담", "color": "amber"}, {"d": 3, "s": "18:00", "e": "19:30", "title": "가족 저녁 식사", "color": "green"}, {"d": 5, "s": "10:00", "e": "12:00", "title": "자동차 정기점검 입고", "color": "amber"}, {"d": 8, "s": "09:00", "e": "10:00", "title": "프로젝트 시작 회의", "color": "purple"}, {"d": 12, "s": "08:00", "e": "09:30", "title": "자격증 시험 접수 확인", "color": "red"}], "todos": [{"text": "분기 보고서 초안 마무리", "top": true, "done": false}, {"text": "거래처 미팅 자료 인쇄", "top": true, "done": false}, {"text": "보험 갱신 견적 비교", "top": true, "done": false}, {"text": "장보기 — 주말 식단 재료", "top": false, "done": false}, {"text": "자동차 정기점검 예약 확인", "top": false, "done": false}, {"text": "책상 서랍 정리", "top": false, "done": false}, {"text": "전기요금 자동이체 신청", "top": false, "done": true}, {"text": "친구 생일 축하 메시지 보내기", "top": false, "done": true}], "habits": [{"name": "아침 스트레칭", "color": "green", "days": [0, -1, -2, -3, -4, -5, -6]}, {"name": "물 2리터 마시기", "color": "blue", "days": [0, -1, -2, -4]}, {"name": "30분 독서", "color": "purple", "days": [-1, -2, -3]}, {"name": "11시 전에 잠들기", "color": "amber", "days": [0, -1, -3, -4, -5]}], "notes": [{"d": 0, "text": "오전에는 분기 보고서에 집중하기.\n오후 4시 반에 은행에 들러 자동이체 확인하기.\n저녁 독서는 30분 이상, 11시 전에 취침 준비."}, {"d": -1, "text": "주간 매출 회의 자료 백업 완료. 다음 주에 거래처 미팅 자료 인쇄하기."}], "scratch": "・제주 여행 숙소 후보 3곳 비교하기\n・보험 갱신 견적 2곳 받아 보기\n・주말에 창고 정리 도구 구입", "ddays": [{"title": "제주 가족여행 출발", "offset": 7, "alarms": [7, 3, 1, 0], "done": false}, {"title": "자격증 시험 접수 마감", "offset": 12, "alarms": [3, 1, 0], "done": false}, {"title": "보험 계약 만기", "offset": 30, "alarms": [7, 3, 1], "done": false}, {"title": "연말정산 서류 제출", "offset": 52, "alarms": [7, 1, 0], "done": false}, {"title": "자동차 보험 갱신", "offset": -5, "alarms": [7, 1, 0], "done": true}], "finance": [{"type": "income", "label": "급여", "amount": 3200000}, {"type": "income", "label": "부업 수입", "amount": 180000}, {"type": "expense", "label": "주거비", "amount": 520000}, {"type": "expense", "label": "식비", "amount": 412000}, {"type": "expense", "label": "교통비", "amount": 86000}, {"type": "expense", "label": "통신비", "amount": 71000}, {"type": "expense", "label": "문화·여가", "amount": 120000}], "subs": [{"name": "동영상 스트리밍", "amount": 13500, "cycle": "monthly"}, {"name": "음악 스트리밍", "amount": 8400, "cycle": "monthly"}, {"name": "클라우드 저장소", "amount": 39000, "cycle": "yearly"}, {"name": "헬스장 회원권", "amount": 55000, "cycle": "monthly"}], "pomodoro": {"focus": 25, "brk": 5, "completed": 2, "sound": true}}, "words": {"y": "년", "m": "월", "d": "일", "won": "원", "todayShort": "오늘"}};
+window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모바일 통합 플래너 (달력 · 플래너 · D-Day)", "locale": "ko-KR", "storageKey": "deskplan2027.kr.v2", "backupLang": "kr", "weekStartDefault": 1, "currency": "KRW", "icalTz": "Asia/Seoul", "months": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "monthsShort": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "daysShort": ["일", "월", "화", "수", "목", "금", "토"], "daysLong": ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"], "fontStack": "\"Pretendard\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"IBM Plex Sans KR\", \"Noto Sans KR\", \"Noto Sans CJK KR\", system-ui, sans-serif", "holidays": [{"date": "2027-01-01", "short": "신정", "name": "신정", "sub": false}, {"date": "2027-02-06", "short": "설 연휴", "name": "설날 연휴 (설날 전날)", "sub": false}, {"date": "2027-02-07", "short": "설날", "name": "설날", "sub": false}, {"date": "2027-02-08", "short": "설 연휴", "name": "설날 연휴 (설날 다음 날)", "sub": false}, {"date": "2027-02-09", "short": "설 대체", "name": "대체공휴일 (설날)", "sub": true}, {"date": "2027-03-01", "short": "삼일절", "name": "삼일절", "sub": false}, {"date": "2027-05-01", "short": "노동절", "name": "노동절", "sub": false}, {"date": "2027-05-03", "short": "노동 대체", "name": "대체공휴일 (노동절)", "sub": true}, {"date": "2027-05-05", "short": "어린이날", "name": "어린이날", "sub": false}, {"date": "2027-05-13", "short": "부처님오신날", "name": "부처님오신날", "sub": false}, {"date": "2027-06-06", "short": "현충일", "name": "현충일", "sub": false}, {"date": "2027-07-17", "short": "제헌절", "name": "제헌절", "sub": false}, {"date": "2027-07-19", "short": "제헌 대체", "name": "대체공휴일 (제헌절)", "sub": true}, {"date": "2027-08-15", "short": "광복절", "name": "광복절", "sub": false}, {"date": "2027-08-16", "short": "광복 대체", "name": "대체공휴일 (광복절)", "sub": true}, {"date": "2027-09-14", "short": "추석 연휴", "name": "추석 연휴 (추석 전날)", "sub": false}, {"date": "2027-09-15", "short": "추석", "name": "추석", "sub": false}, {"date": "2027-09-16", "short": "추석 연휴", "name": "추석 연휴 (추석 다음 날)", "sub": false}, {"date": "2027-10-03", "short": "개천절", "name": "개천절", "sub": false}, {"date": "2027-10-04", "short": "개천 대체", "name": "대체공휴일 (개천절)", "sub": true}, {"date": "2027-10-09", "short": "한글날", "name": "한글날", "sub": false}, {"date": "2027-10-11", "short": "한글 대체", "name": "대체공휴일 (한글날)", "sub": true}, {"date": "2027-12-25", "short": "성탄절", "name": "기독탄신일 (성탄절)", "sub": false}, {"date": "2027-12-27", "short": "성탄 대체", "name": "대체공휴일 (기독탄신일)", "sub": true}], "t": {"appName": "DeskPlan 2027", "tagline": "PC 통합 플래너", "today": "오늘", "prevTitle": "이전 날짜", "nextTitle": "다음 날짜", "viewToday": "오늘", "viewWeek": "주간", "viewYear": "연간", "viewDday": "D-Day", "searchLabel": "검색", "searchKey": "Ctrl+K", "printTitle": "인쇄 (A4)", "themeToDark": "다크 모드로 전환", "themeToLight": "라이트 모드로 전환", "backupTitle": "파일 · 백업/복원", "helpTitle": "단축키 도움말", "helpBtn": "?", "todayBadge": "오늘", "calPrev": "이전 달", "calNext": "다음 달", "wsSun": "일", "wsMon": "월", "wsSunTitle": "일요일 시작", "wsMonTitle": "월요일 시작", "holidayCardTitle": "이달의 공휴일", "holidayEmpty": "이달에는 공휴일이 없습니다.", "holidaySubBadge": "대체", "ddayCardTitle": "D-Day", "ddayAdd": "추가", "ddayEmpty": "등록된 D-Day가 없습니다.", "ddayMore": "전체 관리", "ddayDaysAgo": "{n}일 지남", "ddayTodayWord": "바로 오늘", "ddayAlarmToday": "오늘 {n}일 전 알림일", "ddayAlarmTodaySame": "오늘 당일 알림일", "ddayMgrTitle": "D-Day 관리", "ddayMgrSub": "중요한 날을 등록하고 당일·1·3·7일 전 등 원하는 시점에 미리 알림을 받으세요. 캘린더 앱용 .ics 내보내기도 한 번에 됩니다.", "ddayAddBig": "새 D-Day 추가", "ddayEmptyBig": "아직 등록한 D-Day가 없습니다. '새 D-Day 추가'로 첫 기념일을 등록해 보세요.", "ddayIcs": ".ics 내보내기", "ddayIcsAll": "전체 .ics 내보내기", "ddayEditTitle": "D-Day 편집", "ddayNewTitle": "새 D-Day", "ddayDoneBtn": "완료 (알림 끄기)", "ddayReopenBtn": "되돌리기", "ddayCompletedLbl": "완료 — 알림 꺼짐", "ddayCompletedSection": "완료한 D-Day", "ddayActiveSection": "진행 중인 D-Day", "ddayAlarmsLabel": "사전 알림", "alarmSame": "당일", "alarmBefore": "{n}일 전", "alarmCustomLabel": "직접 입력:", "alarmCustomSuffix": "일 전", "alarmNone": "사전 알림 없음", "fieldTitle": "제목", "fieldDate": "날짜", "ddTitlePh": "예: 제주 가족여행", "errTitle": "제목을 입력해 주세요.", "errDate": "날짜를 정확히 입력해 주세요.", "evNewTitle": "새 일정", "evEditTitle": "일정 편집", "evTitleLbl": "제목", "evTitlePh": "예: 팀 미팅", "evDateLbl": "날짜", "evStartLbl": "시작", "evEndLbl": "종료", "evColorLbl": "색상 태그", "evNoteLbl": "메모 (선택)", "evNotePh": "메모를 남겨 두세요", "evDoneLbl": "완료한 일정으로 표시", "save": "저장", "cancel": "취소", "delete": "삭제", "close": "닫기", "errEvTitle": "제목을 입력해 주세요.", "errEvTime": "종료 시간은 시작 시간보다 늦어야 합니다.", "errEvDate": "날짜를 정확히 입력해 주세요.", "colorGreen": "포레스트 그린", "colorBlue": "블루", "colorAmber": "앰버", "colorRed": "레드", "colorPurple": "퍼플", "colorSlate": "슬레이트", "timeblockTitle": "타임블록", "addEventTitle": "일정 추가", "slotAddTitle": "{time}에 일정 추가", "outsideLabel": "종일 · 시간 외", "emptyDay": "이 날에는 아직 일정이 없습니다. 시간 옆 ＋ 를 눌러 추가해 보세요.", "nowLabel": "지금", "top3Title": "오늘의 우선순위 TOP 3", "top3EmptySlot": "할 일에서 'TOP'을 눌러 우선순위로 지정하세요", "top3More": "TOP 표시가 더 있습니다 ({n}개)", "tasksTitle": "할 일", "taskPh": "새 할 일을 입력하세요", "add": "추가", "tfAll": "전체", "tfTop": "TOP", "tfOpen": "미완료", "tfDone": "완료", "taskTopTitle": "우선순위 TOP 지정/해제", "taskDelTitle": "할 일 삭제", "taskCount": "{done}/{total} 완료", "taskEmpty": "할 일을 추가해 보세요.", "habitsTitle": "습관 트래커", "habitPh": "새 습관 이름", "habitStreak": "연속 {n}일", "habitStreakZero": "오늘부터 시작", "habitCheckTitle": "오늘 완료 체크", "habitDelTitle": "습관 삭제", "habitEmpty": "습관을 추가해 매일의 리듬을 만들어 보세요.", "weekAddTitle": "{date}에 일정 추가", "weekEmpty": "일정 없음", "weekPickTitle": "이 날 선택", "yearTitle": "{year}년 한눈에 보기", "yearCurBadge": "이번 달", "yearHint": "날짜를 누르면 그 날의 플래너로 이동합니다.", "memoTitle": "빠른 메모", "memoAuto": "자동 저장", "scratchLbl": "고정 스크래치패드", "scratchPh": "떠오르는 생각을 자유롭게 적어 두세요…", "dailyNoteLbl": "{date} 메모", "dailyNotePh": "이 날의 메모를 적어 두세요…", "savedMark": "저장됨", "pomoTitle": "포모도로 집중 타이머", "pomoModeFocus": "집중", "pomoModeBreak": "휴식", "pomoStart": "시작", "pomoPause": "일시정지", "pomoResume": "계속", "pomoReset": "리셋", "pomoFocusLbl": "집중(분)", "pomoBreakLbl": "휴식(분)", "pomoDoneToday": "오늘 완료 {n}회", "pomoSoundOn": "알림음 켜짐", "pomoSoundOff": "알림음 꺼짐", "pomoDoneFocus": "집중 완료! 잠시 쉬어 가세요.", "pomoDoneBreak": "휴식 끝! 다시 집중해 볼까요?", "finTitle": "월간 가계부", "finIncome": "수입", "finExpense": "지출", "finBalance": "잔액", "finLabelPh": "항목", "finAmountPh": "금액", "finEmpty": "이달의 수입·지출 내역이 없습니다.", "finDelTitle": "내역 삭제", "subTitle": "고정 구독", "subMonthlyShort": "월 합계", "subYearlyShort": "연 환산", "subNamePh": "구독 이름", "subAmountPh": "금액", "subCycleM": "월", "subCycleY": "연", "subEmpty": "등록된 구독이 없습니다.", "subDelTitle": "구독 삭제", "subPerM": "/월", "subPerY": "/년", "subFootFmt": "연 {amount}", "searchModalTitle": "전체 검색", "searchPh": "일정, 할 일, 메모, D-Day, 가계부에서 검색", "searchStart": "검색어를 입력하면 일정·할 일·메모·D-Day·가계부에서 한 번에 찾아 줍니다.", "searchEmpty": "검색 결과가 없습니다.", "searchCount": "결과 {n}건", "catEvent": "일정", "catTodo": "할 일", "catNote": "메모", "catScratch": "스크래치패드", "catDday": "D-Day", "catFinance": "가계부", "catSub": "구독", "searchFoot": "Enter 첫 결과 열기 · Esc 닫기", "backupModalTitle": "파일 열기·저장 · 백업 / 복원", "backupDesc": "파일을 연결해 두면 Ctrl+S로 바로 덮어쓸 수 있고, .deskplan 파일은 비밀번호로 AES-256-GCM 암호화됩니다. 모든 데이터는 이 브라우저에도 저장되며(서버 전송 없음), 가끔 JSON 백업을 받아 두면 다른 PC나 휴대폰으로 옮기거나 실수로 지운 데이터를 되살릴 수 있습니다.", "exportTitle": "JSON 백업 내보내기", "exportSub": "현재 데이터를 파일로 저장", "importTitle": "JSON 백업 복원", "importSub": "백업 파일 불러오기", "sampleTitle": "샘플 데이터 복원", "sampleSub": "예시 일정으로 채우기", "emptyTitle": "빈 상태로 시작", "emptySub": "모든 데이터 비우기", "storageInfo": "저장 위치: 이 브라우저 localStorage · {key}", "errBadJson": "백업 파일을 읽을 수 없습니다. 올바른 DeskPlan JSON 백업 파일이 아닙니다.", "errWrongApp": "DeskPlan 2027 백업 파일이 아닙니다.", "errWrongLang": "다른 언어판의 백업 파일입니다. 같은 판에서만 복원할 수 있습니다.", "errBadSchema": "백업 파일의 데이터 형식이 올바르지 않습니다.", "importOk": "백업을 복원했습니다. (일정 {n}개)", "exportOk": "백업 파일을 저장했습니다.", "sampleOk": "샘플 데이터를 불러왔습니다.", "emptyOk": "모든 데이터를 비웠습니다. 빈 상태로 시작합니다.", "cfSample": "샘플 데이터로 되돌리면 지금 데이터를 모두 덮어씁니다. 계속할까요?", "cfEmpty": "일정, 할 일, 메모 등 모든 데이터를 비우고 빈 상태로 시작합니다. 계속할까요?", "cfYes": "계속", "cfNo": "취소", "cfTitle": "확인", "helpModalTitle": "키보드 단축키", "helpFoot": "입력 칸에 글을 쓰는 동안에는 단축키가 동작하지 않습니다. Esc로 열린 창을 닫을 수 있습니다.", "hToday": "오늘로 이동", "hArrows": "선택한 날짜 이동 (하루씩 · 연간은 한 달씩)", "hSearch": "전체 검색 열기", "hNew": "새 일정 추가", "hDark": "라이트 / 다크 모드 전환", "hHelp": "이 단축키 도움말", "hEsc": "열린 창 닫기", "hPrint": "인쇄 미리보기", "sampleToast": "샘플 데이터로 시작했습니다. '백업/복원'에서 빈 상태로 바꿀 수 있어요.", "evSaved": "일정을 저장했습니다.", "evDeleted": "일정을 삭제했습니다.", "ddSaved": "D-Day를 저장했습니다.", "ddDeleted": "D-Day를 삭제했습니다.", "icsExported": ".ics 파일을 저장했습니다.", "printDaily": "오늘의 플래너", "printWeekly": "주간 플래너", "printEvents": "일정", "printTasks": "할 일", "printHabits": "습관", "printNotes": "메모", "printDdays": "다가오는 D-Day", "printNone": "내용 없음", "printPrinted": "인쇄일", "printDoneMark": "완료", "errCustom": "직접 입력 알림은 1~365 사이 숫자로 넣어 주세요.", "syncTitle": "동기화 및 잠금", "syncEncNote": "데이터는 클라우드에 올리기 전에 이 기기에서 AES-256-GCM으로 암호화됩니다. 클라우드에는 읽을 수 없는 암호문만 저장됩니다.", "syncStatusOff": "동기화 꺼짐", "syncStatusOk": "완료", "syncStatusErr": "오류", "syncStatusRemote": "클라우드가 더 최신", "syncStatusIdle": "대기", "syncLockedShort": "잠김", "syncLockedNote": "비밀번호로 잠겨 있습니다. 위에서 잠금을 풀면 동기화 설정을 바꾸거나 켜고 끌 수 있습니다.", "syncLastAt": "마지막 동기화: {time}", "syncNever": "아직 동기화한 적 없음", "syncNeverShort": "동기화 기록 없음", "syncNow": "지금 동기화", "syncBusy": "동기화 중…", "syncPush": "로컬 올리기", "syncPull": "클라우드에서 가져오기", "syncCloudOn": "클라우드 동기화 사용", "syncCloudDesc": "켜면 비밀번호로 암호화한 데이터만 내 클라우드에 저장됩니다. 끄면 외부 네트워크를 전혀 사용하지 않습니다.", "syncAuto": "변경 시 자동 동기화 (2초 후)", "syncSettingsSaved": "동기화 설정을 저장했습니다.", "connGist": "GitHub Gist", "connGas": "Apps Script", "connRest": "REST 서버", "gistTokenLbl": "Personal Access Token (gist 권한)", "gistIdLbl": "Gist ID (비워 두면 첫 동기화 때 자동 생성)", "gistIdPh": "예: a1b2c3d4e5f6…", "gistHint": "GitHub의 Settings → Developer settings → Personal access tokens에서 gist 권한만 체크해 만든 토큰을 붙여넣으세요. 토큰은 이 브라우저에만 저장됩니다.", "gasUrlLbl": "Apps Script 웹 앱 URL", "gasHint": "가이드 PDF의 Code.gs를 내 Google Apps Script에 붙여넣고 '웹 앱'으로 배포한 뒤 그 URL을 붙여넣으세요.", "restUrlLbl": "엔드포인트 URL (GET/PUT)", "restTokenLbl": "인증 토큰 (선택 · Authorization: Bearer)", "restTokenPh": "선택", "restHint": "GET으로 암호문 봉투를 돌려주고 PUT으로 저장하는 JSON 엔드포인트라면 무엇이든 좋습니다(Supabase·Cloudflare·직접 운영 서버 등).", "passSectionTitle": "비밀번호 잠금", "passSetDesc": "이 비밀번호 하나로 이 기기의 잠금과 클라우드 암호화(AES-256-GCM)를 함께 사용합니다. 잊으면 클라우드 데이터를 복구할 수 없습니다.", "passNewLbl": "새 비밀번호", "passConfirmLbl": "비밀번호 확인", "passIterHint": "PBKDF2-SHA256(15만 회) 해시로 저장", "passSetBtn": "비밀번호 설정", "passSetOk": "비밀번호를 설정했습니다.", "passSetStatus": "비밀번호 설정됨", "passUnlockDesc": "동기화 설정과 잠금을 바꾸려면 비밀번호를 입력하세요.", "passUnlockedDesc": "이 세션은 잠금 해제되어 있습니다.", "passCurLbl": "현재 비밀번호", "passCurPh": "비밀번호", "passUnlockBtn": "잠금 해제", "passUnlockOk": "잠금을 해제했습니다.", "passChangeBtn": "비밀번호 변경", "passRemoveBtn": "비밀번호 제거", "passChangeSaveBtn": "변경하기", "passRemoveSaveBtn": "제거하기", "passRemoveDesc": "비밀번호를 제거하면 앱 잠금과 클라우드 동기화도 함께 꺼집니다. 계속하려면 현재 비밀번호를 입력하세요.", "passChanged": "비밀번호를 바꿨습니다. 클라우드 데이터는 다음 동기화 때 새 비밀번호로 다시 암호화됩니다.", "passRemoved": "비밀번호를 제거했습니다.", "passMismatch": "새 비밀번호가 서로 다릅니다.", "passTooShort": "비밀번호는 4자 이상이어야 합니다.", "passWrong": "비밀번호가 올바르지 않습니다.", "passRequiredForSync": "먼저 비밀번호를 입력해 잠금을 풀어 주세요.", "passNeededForLock": "앱 잠금을 쓰려면 먼저 비밀번호를 설정하세요.", "appLockSection": "앱 잠금", "appLockToggle": "앱 잠금 (앱을 열 때 비밀번호)", "appLockDesc": "켜면 이 기기에서 앱을 열 때마다 비밀번호를 묻습니다. '지금 잠그기'로 바로 화면을 가릴 수 있습니다.", "lockNowBtn": "지금 잠그기", "lockScreenTitle": "잠김", "lockScreenDesc": "비밀번호를 입력해 잠금을 풀어 주세요.", "lockUnlockBtn": "잠금 풀기", "lockUnlocked": "잠금을 풀었습니다.", "lockForgot": "비밀번호를 잊으면 이 브라우저의 저장 데이터를 지워야 하며, 클라우드 동기화를 쓰지 않았다면 데이터를 되찾을 수 없습니다.", "cloudSection": "클라우드 동기화 (BYO)", "syncConflictTitle": "동기화 충돌", "syncRemoteNewer": "클라우드 데이터가 이 기기보다 더 최신입니다.", "syncLocalNewer": "이 기기의 데이터가 클라우드보다 더 최신입니다.", "syncSameTime": "이 기기와 클라우드의 수정 시각이 같습니다.", "syncPullWillOverwrite": "가져오면 이 기기의 데이터를 덮어씁니다. 필요하면 먼저 로컬 백업을 저장할 수 있습니다.", "syncPushWillOverwrite": "올리면 클라우드의 데이터를 이 기기의 내용으로 덮어씁니다.", "syncLocalSide": "이 기기", "syncCloudSide": "클라우드", "syncCountsLine": "일정 {e} · 할 일 {t} · D-Day {d}", "syncBackupPull": "로컬 백업 후 가져오기", "syncJustPull": "바로 가져오기", "syncBackupPush": "로컬 백업 후 덮어쓰기", "syncJustPush": "그냥 덮어쓰기", "syncBackupSaved": "로컬 백업 파일을 저장했습니다.", "syncErrCrypto": "암호를 풀 수 없습니다. 비밀번호가 클라우드 데이터와 다릅니다.", "syncErrConfig": "먼저 저장소 설정을 입력하세요.", "syncErrHttp": "저장소 응답 오류 ({status})", "syncErrNetwork": "네트워크 오류: {msg}", "syncErrLocked": "클라우드 동기화가 꺼져 있거나 잠금이 풀리지 않았습니다.", "syncErrGeneric": "처리하는 중 오류가 났습니다.", "syncErrNoCrypto": "이 브라우저는 Web Crypto(암호화)를 지원하지 않습니다.", "syncOkPushed": "암호화해 클라우드에 올렸습니다.", "syncOkPulled": "클라우드에서 가져왔습니다.", "syncOkUpToDate": "이미 최신 상태입니다.", "syncNoRemote": "클라우드에 저장된 데이터가 없습니다.", "syncHintFooter": "인증 정보와 URL은 이 기기의 브라우저에만 저장됩니다.", "syncLockedNoteNoPass": "비밀번호를 설정하면 클라우드 동기화를 켤 수 있습니다.", "filePillTitle": "연결된 파일", "fileSectionTitle": "파일 직접 열기 · 저장", "fileModeFsa": "직접 덮어쓰기 지원", "fileModeFallback": "다운로드 저장 방식", "fileOpenBtn": "파일 열기", "fileOpenSub": ".deskplan · .json", "fileSaveBtn": "저장", "fileSaveSub": "연결된 파일에 덮어쓰기", "fileSaveAsBtn": "다른 이름으로 저장", "fileSaveAsSub": "이름과 형식 선택", "fileFormatLbl": "파일 형식", "fileFmtDesk": ".deskplan 암호화", "fileFmtJson": ".json 평문", "fileAutoSave": "연결된 파일에 자동 저장", "filePwLbl": "파일 비밀번호 (.deskplan)", "filePwConfirmLbl": "비밀번호 확인", "filePwPh": "비밀번호", "filePwNote": "비밀번호는 파일 안에 저장되지 않습니다. 앱 비밀번호가 설정되어 잠금 해제 중이면 그 비밀번호를 그대로 사용합니다.", "filePwNoteUsing": "이 세션의 비밀번호를 사용합니다. 비밀번호는 어디에도 저장되지 않습니다.", "fileUnlockBtn": "암호 풀기", "fileLinkedNone": "연결된 파일 없음", "fileLinkedSubNone": "파일을 열거나 저장하면 여기에 표시됩니다", "fileLinkedSub": "Ctrl+S로 연결된 파일에 바로 저장", "fileLinkedSubFallback": "이 브라우저는 저장 시 다운로드 폴더로 내려받습니다", "fileStateUnlinked": "연결 안 됨", "fileStateSaved": "저장됨", "fileStateDirty": "저장되지 않은 변경 •", "fileStateDownloaded": "다운로드로 저장됨", "fileToastSavedTo": "{name}에 저장했습니다", "fileToastOpened": "{name} 파일을 열었습니다", "fileToastSavedDl": "다운로드 폴더에 저장했습니다: {name}", "fileToastAutosaved": "자동 저장: {name}", "fileMsgNeedPw": "파일 비밀번호를 입력하세요.", "fileMsgWrongPw": "비밀번호가 올바르지 않습니다. 현재 데이터는 변경되지 않았습니다.", "fileMsgEncNeedPw": "암호화된 .deskplan 파일입니다. 비밀번호를 입력하고 [암호 풀기]를 누르거나 다시 [파일 열기]를 누르세요.", "fileMsgBadFile": "파일을 읽을 수 없습니다. DeskPlan .deskplan 또는 .json 파일이 아닙니다.", "fileMsgCorrupt": "파일이 손상되었거나 형식이 올바르지 않습니다.", "fileMsgOpenedOk": "{name} 파일을 불러왔습니다 (일정 {n}개).", "fileMsgSavedOk": "{name}에 저장했습니다.", "fileMsgPermission": "이 파일에 쓸 권한이 없습니다. 다시 열거나 다른 이름으로 저장하세요.", "fileMsgErr": "파일 처리 중 오류가 났습니다.", "fileFallbackHint": "이 브라우저(Safari·Firefox·모바일)는 직접 덮어쓰기를 지원하지 않아, 열기는 파일 선택, 저장은 다운로드 폴더로 저장됩니다.", "fileHintFsa": "Chrome/Edge PC에서는 연결된 파일에 Ctrl+S로 바로 덮어씁니다. .deskplan은 열 때와 같은 비밀번호가 필요합니다.", "fileBackupHeading": "JSON 백업 / 복원", "hSave": "연결된 파일에 저장 (Ctrl+S)"}, "sample": {"events": [{"d": -1, "s": "14:00", "e": "15:00", "title": "주간 매출 회의", "color": "blue"}, {"d": -1, "s": "19:00", "e": "20:00", "title": "동네 한 바퀴 산책", "color": "green"}, {"d": 0, "s": "06:30", "e": "07:10", "title": "아침 러닝 5킬로", "color": "green"}, {"d": 0, "s": "07:30", "e": "08:00", "title": "아침 식사와 뉴스 정리", "color": "amber"}, {"d": 0, "s": "09:00", "e": "10:30", "title": "이번 주 업무 계획 정리", "color": "blue"}, {"d": 0, "s": "11:00", "e": "12:00", "title": "거래처 미팅 자료 준비", "color": "purple"}, {"d": 0, "s": "12:00", "e": "13:00", "title": "점심 약속 — 시청 앞", "color": "amber"}, {"d": 0, "s": "14:00", "e": "15:30", "title": "분기 보고서 초안 작성", "color": "green"}, {"d": 0, "s": "16:00", "e": "16:30", "title": "은행 업무 — 자동이체 확인", "color": "red"}, {"d": 0, "s": "18:30", "e": "19:30", "title": "저녁 운동 — 근력", "color": "blue"}, {"d": 0, "s": "20:00", "e": "21:00", "title": "독서 — 2027 목표 점검", "color": "purple"}, {"d": 0, "s": "21:30", "e": "22:00", "title": "내일 일정 점검", "color": "slate", "done": true}, {"d": 1, "s": "10:00", "e": "11:00", "title": "치과 정기검진", "color": "red"}, {"d": 1, "s": "15:00", "e": "16:00", "title": "팀 회의", "color": "blue"}, {"d": 2, "s": "09:30", "e": "11:00", "title": "보험 갱신 상담", "color": "amber"}, {"d": 3, "s": "18:00", "e": "19:30", "title": "가족 저녁 식사", "color": "green"}, {"d": 5, "s": "10:00", "e": "12:00", "title": "자동차 정기점검 입고", "color": "amber"}, {"d": 8, "s": "09:00", "e": "10:00", "title": "프로젝트 시작 회의", "color": "purple"}, {"d": 12, "s": "08:00", "e": "09:30", "title": "자격증 시험 접수 확인", "color": "red"}], "todos": [{"text": "분기 보고서 초안 마무리", "top": true, "done": false}, {"text": "거래처 미팅 자료 인쇄", "top": true, "done": false}, {"text": "보험 갱신 견적 비교", "top": true, "done": false}, {"text": "장보기 — 주말 식단 재료", "top": false, "done": false}, {"text": "자동차 정기점검 예약 확인", "top": false, "done": false}, {"text": "책상 서랍 정리", "top": false, "done": false}, {"text": "전기요금 자동이체 신청", "top": false, "done": true}, {"text": "친구 생일 축하 메시지 보내기", "top": false, "done": true}], "habits": [{"name": "아침 스트레칭", "color": "green", "days": [0, -1, -2, -3, -4, -5, -6]}, {"name": "물 2리터 마시기", "color": "blue", "days": [0, -1, -2, -4]}, {"name": "30분 독서", "color": "purple", "days": [-1, -2, -3]}, {"name": "11시 전에 잠들기", "color": "amber", "days": [0, -1, -3, -4, -5]}], "notes": [{"d": 0, "text": "오전에는 분기 보고서에 집중하기.\n오후 4시 반에 은행에 들러 자동이체 확인하기.\n저녁 독서는 30분 이상, 11시 전에 취침 준비."}, {"d": -1, "text": "주간 매출 회의 자료 백업 완료. 다음 주에 거래처 미팅 자료 인쇄하기."}], "scratch": "・제주 여행 숙소 후보 3곳 비교하기\n・보험 갱신 견적 2곳 받아 보기\n・주말에 창고 정리 도구 구입", "ddays": [{"title": "제주 가족여행 출발", "offset": 7, "alarms": [7, 3, 1, 0], "done": false}, {"title": "자격증 시험 접수 마감", "offset": 12, "alarms": [3, 1, 0], "done": false}, {"title": "보험 계약 만기", "offset": 30, "alarms": [7, 3, 1], "done": false}, {"title": "연말정산 서류 제출", "offset": 52, "alarms": [7, 1, 0], "done": false}, {"title": "자동차 보험 갱신", "offset": -5, "alarms": [7, 1, 0], "done": true}], "finance": [{"type": "income", "label": "급여", "amount": 3200000}, {"type": "income", "label": "부업 수입", "amount": 180000}, {"type": "expense", "label": "주거비", "amount": 520000}, {"type": "expense", "label": "식비", "amount": 412000}, {"type": "expense", "label": "교통비", "amount": 86000}, {"type": "expense", "label": "통신비", "amount": 71000}, {"type": "expense", "label": "문화·여가", "amount": 120000}], "subs": [{"name": "동영상 스트리밍", "amount": 13500, "cycle": "monthly"}, {"name": "음악 스트리밍", "amount": 8400, "cycle": "monthly"}, {"name": "클라우드 저장소", "amount": 39000, "cycle": "yearly"}, {"name": "헬스장 회원권", "amount": 55000, "cycle": "monthly"}], "pomodoro": {"focus": 25, "brk": 5, "completed": 2, "sound": true}}, "words": {"y": "년", "m": "월", "d": "일", "won": "원", "todayShort": "오늘"}, "authorLabel": "개발자", "tagline": "PC · 모바일 통합 플래너", "version": "2.1", "syncEnvelopeApp": "deskplan2027"};
 </script>
 <script>
 /* ============================================================
@@ -1064,9 +1242,12 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
   var W = CFG.words || { y: '', m: '', d: '', won: '', todayShort: 'Today' };
   var LANG = CFG.lang;
   var IS_KO = LANG === 'ko';
+  var IS_JA = LANG === 'ja';
   var KEY = CFG.storageKey;
+  var AUTHOR_LABEL = CFG.authorLabel || '';
   var REGIONS = CFG.regions || [];
   var HAS_REGIONS = REGIONS.length > 0;
+  var SIMPLE_SETTINGS = !!CFG.simpleSettings;   // JP edition: week start + 12h/24h toggle
   var REGION_BY = {};
   REGIONS.forEach(function (r) { REGION_BY[r.code] = r; });
   var DATE_FORMATS = ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD', 'YYYY/MM/DD'];
@@ -1126,6 +1307,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
   function weekday(s) { return parseYmd(s).getDay(); }
   function fmtNumeric(s) {
     var d = parseYmd(s); var y = String(d.getFullYear()); var m = pad(d.getMonth() + 1); var day = pad(d.getDate());
+    if (IS_JA) return y + '/' + m + '/' + day;
     var f = (state && state.settings && state.settings.dateFormat) || 'MM/DD/YYYY';
     if (f === 'DD/MM/YYYY') return day + '/' + m + '/' + y;
     if (f === 'YYYY-MM-DD') return y + '-' + m + '-' + day;
@@ -1135,12 +1317,18 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
   function fmtLong(s) {
     var d = parseYmd(s);
     if (IS_KO) return d.getFullYear() + W.y + ' ' + (d.getMonth() + 1) + W.m + ' ' + d.getDate() + W.d + ' (' + DAYS_SHORT[d.getDay()] + ')';
+    if (IS_JA) return fmtNumeric(s) + ' (' + DAYS_SHORT[d.getDay()] + ')';
     return DAYS_LONG[d.getDay()] + ', ' + fmtNumeric(s);
   }
-  function fmtMonth(y, m) { return IS_KO ? (y + W.y + ' ' + (m + 1) + W.m) : (MONTHS[m] + ' ' + y); }
+  function fmtMonth(y, m) {
+    if (IS_KO) return y + W.y + ' ' + (m + 1) + W.m;
+    if (IS_JA) return y + '年' + (m + 1) + '月';
+    return MONTHS[m] + ' ' + y;
+  }
   function fmtShort(s) {
     var d = parseYmd(s);
     if (IS_KO) return (d.getMonth() + 1) + W.m + ' ' + d.getDate() + W.d;
+    if (IS_JA) return (d.getMonth() + 1) + '/' + d.getDate();
     var f = (state && state.settings && state.settings.dateFormat) || 'MM/DD/YYYY';
     if (f === 'DD/MM/YYYY') return pad(d.getDate()) + '/' + pad(d.getMonth() + 1);
     if (f === 'YYYY-MM-DD') return pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -1158,15 +1346,19 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     var s = String(hhmm || ''); var m = /^(\d{2}):(\d{2})/.exec(s);
     if (!m) return s;
     if (IS_KO) return m[1] + ':' + m[2];
-    var tf = (state && state.settings && state.settings.timeFormat) || '12h';
+    var tf = (state && state.settings && state.settings.timeFormat) || (IS_JA ? '24h' : '12h');
     if (tf === '24h') return m[1] + ':' + m[2];
-    var h = parseInt(m[1], 10); var ap = h >= 12 ? 'PM' : 'AM'; var h12 = h % 12; if (h12 === 0) h12 = 12;
+    var h = parseInt(m[1], 10);
+    if (IS_JA) { var jp = h >= 12 ? '午後' : '午前'; var h12j = h % 12; if (h12j === 0) h12j = 12; return jp + h12j + ':' + m[2]; }
+    var ap = h >= 12 ? 'PM' : 'AM'; var h12 = h % 12; if (h12 === 0) h12 = 12;
     return h12 + ':' + m[2] + ' ' + ap;
   }
   function fmtTimeRange(a, b) { return fmtTime(a) + '–' + fmtTime(b); }
   function fmtMonthKey(ym) {
     var p = ym.split('-').map(Number);
-    return IS_KO ? (p[0] + W.y + ' ' + p[1] + W.m) : (MONTHS_SHORT[p[1] - 1] + ' ' + p[0]);
+    if (IS_KO) return p[0] + W.y + ' ' + p[1] + W.m;
+    if (IS_JA) return p[0] + '年' + p[1] + '月';
+    return MONTHS_SHORT[p[1] - 1] + ' ' + p[0];
   }
   function weekStartOf(s, ws) { return addDays(s, -((weekday(s) - ws + 7) % 7)); }
   function weekRangeLabel(s) {
@@ -1189,13 +1381,17 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       var won = Math.round(cents / 100);
       return (won < 0 ? '-' : '') + groupNum(Math.abs(won)) + W.won;
     }
+    if (CFG.currency === 'JPY') {
+      var yen = Math.round(cents / 100);
+      return (yen < 0 ? '-' : '') + '¥' + groupNum(Math.abs(yen));   // JPY: whole yen, 0 decimals
+    }
     var sym = (HAS_REGIONS && state && state.settings && state.settings.currency) || '$';
     var abs = Math.abs(cents);
     if (sym === '₩') return (cents < 0 ? '-' : '') + sym + groupNum(Math.round(abs / 100));   // KRW: whole won, 0 decimals
     return (cents < 0 ? '-' : '') + sym + groupNum(Math.floor(abs / 100)) + '.' + pad(abs % 100);
   }
   function parseAmount(str) {
-    var s = String(str).replace(/[,\s₩$]/g, '');
+    var s = String(str).replace(/[,\s₩$¥]/g, '');
     if (W.won) s = s.split(W.won).join('');
     if (HAS_REGIONS) s = s.replace(/^(CA\$|A\$|NZ\$|S\$|US\$|[$£€₱₹₩R]|USD|GBP|CAD|AUD|NZD|EUR|SGD|ZAR|PHP|INR|KRW)/i, '');
     if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
@@ -1223,11 +1419,12 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
 
   function blankState() {
     var b = {
-      schema: 1, theme: 'light', weekStart: CFG.weekStartDefault, view: 'today', selectedDate: todayStr(),
+      schema: 2, theme: 'light', weekStart: CFG.weekStartDefault, view: 'today', selectedDate: todayStr(),
       events: [], todos: [], habits: [], notes: {}, scratchpad: '', ddays: [], finance: [], subs: [],
       pomodoro: { focus: 25, brk: 5, completed: 0, sound: true }
     };
     if (HAS_REGIONS) b.settings = defaultSettings();
+    else if (SIMPLE_SETTINGS) b.settings = { timeFormat: CFG.defaultTimeFormat === '12h' ? '12h' : '24h' };
     return b;
   }
   function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
@@ -1255,6 +1452,9 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
         timeFormat: (rs.timeFormat === '12h' || rs.timeFormat === '24h') ? rs.timeFormat : reg.timeFormat,
         applyOnSwitch: rs.applyOnSwitch !== false
       };
+    } else if (SIMPLE_SETTINGS) {
+      var rsj = isObj(obj.settings) ? obj.settings : {};
+      b.settings = { timeFormat: rsj.timeFormat === '12h' ? '12h' : '24h' };
     }
     b.view = VIEWS.indexOf(obj.view) >= 0 ? obj.view : 'today';
     b.selectedDate = validYmd(obj.selectedDate) ? obj.selectedDate : todayStr();
@@ -1339,8 +1539,27 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     firstRun = true;
     return normalize(buildSample(todayStr()));
   }
+  var lastSyncSnap = null;
+  function syncableSnapshot() {
+    var s = state; if (!s) return '';
+    var o = {
+      theme: s.theme, weekStart: s.weekStart, events: s.events, todos: s.todos, habits: s.habits, notes: s.notes,
+      scratchpad: s.scratchpad, ddays: s.ddays, finance: s.finance, subs: s.subs, pomodoro: s.pomodoro
+    };
+    if (s.settings) o.settings = s.settings;
+    return JSON.stringify(o);
+  }
   function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) { /* storage may be unavailable */ }
+    try { updateFileDirty(); } catch (errF) { /* noop */ }
+    try {
+      var snap = syncableSnapshot();
+      if (lastSyncSnap === null) { lastSyncSnap = snap; return; }
+      if (snap !== lastSyncSnap) {
+        lastSyncSnap = snap;
+        if (!applyingRemote) markLocalDirty();
+      }
+    } catch (err2) { /* noop */ }
   }
 
   /* ============================== helpers ============================== */
@@ -1418,13 +1637,35 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     '<symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>',
     '<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>',
     '<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></symbol>',
+    '<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>',
+    '<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>',
     '<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 4.1 2.4c-.9.5-1.4 1.1-1.4 2.1"/><circle cx="12" cy="17.3" r=".9"/></symbol>',
+    '<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.2a4.1 4.1 0 0 0 .8-8.1A5.7 5.7 0 0 0 7.2 8.8 4.6 4.6 0 0 0 7 18.5z"/><path d="M12 15.5V10M9.6 12.3L12 9.9l2.4 2.4"/></symbol>',
+    '<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.2 10.5V7.3a3.8 3.8 0 0 1 7.6 0v3.2M12 14.3v2.2"/></symbol>',
+    '<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4"/><path d="M11 12.5l8.5-8.5M16.5 7l3 3M14 9.5l2 2"/></symbol>',
+    '<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 5v3.5h3.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 19v-3.5h-3.5"/></symbol>',
     '<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>'
   ].join('');
 
-  /* ============================== settings modal (EN country edition) ============================== */
+  /* ============================== settings modal (EN country edition / JP simple settings) ============================== */
+  function simpleSettingsModalHTML() {
+    return [
+      '<div class="overlay" id="settings-modal" hidden><div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">',
+      '  <div class="modal-h">' + icon('gear') + '<span class="modal-title" id="settings-title">' + esc(T.settingsTitle) + '</span><button type="button" class="icon-btn" data-action="modal-close" aria-label="' + esc(T.close) + '">' + icon('x') + '</button></div>',
+      '  <div class="set-sec">',
+      '    <div class="set-h">' + esc(T.formatsTitle) + '</div>',
+      '    <div class="set-grid">',
+      '      <div class="field"><label class="fl" for="set-simple-weekstart">' + esc(T.weekStartLbl) + '</label><select id="set-simple-weekstart" class="inp"><option value="0">' + esc(T.weekSun) + '</option><option value="1">' + esc(T.weekMon) + '</option></select></div>',
+      '      <div class="field"><label class="fl" for="set-simple-timeformat">' + esc(T.timeFormatLbl) + '</label><select id="set-simple-timeformat" class="inp"><option value="24h">' + esc(T.time24) + '</option><option value="12h">' + esc(T.time12) + '</option></select></div>',
+      '    </div>',
+      '  </div>',
+      '  <div class="set-note" id="set-holiday-note"></div>',
+      '  <div class="modal-f"><span class="set-hint">' + esc(T.settingsHint) + '</span><span class="grow"></span><button type="button" class="mbtn pri" data-action="modal-close">' + esc(T.doneBtn) + '</button></div>',
+      '</div></div>'
+    ].join('\n');
+  }
   function settingsModalHTML() {
-    if (!HAS_REGIONS) return '';
+    if (!HAS_REGIONS) return SIMPLE_SETTINGS ? simpleSettingsModalHTML() : '';
     var regionBtns = REGIONS.map(function (r) {
       var sub = r.currency.symbol + ' · ' + r.dateFormat + ' · ' + (r.weekStart === 1 ? T.wsMon : T.wsSun) + ' · ' + (r.timeFormat === '24h' ? '24h' : '12h');
       return '<button type="button" class="region-btn" data-action="region-pick" data-region="' + esc(r.code) + '" role="radio" aria-checked="false">' +
@@ -1497,7 +1738,10 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       '  <div class="seg" id="view-seg" role="tablist">' + viewBtn('today', 'calendar') + viewBtn('week', 'week') + viewBtn('year', 'grid') + viewBtn('dday', 'target') + '</div>',
       '  <div class="tb-spacer"></div>',
       '  <button type="button" id="btn-search" class="tb-search" title="' + esc(T.searchModalTitle) + '">' + icon('search') + '<span>' + esc(T.searchLabel) + '</span><kbd>' + esc(T.searchKey) + '</kbd></button>',
-      '  <div class="tb-tools">' + (HAS_REGIONS ? '<button type="button" id="btn-settings" class="tb-icon" title="' + esc(T.settingsTitle) + '" aria-label="' + esc(T.settingsTitle) + '" aria-haspopup="dialog">' + icon('gear') + '</button>' : ''),
+      '  <div class="tb-tools">' + ((HAS_REGIONS || SIMPLE_SETTINGS) ? '<button type="button" id="btn-settings" class="tb-icon" title="' + esc(T.settingsTitle) + '" aria-label="' + esc(T.settingsTitle) + '" aria-haspopup="dialog">' + icon('gear') + '</button>' : ''),
+      '    <button type="button" id="file-pill" class="file-pill" data-action="file-pill" hidden aria-label="' + esc(T.filePillTitle) + '">' + icon('file', 'icon-sm') + '<span class="file-pill-name" id="file-pill-name"></span><span class="file-pill-state" id="file-pill-state"></span></button>',
+      '    <button type="button" id="btn-sync" class="tb-icon" title="' + esc(T.syncTitle) + '" aria-label="' + esc(T.syncTitle) + '" aria-haspopup="dialog">' + icon('cloud') + '</button>',
+      '    <button type="button" id="btn-lock" class="tb-icon" title="' + esc(T.lockNowBtn) + '" aria-label="' + esc(T.lockNowBtn) + '" hidden>' + icon('lock') + '</button>',
       '    <button type="button" id="btn-print" class="tb-icon" title="' + esc(T.printTitle) + '" aria-label="' + esc(T.printTitle) + '">' + icon('printer') + '</button>',
       '    <button type="button" id="btn-theme" class="tb-icon" title="" aria-label=""></button>',
       '    <button type="button" id="btn-backup" class="tb-icon" title="' + esc(T.backupTitle) + '" aria-label="' + esc(T.backupTitle) + '">' + icon('save') + '</button>',
@@ -1664,6 +1908,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       '    <tr><td><kbd class="k">←</kbd> <kbd class="k">→</kbd></td><td>' + esc(T.hArrows) + '</td></tr>',
       '    <tr><td><kbd class="k">' + esc(T.searchKey) + '</kbd></td><td>' + esc(T.hSearch) + '</td></tr>',
       '    <tr><td><kbd class="k">N</kbd></td><td>' + esc(T.hNew) + '</td></tr>',
+      '    <tr><td><kbd class="k">Ctrl+S</kbd></td><td>' + esc(T.hSave) + '</td></tr>',
       '    <tr><td><kbd class="k">D</kbd></td><td>' + esc(T.hDark) + '</td></tr>',
       '    <tr><td><kbd class="k">?</kbd></td><td>' + esc(T.hHelp) + '</td></tr>',
       '    <tr><td><kbd class="k">Esc</kbd></td><td>' + esc(T.hEsc) + '</td></tr>',
@@ -1672,10 +1917,41 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       '  <div class="modal-f"><span class="grow"></span><button type="button" class="mbtn pri" data-action="modal-close">' + esc(T.close) + '</button></div>',
       '</div></div>',
 
-      /* ---------- backup modal ---------- */
-      '<div class="overlay" id="backup-modal" hidden><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="bk-title">',
+      /* ---------- file / backup modal (v2.1) ---------- */
+      '<div class="overlay" id="backup-modal" hidden><div class="modal wide file-modal" role="dialog" aria-modal="true" aria-labelledby="bk-title">',
       '  <div class="modal-h">' + icon('save') + '<span class="modal-title" id="bk-title">' + esc(T.backupModalTitle) + '</span><button type="button" class="icon-btn" data-action="modal-close" aria-label="' + esc(T.close) + '">' + icon('x') + '</button></div>',
       '  <p class="bk-desc">' + esc(T.backupDesc) + '</p>',
+      '  <div class="file-sec" id="file-sec">',
+      '    <div class="file-sec-h">' + icon('file', 'icon-sm') + '<span>' + esc(T.fileSectionTitle) + '</span><span class="file-fsa-badge" id="file-fsa-badge"></span></div>',
+      '    <div class="file-status-row">',
+      '      <span class="file-status-ico">' + icon('file') + '</span>',
+      '      <div class="file-status-txt"><b id="file-linked-name"></b><small id="file-linked-sub"></small></div>',
+      '      <span class="file-modal-pill unlinked" id="file-modal-pill"></span>',
+      '    </div>',
+      '    <div class="file-actions">',
+      '      <button type="button" class="bk-btn file-btn" id="btn-file-open" data-action="file-open"><span class="bk-ico">' + icon('folder') + '</span><span><b>' + esc(T.fileOpenBtn) + '</b><small>' + esc(T.fileOpenSub) + '</small></span></button>',
+      '      <button type="button" class="bk-btn file-btn pri" id="btn-file-save" data-action="file-save"><span class="bk-ico">' + icon('save') + '</span><span><b>' + esc(T.fileSaveBtn) + ' <kbd class="file-kbd">Ctrl+S</kbd></b><small>' + esc(T.fileSaveSub) + '</small></span></button>',
+      '      <button type="button" class="bk-btn file-btn" id="btn-file-saveas" data-action="file-saveas"><span class="bk-ico">' + icon('edit') + '</span><span><b>' + esc(T.fileSaveAsBtn) + '</b><small>' + esc(T.fileSaveAsSub) + '</small></span></button>',
+      '    </div>',
+      '    <div class="file-opt-row">',
+      '      <div class="file-format" role="group" aria-label="' + esc(T.fileFormatLbl) + '">',
+      '        <span class="file-opt-lbl">' + esc(T.fileFormatLbl) + '</span>',
+      '        <button type="button" class="fmt-btn" id="file-format-deskplan" data-action="file-format" data-format="deskplan" aria-pressed="false">' + icon('lock', 'icon-sm') + esc(T.fileFmtDesk) + '</button>',
+      '        <button type="button" class="fmt-btn" id="file-format-json" data-action="file-format" data-format="json" aria-pressed="false">' + esc(T.fileFmtJson) + '</button>',
+      '      </div>',
+      '      <label class="chk-line sync-toggle small file-auto"><input type="checkbox" id="file-autosave"><span>' + esc(T.fileAutoSave) + '</span></label>',
+      '    </div>',
+      '    <div class="file-pw-row" id="file-pw-row" hidden>',
+      '      <div class="field" id="file-pw-wrap"><label class="fl" for="file-pw">' + esc(T.filePwLbl) + '</label><input id="file-pw" class="inp" type="password" autocomplete="off" maxlength="128" placeholder="' + esc(T.filePwPh) + '"></div>',
+      '      <div class="field" id="file-pw2-wrap"><label class="fl" for="file-pw2">' + esc(T.filePwConfirmLbl) + '</label><input id="file-pw2" class="inp" type="password" autocomplete="off" maxlength="128" placeholder="' + esc(T.filePwPh) + '"></div>',
+      '      <button type="button" class="mbtn pri" id="btn-file-unlock" data-action="file-unlock">' + icon('key') + esc(T.fileUnlockBtn) + '</button>',
+      '    </div>',
+      '    <div class="file-pw-note" id="file-pw-note"></div>',
+      '    <div class="file-hint" id="file-hint"></div>',
+      '    <div class="file-msg" id="file-msg" hidden></div>',
+      '  </div>',
+      '  <div class="file-sec-sep"></div>',
+      '  <div class="file-backup-h">' + icon('download', 'icon-sm') + '<span>' + esc(T.fileBackupHeading) + '</span></div>',
       '  <div class="bk-grid">',
       '    <button type="button" class="bk-btn" id="btn-export-json" data-action="export-json"><span class="bk-ico">' + icon('download') + '</span><span><b>' + esc(T.exportTitle) + '</b><small>' + esc(T.exportSub) + '</small></span></button>',
       '    <label class="bk-btn" for="import-file"><span class="bk-ico">' + icon('upload') + '</span><span><b>' + esc(T.importTitle) + '</b><small>' + esc(T.importSub) + '</small></span></label>',
@@ -1683,12 +1959,22 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       '    <button type="button" class="bk-btn danger" id="btn-empty" data-action="empty-data"><span class="bk-ico">' + icon('trash') + '</span><span><b>' + esc(T.emptyTitle) + '</b><small>' + esc(T.emptySub) + '</small></span></button>',
       '  </div>',
       '  <input type="file" id="import-file" accept=".json,application/json" hidden>',
+      '  <input type="file" id="file-open-input" accept=".deskplan,.json,application/json,application/octet-stream" hidden>',
       '  <div class="bk-msg" id="bk-msg" hidden></div>',
       '  <div class="bk-storage" id="bk-storage"></div>',
       '</div></div>',
 
-      /* ---------- settings modal (EN country edition only) ---------- */
-      HAS_REGIONS ? settingsModalHTML() : '',
+      /* ---------- settings modal (country presets / JP simple settings) ---------- */
+      (HAS_REGIONS || SIMPLE_SETTINGS) ? settingsModalHTML() : '',
+
+      /* ---------- v2: sync & lock modal ---------- */
+      syncModalHTML(),
+
+      /* ---------- v2: sync conflict modal ---------- */
+      conflictModalHTML(),
+
+      /* ---------- v2: lock screen (covers everything while locked) ---------- */
+      lockScreenHTML(),
 
       /* ---------- confirm modal (must stay last) ---------- */
       '<div class="overlay" id="confirm-modal" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" style="width:min(400px,100%)">',
@@ -1710,7 +1996,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     });
     var lbl = $('#date-label');
     if (state.view === 'week') lbl.textContent = weekRangeLabel(state.selectedDate);
-    else if (state.view === 'year') lbl.textContent = IS_KO ? (parseYmd(state.selectedDate).getFullYear() + W.y) : String(parseYmd(state.selectedDate).getFullYear());
+    else if (state.view === 'year') lbl.textContent = (IS_KO || IS_JA) ? (parseYmd(state.selectedDate).getFullYear() + (IS_KO ? W.y : '年')) : String(parseYmd(state.selectedDate).getFullYear());
     else if (state.view === 'dday') lbl.textContent = T.viewDday;
     else {
       var isT = state.selectedDate === todayStr();
@@ -1781,7 +2067,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     }
     $('#holiday-list').innerHTML = list.map(function (h) {
       var d = parseYmd(h.date);
-      var dateTxt = IS_KO ? ((d.getMonth() + 1) + '/' + d.getDate()) : fmtNumeric(h.date);
+      var dateTxt = (IS_KO || IS_JA) ? ((d.getMonth() + 1) + '/' + d.getDate()) : fmtNumeric(h.date);
       return '<div class="hol-item ' + (h.sub ? 'sub' : '') + '" data-holiday="' + h.date + '"><span class="hol-date">' + esc(dateTxt) + '</span><span class="hol-name" title="' + esc(h.name) + '">' + esc(h.name) + '</span>' + (h.sub ? '<span class="badge-sub">' + esc(T.holidaySubBadge) + '</span>' : '') + '</div>';
     }).join('');
   }
@@ -1795,7 +2081,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
   function ddMiniBadge(dd, st) {
     if (dd.done) return '<span class="dd-badge done">' + esc(T.tfDone) + '</span>';
     var cls = (st.diff >= 0 && st.diff <= 3) ? 'soon' : '';
-    var small = st.diff === 0 ? (IS_KO ? W.todayShort : 'Today') : (st.diff > 0 ? fmtShort(dd.date) : fmt(T.ddayDaysAgo, { n: -st.diff }));
+    var small = st.diff === 0 ? (W.todayShort || 'Today') : (st.diff > 0 ? fmtShort(dd.date) : fmt(T.ddayDaysAgo, { n: -st.diff }));
     return '<span class="dd-badge ' + cls + '">' + badgeText(dd, st.diff) + '<small>' + esc(small) + '</small></span>';
   }
   function ddayAlertText(hit) { return hit === 0 ? T.ddayAlarmTodaySame : fmt(T.ddayAlarmToday, { n: hit }); }
@@ -1833,7 +2119,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     var badge;
     if (dd.done) badge = '<span class="dd-badge done">' + esc(T.tfDone) + '<small>' + esc(fmtShort(dd.date)) + '</small></span>';
     else {
-      var small = st.diff === 0 ? (IS_KO ? W.todayShort : 'Today') : (st.diff > 0 ? fmtShortDow(dd.date) : fmt(T.ddayDaysAgo, { n: -st.diff }));
+      var small = st.diff === 0 ? (W.todayShort || 'Today') : (st.diff > 0 ? fmtShortDow(dd.date) : fmt(T.ddayDaysAgo, { n: -st.diff }));
       badge = '<span class="dd-badge ' + cls + '">' + badgeText(dd, st.diff) + '<small>' + esc(small) + '</small></span>';
     }
     var chips = (dd.alarms && dd.alarms.length) ? dd.alarms.map(function (a) {
@@ -2186,7 +2472,16 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     toast(fmt(T.defaultsApplied, { country: r.name, currency: r.currency.symbol + ' ' + r.currency.code, date: r.dateFormat, week: weekLabel(r.weekStart), time: timeLabel(r.timeFormat) }), 3000);
   }
   function renderSettings() {
-    if (!HAS_REGIONS || !state.settings) return;
+    if (!HAS_REGIONS) {
+      if (!SIMPLE_SETTINGS || !state.settings) return;
+      var swEl = $('#set-simple-weekstart'), stfEl = $('#set-simple-timeformat');
+      if (swEl) swEl.value = String(state.weekStart);
+      if (stfEl) stfEl.value = state.settings.timeFormat === '12h' ? '12h' : '24h';
+      var snEl = $('#set-holiday-note');
+      if (snEl) snEl.innerHTML = '<b>' + esc(T.holidayNoteTitle) + '</b><span>' + esc(T.holidayNote) + '</span>';
+      return;
+    }
+    if (!state.settings) return;
     var s = state.settings, r = regionObj();
     if (!r) return;
     $$('#region-grid .region-btn').forEach(function (b) {
@@ -2209,10 +2504,10 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     $('#set-holiday-note').innerHTML = '<b>' + esc(T.holidayNoteTitle) + ' · ' + esc(r.name) + '</b><span>' + esc(r.note) + ' ' + esc(T.holidaySourceLbl) + ' ' + esc(r.source) + '</span>';
   }
   function openSettings() {
-    if (!HAS_REGIONS) return;
+    if (!HAS_REGIONS && !SIMPLE_SETTINGS) return;
     renderSettings();
     openModal('settings-modal');
-    setTimeout(function () { try { $('#region-grid .region-btn.active').focus(); } catch (e) { /* noop */ } }, 30);
+    setTimeout(function () { try { var tgt = HAS_REGIONS ? $('#region-grid .region-btn.active') : $('#set-simple-weekstart'); if (tgt) tgt.focus(); } catch (e) { /* noop */ } }, 30);
   }
 
   /* ============================== toast / modals ============================== */
@@ -2223,7 +2518,12 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2600);
   }
   function openModal(id) { var m = document.getElementById(id); if (m) m.hidden = false; }
-  function closeOverlay(el) { if (el && el.classList && el.classList.contains('overlay')) el.hidden = true; }
+  function closeOverlay(el) {
+    if (el && el.classList && el.classList.contains('overlay')) {
+      el.hidden = true;
+      if (el.id === 'backup-modal' && typeof resetFileTransient === 'function') resetFileTransient();
+    }
+  }
   function anyOverlayOpen() { return $$('.overlay').some(function (o) { return !o.hidden; }); }
 
   var confirmCb = null;
@@ -2428,7 +2728,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     var lines = [];
     var ds = dd.date.replace(/-/g, '');
     lines.push('BEGIN:VEVENT');
-    lines.push('UID:deskplan-2027-' + dd.id + '@pipito.local');
+    lines.push('UID:deskplan-2027-' + dd.id + '@deskplan2027.local');
     lines.push('DTSTAMP:' + stamp);
     if (CFG.icalTz) lines.push('DTSTART;TZID=' + CFG.icalTz + ':' + ds + 'T090000');
     else lines.push('DTSTART:' + ds + 'T090000');
@@ -2446,7 +2746,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     return lines;
   }
   function buildICS(ddays) {
-    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//pipito//DeskPlan 2027//' + (IS_KO ? 'KO' : 'EN'), 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DeskPlan//DeskPlan 2027//' + (IS_KO ? 'KO' : (IS_JA ? 'JA' : 'EN')), 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
     if (CFG.icalTz) {
       lines.push('BEGIN:VTIMEZONE', 'TZID:' + CFG.icalTz, 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE');
     }
@@ -2495,7 +2795,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     return okEv && okTodo && okHabit && okDday && okFin && okSub;
   }
   function doExportJSON() {
-    var payload = { app: 'DeskPlan2027', lang: CFG.backupLang, version: 1, exportedAt: new Date().toISOString(), data: state };
+    var payload = { app: 'DeskPlan2027', lang: CFG.backupLang, version: 2, exportedAt: new Date().toISOString(), data: state };
     downloadText('DeskPlan-2027-backup-' + todayStr().replace(/-/g, '') + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
     setBackupMsg(T.exportOk, 'ok'); toast(T.exportOk);
   }
@@ -2603,9 +2903,9 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
   function buildPrintSheet() {
     var el = $('#print-sheet'); var today = todayStr(); var printed = T.printPrinted + ': ' + fmtLong(today);
     var head = function (title, dateTxt) {
-      return '<div class="ps-head"><div><div class="ps-brand">DeskPlan 2027 · pipito</div><div class="ps-title">' + esc(title) + '</div></div><div class="ps-date">' + esc(dateTxt) + '<br>' + esc(printed) + '</div></div>';
+      return '<div class="ps-head"><div><div class="ps-brand">DeskPlan 2027 · ' + esc(AUTHOR_LABEL) + '</div><div class="ps-title">' + esc(title) + '</div></div><div class="ps-date">' + esc(dateTxt) + '<br>' + esc(printed) + '</div></div>';
     };
-    var foot = '<div class="ps-foot"><span>DeskPlan 2027 · pipito</span><span>' + esc(fmtLong(today)) + '</span></div>';
+    var foot = '<div class="ps-foot"><span>DeskPlan 2027 · ' + esc(AUTHOR_LABEL) + '</span><span>' + esc(fmtLong(today)) + '</span></div>';
     if (state.view === 'week' || state.view === 'year') {
       var ws = state.weekStart; var start = weekStartOf(state.selectedDate, ws);
       var ths = '', tds = '';
@@ -2648,6 +2948,1014 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       foot + '</div>';
   }
   function doPrint() { buildPrintSheet(); try { window.print(); } catch (e) { /* noop */ } }
+
+
+  /* ============================== v2: lock & encrypted BYO sync ============================== */
+  var SEC_KEY = 'deskplan2027.' + (CFG.backupLang || 'kr') + '.v2.security';
+  var PBKDF2_ITER = 150000;
+  var SYNC_FILENAME = 'deskplan-2027-sync.json';
+  var GIST_API = 'https://api.github.com';
+  var sec = null;
+  var secUnlocked = false;
+  var secSessionPass = null;
+  var appLocked = false;
+  var applyingRemote = false;
+  var syncBusy = false;
+  var autoSyncTimer = null;
+  var conflictState = null;
+  var syncForm = '';
+
+  function b64enc(buf) {
+    var b = new Uint8Array(buf); var s = '';
+    for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function b64dec(str) {
+    var bin = atob(String(str || '')); var u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+  function te(str) { return new TextEncoder().encode(String(str)); }
+  function td(buf) { return new TextDecoder().decode(buf); }
+  function cryptoOK() { return !!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues && window.TextEncoder); }
+
+  function defaultSec() {
+    return {
+      v: 2, pass: null, appLock: false,
+      sync: {
+        enabled: false, auto: true, connector: 'gist',
+        gist: { token: '', gistId: '', filename: SYNC_FILENAME },
+        gas: { url: '' },
+        rest: { url: '', token: '' },
+        lastSyncAt: null, lastStatus: '', lastMsg: '', localUpdatedAt: 0
+      }
+    };
+  }
+  function normSec(obj) {
+    var d = defaultSec();
+    if (!isObj(obj)) return d;
+    if (isObj(obj.pass) && typeof obj.pass.hash === 'string' && typeof obj.pass.salt === 'string') {
+      d.pass = { algo: 'PBKDF2-SHA256', iter: clampInt(obj.pass.iter, 100000, 2000000, PBKDF2_ITER), salt: String(obj.pass.salt), hash: String(obj.pass.hash) };
+    }
+    d.appLock = !!obj.appLock && !!d.pass;
+    var s = isObj(obj.sync) ? obj.sync : {};
+    d.sync.enabled = !!s.enabled && !!d.pass;
+    d.sync.auto = s.auto !== false;
+    d.sync.connector = (s.connector === 'gas' || s.connector === 'rest') ? s.connector : 'gist';
+    if (isObj(s.gist)) {
+      d.sync.gist.token = String(s.gist.token || '');
+      d.sync.gist.gistId = String(s.gist.gistId || '');
+      d.sync.gist.filename = String(s.gist.filename || SYNC_FILENAME) || SYNC_FILENAME;
+    }
+    if (isObj(s.gas)) d.sync.gas.url = String(s.gas.url || '');
+    if (isObj(s.rest)) { d.sync.rest.url = String(s.rest.url || ''); d.sync.rest.token = String(s.rest.token || ''); }
+    d.sync.lastSyncAt = (typeof s.lastSyncAt === 'string' && s.lastSyncAt) ? s.lastSyncAt : null;
+    d.sync.lastStatus = (s.lastStatus === 'ok' || s.lastStatus === 'err' || s.lastStatus === 'remote') ? s.lastStatus : '';
+    d.sync.lastMsg = String(s.lastMsg || '');
+    d.sync.localUpdatedAt = Number.isFinite(Number(s.localUpdatedAt)) ? Number(s.localUpdatedAt) : 0;
+    return d;
+  }
+  function loadSec() {
+    try {
+      var raw = localStorage.getItem(SEC_KEY);
+      if (raw) return normSec(JSON.parse(raw));
+    } catch (e) { /* ignore */ }
+    return defaultSec();
+  }
+  function saveSec() {
+    try { localStorage.setItem(SEC_KEY, JSON.stringify(sec)); } catch (e) { /* ignore */ }
+  }
+
+  /* ---- Web Crypto: PBKDF2-SHA256 (150,000 iter) + AES-256-GCM ---- */
+  async function pbkdf2Bits(password, saltBytes, iter, bytes) {
+    var km = await window.crypto.subtle.importKey('raw', te(password), 'PBKDF2', false, ['deriveBits']);
+    return window.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: saltBytes, iterations: iter, hash: 'SHA-256' }, km, bytes * 8);
+  }
+  async function makePassRecord(password) {
+    var salt = window.crypto.getRandomValues(new Uint8Array(16));
+    var bits = await pbkdf2Bits(password, salt, PBKDF2_ITER, 32);
+    return { algo: 'PBKDF2-SHA256', iter: PBKDF2_ITER, salt: b64enc(salt), hash: b64enc(bits) };
+  }
+  async function verifyPass(password) {
+    if (!sec || !sec.pass) return false;
+    var bits = await pbkdf2Bits(password, b64dec(sec.pass.salt), sec.pass.iter || PBKDF2_ITER, 32);
+    var a = new Uint8Array(bits), b = b64dec(sec.pass.hash);
+    if (a.length !== b.length) return false;
+    var diff = 0; for (var i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+    return diff === 0;
+  }
+  async function aesKey(password, saltB64) {
+    var km = await window.crypto.subtle.importKey('raw', te(password), 'PBKDF2', false, ['deriveKey']);
+    return window.crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64dec(saltB64), iterations: PBKDF2_ITER, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function encryptEnvelope(stateObj, password) {
+    var salt = window.crypto.getRandomValues(new Uint8Array(16));
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    var key = await aesKey(password, b64enc(salt));
+    var ct = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, te(JSON.stringify(stateObj)));
+    return { v: 2, app: 'deskplan2027', lang: CFG.backupLang, updatedAt: new Date().toISOString(), salt: b64enc(salt), iv: b64enc(iv), ct: b64enc(ct) };
+  }
+  async function decryptEnvelope(env, password) {
+    var key = await aesKey(password, env.salt);
+    var pt = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64dec(env.iv) }, key, b64dec(env.ct));
+    return JSON.parse(td(pt));
+  }
+  function validEnvelope(env) {
+    return isObj(env) && env.v === 2 && env.app === 'deskplan2027' && typeof env.salt === 'string' && typeof env.iv === 'string' && typeof env.ct === 'string' && typeof env.updatedAt === 'string';
+  }
+
+  /* ---- BYO connectors: GitHub Gist / Google Apps Script / Custom REST ---- */
+  function normBase(u) { return String(u || '').trim().replace(/\/+$/, ''); }
+  function validHttpUrl(u) { return /^https?:\/\/[^\s]+$/i.test(String(u || '').trim()); }
+  function activeConn() { return sec.sync.connector || 'gist'; }
+  function syncConfigured() {
+    var c = activeConn();
+    if (c === 'gist') return !!(sec.sync.gist.token && sec.sync.gist.token.trim());
+    if (c === 'gas') return validHttpUrl(sec.sync.gas.url);
+    if (c === 'rest') return validHttpUrl(sec.sync.rest.url);
+    return false;
+  }
+  function syncError(kind, detail) { var e = new Error(detail || kind); e.syncKind = kind; e.syncDetail = detail || ''; return e; }
+  function describeSyncError(e) {
+    if (!e) return '';
+    if (e.syncKind === 'crypto') return T.syncErrCrypto;
+    if (e.syncKind === 'config') return T.syncErrConfig;
+    if (e.syncKind === 'http') return fmt(T.syncErrHttp, { status: e.syncDetail || '' });
+    if (e.syncKind === 'network') return fmt(T.syncErrNetwork, { msg: e.syncDetail || e.message || '' });
+    return String(e.message || e);
+  }
+  async function httpJson(res) {
+    var txt = await res.text();
+    try { return txt ? JSON.parse(txt) : null; } catch (e) { return null; }
+  }
+  function gistHeaders() {
+    return { 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + sec.sync.gist.token.trim(), 'X-GitHub-Api-Version': '2022-11-28' };
+  }
+  async function gistFetch() {
+    var id = (sec.sync.gist.gistId || '').trim();
+    if (!id) return null;
+    var res;
+    try { res = await fetch(GIST_API + '/gists/' + encodeURIComponent(id), { method: 'GET', headers: gistHeaders(), cache: 'no-store' }); }
+    catch (e) { throw syncError('network', e.message || 'fetch failed'); }
+    if (res.status === 404) return null;
+    if (!res.ok) throw syncError('http', String(res.status));
+    var data = await httpJson(res);
+    var fn = sec.sync.gist.filename || SYNC_FILENAME;
+    var f = data && data.files ? (data.files[fn] || data.files[Object.keys(data.files)[0]]) : null;
+    if (!f || !f.content) return null;
+    var content = f.content;
+    if (f.truncated && f.raw_url) {
+      try {
+        var r2 = await fetch(f.raw_url, { method: 'GET', headers: gistHeaders(), cache: 'no-store' });
+        if (r2.ok) content = await r2.text();
+      } catch (e2) { /* fall through with truncated content */ }
+    }
+    var env = null; try { env = JSON.parse(content); } catch (e3) { return null; }
+    return validEnvelope(env) ? env : null;
+  }
+  async function gistPut(env) {
+    var fn = sec.sync.gist.filename || SYNC_FILENAME;
+    var files = {}; files[fn] = { content: JSON.stringify(env) };
+    var id = (sec.sync.gist.gistId || '').trim();
+    var res;
+    try {
+      if (id) {
+        res = await fetch(GIST_API + '/gists/' + encodeURIComponent(id), { method: 'PATCH', headers: gistHeaders(), cache: 'no-store', body: JSON.stringify({ description: 'DeskPlan 2027 encrypted sync', files: files }) });
+      } else {
+        res = await fetch(GIST_API + '/gists', { method: 'POST', headers: gistHeaders(), cache: 'no-store', body: JSON.stringify({ description: 'DeskPlan 2027 encrypted sync', public: false, files: files }) });
+      }
+    } catch (e) { throw syncError('network', e.message || 'fetch failed'); }
+    if (!res.ok) throw syncError('http', String(res.status));
+    var data = await httpJson(res);
+    if (data && data.id && !id) { sec.sync.gist.gistId = String(data.id); saveSec(); }
+    return data;
+  }
+  async function gasFetch() {
+    var url = normBase(sec.sync.gas.url); if (!validHttpUrl(url)) throw syncError('config');
+    var res;
+    try { res = await fetch(url, { method: 'GET', cache: 'no-store', redirect: 'follow' }); }
+    catch (e) { throw syncError('network', e.message || 'fetch failed'); }
+    if (res.status === 404) return null;
+    if (!res.ok) throw syncError('http', String(res.status));
+    var txt = (await res.text()).trim();
+    if (!txt || txt === 'null' || txt === '{}' || txt === '""') return null;
+    var env = null; try { env = JSON.parse(txt); } catch (e2) { return null; }
+    if (typeof env === 'string') { try { env = JSON.parse(env); } catch (e3) { return null; } }
+    return validEnvelope(env) ? env : null;
+  }
+  async function gasPut(env) {
+    var url = normBase(sec.sync.gas.url); if (!validHttpUrl(url)) throw syncError('config');
+    var res;
+    try { res = await fetch(url, { method: 'POST', cache: 'no-store', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(env) }); }
+    catch (e) { throw syncError('network', e.message || 'fetch failed'); }
+    if (!res.ok) throw syncError('http', String(res.status));
+    return true;
+  }
+  function restHeaders() {
+    var h = { 'Content-Type': 'application/json' };
+    if (sec.sync.rest.token && sec.sync.rest.token.trim()) h['Authorization'] = 'Bearer ' + sec.sync.rest.token.trim();
+    return h;
+  }
+  async function restFetch() {
+    var url = normBase(sec.sync.rest.url); if (!validHttpUrl(url)) throw syncError('config');
+    var res;
+    try { res = await fetch(url, { method: 'GET', headers: restHeaders(), cache: 'no-store' }); }
+    catch (e) { throw syncError('network', e.message || 'fetch failed'); }
+    if (res.status === 404) return null;
+    if (!res.ok) throw syncError('http', String(res.status));
+    var txt = (await res.text()).trim();
+    if (!txt) return null;
+    var env = null; try { env = JSON.parse(txt); } catch (e2) { return null; }
+    return validEnvelope(env) ? env : null;
+  }
+  async function restPut(env) {
+    var url = normBase(sec.sync.rest.url); if (!validHttpUrl(url)) throw syncError('config');
+    var res;
+    try { res = await fetch(url, { method: 'PUT', headers: restHeaders(), cache: 'no-store', body: JSON.stringify(env) }); }
+    catch (e) { throw syncError('network', e.message || 'fetch failed'); }
+    if (!res.ok) throw syncError('http', String(res.status));
+    return true;
+  }
+  function cloudFetch() { var c = activeConn(); if (c === 'gist') return gistFetch(); if (c === 'gas') return gasFetch(); return restFetch(); }
+  function cloudPut(env) { var c = activeConn(); if (c === 'gist') return gistPut(env); if (c === 'gas') return gasPut(env); return restPut(env); }
+
+  /* ---- sync engine ---- */
+  function canSync() {
+    if (!cryptoOK()) return false;
+    if (!sec || !sec.pass || !secUnlocked || !secSessionPass) return false;
+    return !!sec.sync.enabled;
+  }
+  function localCounts(s) {
+    s = s || state;
+    return { e: (s.events || []).length, t: (s.todos || []).length, d: (s.ddays || []).length };
+  }
+  function fmtSyncTime(ms) {
+    if (!ms) return T.syncNeverShort;
+    var d = new Date(ms);
+    return ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function backupLocalFile() {
+    var payload = { app: 'DeskPlan2027', lang: CFG.backupLang, version: 2, exportedAt: new Date().toISOString(), data: state };
+    var d = new Date(); var stamp = ymd(d).replace(/-/g, '') + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    downloadText('DeskPlan-2027-local-backup-' + stamp + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+  }
+  function applyRemoteState(env, remoteData) {
+    applyingRemote = true;
+    try {
+      state = normalize(remoteData);
+      applyTheme(); syncMemoInputs(true); resetPomo(); renderAll();
+      lastSyncSnap = syncableSnapshot();
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e0) { /* ignore */ }
+      sec.sync.localUpdatedAt = Date.parse(env.updatedAt) || Date.now();
+      sec.sync.lastStatus = 'ok'; sec.sync.lastMsg = T.syncOkPulled; sec.sync.lastSyncAt = new Date().toISOString();
+      saveSec();
+      try { updateFileDirty(); } catch (eF) { /* noop */ }
+    } finally { applyingRemote = false; }
+  }
+  async function doPush(silent) {
+    if (!canSync()) { if (!silent) toast(T.syncErrLocked, 2600); return false; }
+    if (!syncConfigured()) { if (!silent) toast(T.syncErrConfig, 2600); return false; }
+    if (syncBusy) return false;
+    syncBusy = true; renderSyncUI();
+    try {
+      var env = await encryptEnvelope(state, secSessionPass);
+      await cloudPut(env);
+      sec.sync.localUpdatedAt = Date.parse(env.updatedAt) || Date.now();
+      sec.sync.lastStatus = 'ok'; sec.sync.lastMsg = T.syncOkPushed; sec.sync.lastSyncAt = new Date().toISOString();
+      saveSec();
+      if (!silent) toast(T.syncOkPushed, 2600);
+      return true;
+    } catch (e) {
+      sec.sync.lastStatus = 'err'; sec.sync.lastMsg = describeSyncError(e);
+      saveSec();
+      if (!silent) toast(sec.sync.lastMsg, 3600);
+      return false;
+    } finally { syncBusy = false; renderSyncUI(); }
+  }
+  function openConflict(mode, remoteEnv, remoteData) {
+    conflictState = { mode: mode, env: remoteEnv, data: remoteData };
+    var lc = localCounts(state);
+    var rc = remoteData ? localCounts(normalize(remoteData)) : null;
+    var rAt = Date.parse(remoteEnv.updatedAt) || 0, lAt = sec.sync.localUpdatedAt || 0;
+    var newer = rAt > lAt ? 'remote' : (lAt > rAt ? 'local' : 'same');
+    var relTxt = newer === 'remote' ? T.syncRemoteNewer : (newer === 'local' ? T.syncLocalNewer : T.syncSameTime);
+    $('#conflict-text').textContent = relTxt + ' ' + (mode === 'pull' ? T.syncPullWillOverwrite : T.syncPushWillOverwrite);
+    $('#conflict-summary').innerHTML =
+      '<div class="cf-row"><span class="cf-k">' + esc(T.syncLocalSide) + '</span><span class="cf-v">' + esc(fmt(T.syncCountsLine, lc) + ' · ' + fmtSyncTime(lAt)) + '</span></div>' +
+      '<div class="cf-row"><span class="cf-k">' + esc(T.syncCloudSide) + '</span><span class="cf-v">' + esc((rc ? fmt(T.syncCountsLine, rc) : '—') + ' · ' + fmtSyncTime(rAt)) + '</span></div>';
+    var pull = mode === 'pull';
+    $('#cf-backup-pull').hidden = !pull; $('#cf-just-pull').hidden = !pull;
+    $('#cf-backup-push').hidden = pull; $('#cf-just-push').hidden = pull;
+    openModal('conflict-modal');
+  }
+  function closeConflict() { conflictState = null; var m = $('#conflict-modal'); if (m) m.hidden = true; }
+  async function resolveConflict(withBackup, pull) {
+    var cs = conflictState; if (!cs) return;
+    closeConflict();
+    if (withBackup) { backupLocalFile(); toast(T.syncBackupSaved, 2200); }
+    if (pull) {
+      applyRemoteState(cs.env, cs.data);
+      toast(T.syncOkPulled, 2600);
+      renderSyncUI();
+    } else {
+      await doPush(false);
+    }
+  }
+  async function syncNow() {
+    if (!sec.sync.enabled) { toast(T.syncErrLocked, 2600); return; }
+    if (!canSync()) { toast(T.syncErrLocked, 2600); return; }
+    if (!syncConfigured()) { toast(T.syncErrConfig, 2600); return; }
+    if (syncBusy) return;
+    syncBusy = true; renderSyncUI();
+    try {
+      var remote = await cloudFetch();
+      if (!remote) { syncBusy = false; renderSyncUI(); await doPush(false); return; }
+      var remoteData;
+      try { remoteData = await decryptEnvelope(remote, secSessionPass); } catch (de) { throw syncError('crypto'); }
+      var rAt = Date.parse(remote.updatedAt) || 0, lAt = sec.sync.localUpdatedAt || 0;
+      syncBusy = false; renderSyncUI();
+      if (rAt > lAt + 1000) { openConflict('pull', remote, remoteData); return; }
+      if (lAt > rAt + 1000) { await doPush(false); return; }
+      sec.sync.lastStatus = 'ok'; sec.sync.lastMsg = T.syncOkUpToDate; sec.sync.lastSyncAt = new Date().toISOString(); saveSec(); renderSyncUI();
+      toast(T.syncOkUpToDate, 2200);
+    } catch (e) {
+      syncBusy = false;
+      sec.sync.lastStatus = 'err'; sec.sync.lastMsg = describeSyncError(e); saveSec(); renderSyncUI();
+      toast(sec.sync.lastMsg, 3600);
+    }
+  }
+  async function pullNow() {
+    if (!sec.sync.enabled || !canSync()) { toast(T.syncErrLocked, 2600); return; }
+    if (!syncConfigured()) { toast(T.syncErrConfig, 2600); return; }
+    if (syncBusy) return;
+    syncBusy = true; renderSyncUI();
+    try {
+      var remote = await cloudFetch();
+      if (!remote) {
+        syncBusy = false; sec.sync.lastStatus = 'err'; sec.sync.lastMsg = T.syncNoRemote; saveSec(); renderSyncUI();
+        toast(T.syncNoRemote, 3000); return;
+      }
+      var remoteData;
+      try { remoteData = await decryptEnvelope(remote, secSessionPass); } catch (de) { throw syncError('crypto'); }
+      syncBusy = false; renderSyncUI();
+      openConflict('pull', remote, remoteData);
+    } catch (e) {
+      syncBusy = false; sec.sync.lastStatus = 'err'; sec.sync.lastMsg = describeSyncError(e); saveSec(); renderSyncUI(); toast(sec.sync.lastMsg, 3600);
+    }
+  }
+  async function pushNow() {
+    if (!sec.sync.enabled || !canSync()) { toast(T.syncErrLocked, 2600); return; }
+    if (!syncConfigured()) { toast(T.syncErrConfig, 2600); return; }
+    if (syncBusy) return;
+    syncBusy = true; renderSyncUI();
+    try {
+      var remote = await cloudFetch();
+      var rAt = remote ? (Date.parse(remote.updatedAt) || 0) : 0;
+      var lAt = sec.sync.localUpdatedAt || 0;
+      syncBusy = false; renderSyncUI();
+      if (remote && rAt > lAt + 1000) {
+        var rdata = null;
+        try { rdata = await decryptEnvelope(remote, secSessionPass); } catch (de2) { rdata = null; }
+        openConflict('push', remote, rdata); return;
+      }
+      await doPush(false);
+    } catch (e) {
+      syncBusy = false; sec.sync.lastStatus = 'err'; sec.sync.lastMsg = describeSyncError(e); saveSec(); renderSyncUI(); toast(sec.sync.lastMsg, 3600);
+    }
+  }
+  function markLocalDirty() {
+    if (!sec) return;
+    sec.sync.localUpdatedAt = Date.now();
+    saveSec();
+    renderSyncChrome();
+    scheduleAutoSync();
+  }
+  function scheduleAutoSync() {
+    if (!sec || !sec.sync.enabled || !sec.sync.auto) return;
+    if (!sec.pass || !secUnlocked || !secSessionPass) return;
+    if (!syncConfigured()) return;
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(function () { autoSyncTick(); }, 2000);
+  }
+  async function autoSyncTick() {
+    autoSyncTimer = null;
+    if (!canSync() || !syncConfigured() || syncBusy) return;
+    syncBusy = true; renderSyncUI();
+    try {
+      var remote = await cloudFetch();
+      if (remote) {
+        var rAt = Date.parse(remote.updatedAt) || 0, lAt = sec.sync.localUpdatedAt || 0;
+        if (rAt > lAt + 1000) {
+          sec.sync.lastStatus = 'remote'; sec.sync.lastMsg = T.syncRemoteNewer; saveSec();
+          syncBusy = false; renderSyncUI();
+          return;
+        }
+      }
+      syncBusy = false;
+      await doPush(true);
+      renderSyncUI();
+    } catch (e) {
+      syncBusy = false; sec.sync.lastStatus = 'err'; sec.sync.lastMsg = describeSyncError(e); saveSec(); renderSyncUI();
+    }
+  }
+
+  /* ---- lock screen & password actions ---- */
+  function showLockError(msg) {
+    var err = $('#lock-error'); if (err) { err.textContent = msg; err.hidden = false; }
+    var inp = $('#lock-pass'); if (inp) { inp.value = ''; inp.focus(); }
+    var card = $('#lock-screen .lock-card');
+    if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+  }
+  function lockNow() {
+    if (!sec || !sec.pass) return;
+    secUnlocked = false; secSessionPass = null; appLocked = true;
+    clearTimeout(autoSyncTimer); autoSyncTimer = null;
+    if (typeof clearFileSecrets === 'function') clearFileSecrets();
+    $$('.overlay').forEach(function (o) { o.hidden = true; });
+    var ls = $('#lock-screen'); if (ls) ls.hidden = false;
+    renderSyncChrome();
+    setTimeout(function () { try { var inp = $('#lock-pass'); if (inp) { inp.value = ''; inp.focus(); } } catch (e) { /* noop */ } }, 30);
+  }
+  function hideLockScreen() { appLocked = false; var ls = $('#lock-screen'); if (ls) ls.hidden = true; }
+  async function appUnlock() {
+    var inp = $('#lock-pass'), err = $('#lock-error');
+    var pw = inp ? inp.value : '';
+    if (err) { err.hidden = true; err.textContent = ''; }
+    if (!pw) { showLockError(T.passWrong); return; }
+    try {
+      var ok = await verifyPass(pw);
+      if (!ok) { showLockError(T.passWrong); return; }
+      secSessionPass = pw; secUnlocked = true; hideLockScreen();
+      toast(T.lockUnlocked, 1800);
+      renderSyncChrome();
+      scheduleAutoSync();
+    } catch (e) { showLockError(T.syncErrGeneric); }
+  }
+  async function doPassSet() {
+    var errEl = $('#sync-pw-err');
+    function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
+    var p1 = ($('#sync-pw-new') || {}).value || '', p2 = ($('#sync-pw-confirm') || {}).value || '';
+    if (p1.length < 4) return fail(T.passTooShort);
+    if (p1 !== p2) return fail(T.passMismatch);
+    if (!cryptoOK()) return fail(T.syncErrNoCrypto);
+    try {
+      sec.pass = await makePassRecord(p1);
+      secUnlocked = true; secSessionPass = p1; syncForm = '';
+      saveSec(); renderSyncUI(); toast(T.passSetOk, 2200);
+    } catch (e) { fail(T.syncErrGeneric); }
+  }
+  async function doSyncUnlock() {
+    var errEl = $('#sync-pw-err'); var inp = $('#sync-pw-unlock');
+    var pw = inp ? inp.value : '';
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    if (!pw) { if (errEl) { errEl.textContent = T.passWrong; errEl.hidden = false; } return; }
+    try {
+      var ok = await verifyPass(pw);
+      if (!ok) { if (errEl) { errEl.textContent = T.passWrong; errEl.hidden = false; } if (inp) { inp.value = ''; inp.focus(); } return; }
+      secUnlocked = true; secSessionPass = pw;
+      renderSyncUI(); scheduleAutoSync();
+      toast(T.passUnlockOk, 1800);
+    } catch (e) { if (errEl) { errEl.textContent = T.syncErrGeneric; errEl.hidden = false; } }
+  }
+  async function doPassChange() {
+    var errEl = $('#sync-pw-err');
+    function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
+    var cur = ($('#sync-pw-cur') || {}).value || '', p1 = ($('#sync-pw-new') || {}).value || '', p2 = ($('#sync-pw-confirm') || {}).value || '';
+    if (!cur) return fail(T.passWrong);
+    var ok = false; try { ok = await verifyPass(cur); } catch (e) { return fail(T.syncErrGeneric); }
+    if (!ok) return fail(T.passWrong);
+    if (p1.length < 4) return fail(T.passTooShort);
+    if (p1 !== p2) return fail(T.passMismatch);
+    try {
+      sec.pass = await makePassRecord(p1); secSessionPass = p1; secUnlocked = true; syncForm = '';
+      if (typeof clearFileSecrets === 'function') clearFileSecrets();
+      saveSec(); renderSyncUI(); toast(T.passChanged, 2200);
+    } catch (e) { fail(T.syncErrGeneric); }
+  }
+  async function doPassRemove() {
+    var errEl = $('#sync-pw-err');
+    function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
+    var cur = ($('#sync-pw-cur-rm') || {}).value || '';
+    if (!cur) return fail(T.passWrong);
+    var ok = false; try { ok = await verifyPass(cur); } catch (e) { return fail(T.syncErrGeneric); }
+    if (!ok) return fail(T.passWrong);
+    sec.pass = null; sec.appLock = false; sec.sync.enabled = false;
+    sec.sync.lastStatus = ''; sec.sync.lastMsg = ''; secUnlocked = false; secSessionPass = null; syncForm = '';
+    clearTimeout(autoSyncTimer); autoSyncTimer = null;
+    if (typeof clearFileSecrets === 'function') clearFileSecrets();
+    saveSec(); renderSyncUI(); toast(T.passRemoved, 2600);
+  }
+
+  /* ---- v2 UI HTML ---- */
+  function syncModalHTML() {
+    return [
+      '<div class="overlay" id="sync-modal" hidden><div class="modal wide sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-title">',
+      '  <div class="modal-h">' + icon('cloud') + '<span class="modal-title" id="sync-title">' + esc(T.syncTitle) + '</span><span class="sync-badge off" id="sync-badge"></span><button type="button" class="icon-btn" data-action="modal-close" aria-label="' + esc(T.close) + '">' + icon('x') + '</button></div>',
+      '  <div id="sync-body"></div>',
+      '  <div class="sync-note">' + icon('lock', 'icon-sm') + '<span>' + esc(T.syncEncNote) + '</span></div>',
+      '  <div class="modal-f"><span class="set-hint">' + esc(T.syncHintFooter) + '</span><span class="grow"></span><button type="button" class="mbtn ghost" data-action="modal-close">' + esc(T.close) + '</button></div>',
+      '</div></div>'
+    ].join('\n');
+  }
+  function conflictModalHTML() {
+    return [
+      '<div class="overlay" id="conflict-modal" hidden><div class="modal conflict-modal" role="dialog" aria-modal="true" aria-labelledby="conflict-title">',
+      '  <div class="modal-h">' + icon('refresh') + '<span class="modal-title" id="conflict-title">' + esc(T.syncConflictTitle) + '</span><button type="button" class="icon-btn" data-action="cf-cancel" aria-label="' + esc(T.close) + '">' + icon('x') + '</button></div>',
+      '  <p class="confirm-text" id="conflict-text"></p>',
+      '  <div class="cf-summary" id="conflict-summary"></div>',
+      '  <div class="modal-f wrap">',
+      '    <button type="button" class="mbtn ghost" data-action="cf-cancel">' + esc(T.cancel) + '</button><span class="grow"></span>',
+      '    <button type="button" class="mbtn ghost" id="cf-backup-pull" data-action="cf-backup-pull">' + icon('save') + esc(T.syncBackupPull) + '</button>',
+      '    <button type="button" class="mbtn pri" id="cf-just-pull" data-action="cf-just-pull">' + esc(T.syncJustPull) + '</button>',
+      '    <button type="button" class="mbtn ghost" id="cf-backup-push" data-action="cf-backup-push">' + icon('save') + esc(T.syncBackupPush) + '</button>',
+      '    <button type="button" class="mbtn pri" id="cf-just-push" data-action="cf-just-push">' + esc(T.syncJustPush) + '</button>',
+      '  </div>',
+      '</div></div>'
+    ].join('\n');
+  }
+  function lockScreenHTML() {
+    return [
+      '<div class="lock-screen" id="lock-screen" hidden role="dialog" aria-modal="true" aria-labelledby="lock-title">',
+      '  <div class="lock-card">',
+      '    <div class="lock-mark">' + icon('lock') + '</div>',
+      '    <div class="lock-brand">DeskPlan <em>2027</em></div>',
+      '    <div class="lock-title" id="lock-title">' + esc(T.lockScreenTitle) + '</div>',
+      '    <p class="lock-desc">' + esc(T.lockScreenDesc) + '</p>',
+      '    <div class="lock-form"><input id="lock-pass" class="inp" type="password" autocomplete="current-password" maxlength="128" placeholder="' + esc(T.passCurPh) + '" aria-label="' + esc(T.passCurLbl) + '"><button type="button" class="mbtn pri" id="lock-unlock-btn" data-action="lock-unlock">' + icon('lock') + esc(T.lockUnlockBtn) + '</button></div>',
+      '    <div class="form-err" id="lock-error" hidden></div>',
+      '    <p class="lock-forgot">' + esc(T.lockForgot) + '</p>',
+      '  </div>',
+      '</div>'
+    ].join('\n');
+  }
+  function syncStatusHTML() {
+    var s = sec.sync;
+    var st = s.lastStatus;
+    var cls = st === 'ok' ? 'ok' : (st === 'err' ? 'err' : (st === 'remote' ? 'warn' : ''));
+    var label = st === 'ok' ? T.syncStatusOk : (st === 'err' ? T.syncStatusErr : (st === 'remote' ? T.syncStatusRemote : (s.enabled ? (sec.pass && !secUnlocked ? T.syncLockedShort : T.syncStatusIdle) : T.syncStatusOff)));
+    var last = s.lastSyncAt ? fmt(T.syncLastAt, { time: fmtSyncTime(Date.parse(s.lastSyncAt)) }) : T.syncNever;
+    return '<span class="sync-state ' + cls + '">' + esc(label) + '</span><span class="sync-last">' + esc(last) + '</span>' + (s.lastMsg ? '<span class="sync-msg ' + cls + '">' + esc(s.lastMsg) + '</span>' : '');
+  }
+  function renderSyncChrome() {
+    if (!sec) return;
+    var btn = $('#btn-sync');
+    if (btn) {
+      btn.classList.toggle('on', !!sec.sync.enabled);
+      btn.classList.toggle('st-ok', !!(sec.sync.enabled && sec.sync.lastStatus === 'ok'));
+      btn.classList.toggle('st-err', !!(sec.sync.enabled && sec.sync.lastStatus === 'err'));
+      var stTxt = sec.sync.enabled ? (sec.sync.lastStatus === 'ok' ? T.syncStatusOk : (sec.sync.lastStatus === 'err' ? T.syncStatusErr : (sec.sync.lastStatus === 'remote' ? T.syncStatusRemote : (sec.pass && !secUnlocked ? T.syncLockedShort : T.syncStatusIdle)))) : T.syncStatusOff;
+      btn.title = T.syncTitle + ' · ' + stTxt; btn.setAttribute('aria-label', btn.title);
+    }
+    var lk = $('#btn-lock'); if (lk) lk.hidden = !(sec.pass && sec.appLock);
+    var bd = $('#sync-badge');
+    if (bd) {
+      var off = !sec.sync.enabled;
+      var bcls = off ? 'off' : (sec.sync.lastStatus === 'err' ? 'err' : (sec.sync.lastStatus === 'ok' ? 'ok' : (sec.sync.lastStatus === 'remote' ? 'warn' : 'idle')));
+      var btxt = off ? T.syncStatusOff : (sec.sync.lastStatus === 'err' ? T.syncStatusErr : (sec.sync.lastStatus === 'ok' ? T.syncStatusOk : (sec.sync.lastStatus === 'remote' ? T.syncStatusRemote : (sec.pass && !secUnlocked ? T.syncLockedShort : T.syncStatusIdle))));
+      bd.className = 'sync-badge ' + bcls; bd.textContent = btxt;
+    }
+  }
+  function renderSyncUI() {
+    renderSyncChrome();
+    var m = document.getElementById('sync-modal');
+    if (m && !m.hidden) renderSyncModal();
+  }
+  function renderSyncModal() {
+    var body = $('#sync-body'); if (!body || !sec) return;
+    var hasPass = !!sec.pass;
+    var locked = hasPass && !secUnlocked;
+    var h = [];
+
+    /* ---- password section ---- */
+    h.push('<div class="set-sec sync-sec" id="sync-pass-sec">');
+    h.push('  <div class="set-h">' + icon('key', 'icon-sm') + esc(T.passSectionTitle) + '</div>');
+    if (!hasPass) {
+      h.push('  <p class="set-desc">' + esc(T.passSetDesc) + '</p>');
+      h.push('  <div class="frow c2">');
+      h.push('    <div class="field"><label class="fl" for="sync-pw-new">' + esc(T.passNewLbl) + '</label><input id="sync-pw-new" class="inp" type="password" autocomplete="new-password" maxlength="128"></div>');
+      h.push('    <div class="field"><label class="fl" for="sync-pw-confirm">' + esc(T.passConfirmLbl) + '</label><input id="sync-pw-confirm" class="inp" type="password" autocomplete="new-password" maxlength="128"></div>');
+      h.push('  </div>');
+      h.push('  <div class="form-err" id="sync-pw-err" hidden></div>');
+      h.push('  <div class="sync-row"><span class="set-hint">' + esc(T.passIterHint) + '</span><span class="grow"></span><button type="button" class="mbtn pri" data-action="sync-pass-set">' + icon('lock') + esc(T.passSetBtn) + '</button></div>');
+    } else if (locked) {
+      h.push('  <p class="set-desc"><span class="sync-lock-pill">' + icon('lock', 'icon-sm') + esc(T.passSetStatus) + '</span> ' + esc(T.passUnlockDesc) + '</p>');
+      h.push('  <div class="sync-row"><input id="sync-pw-unlock" class="inp" type="password" autocomplete="current-password" maxlength="128" placeholder="' + esc(T.passCurPh) + '" aria-label="' + esc(T.passCurLbl) + '"><button type="button" class="mbtn pri" data-action="sync-unlock">' + icon('lock') + esc(T.passUnlockBtn) + '</button></div>');
+      h.push('  <div class="form-err" id="sync-pw-err" hidden></div>');
+    } else {
+      h.push('  <p class="set-desc"><span class="sync-lock-pill ok">' + icon('check', 'icon-sm') + esc(T.passSetStatus) + '</span> ' + esc(T.passUnlockedDesc) + '</p>');
+      if (syncForm === 'change') {
+        h.push('  <div class="frow c3 sync-subform">');
+        h.push('    <div class="field"><label class="fl" for="sync-pw-cur">' + esc(T.passCurLbl) + '</label><input id="sync-pw-cur" class="inp" type="password" autocomplete="current-password" maxlength="128"></div>');
+        h.push('    <div class="field"><label class="fl" for="sync-pw-new">' + esc(T.passNewLbl) + '</label><input id="sync-pw-new" class="inp" type="password" autocomplete="new-password" maxlength="128"></div>');
+        h.push('    <div class="field"><label class="fl" for="sync-pw-confirm">' + esc(T.passConfirmLbl) + '</label><input id="sync-pw-confirm" class="inp" type="password" autocomplete="new-password" maxlength="128"></div>');
+        h.push('  </div>');
+        h.push('  <div class="form-err" id="sync-pw-err" hidden></div>');
+        h.push('  <div class="sync-row"><span class="grow"></span><button type="button" class="mbtn ghost" data-action="sync-pass-change">' + esc(T.cancel) + '</button><button type="button" class="mbtn pri" data-action="sync-pass-change-save">' + esc(T.passChangeSaveBtn) + '</button></div>');
+      } else if (syncForm === 'remove') {
+        h.push('  <p class="set-desc sync-warn">' + esc(T.passRemoveDesc) + '</p>');
+        h.push('  <div class="sync-row"><input id="sync-pw-cur-rm" class="inp" type="password" autocomplete="current-password" maxlength="128" placeholder="' + esc(T.passCurPh) + '" aria-label="' + esc(T.passCurLbl) + '"><button type="button" class="mbtn ghost" data-action="sync-pass-remove">' + esc(T.cancel) + '</button><button type="button" class="mbtn danger" data-action="sync-pass-remove-save">' + icon('trash') + esc(T.passRemoveSaveBtn) + '</button></div>');
+        h.push('  <div class="form-err" id="sync-pw-err" hidden></div>');
+      } else {
+        h.push('  <div class="sync-row"><span class="grow"></span><button type="button" class="mbtn ghost" data-action="sync-pass-change">' + icon('key') + esc(T.passChangeBtn) + '</button><button type="button" class="mbtn ghost danger-t" data-action="sync-pass-remove">' + esc(T.passRemoveBtn) + '</button></div>');
+      }
+    }
+    h.push('</div>');
+
+    /* ---- app lock section ---- */
+    var lockDis = (!hasPass || !secUnlocked);
+    h.push('<div class="set-sec sync-sec" id="sync-applock-sec">');
+    h.push('  <div class="set-h">' + icon('lock', 'icon-sm') + esc(T.appLockSection) + '</div>');
+    h.push('  <div class="sync-row wrap"><label class="chk-line sync-toggle' + (lockDis ? ' is-disabled' : '') + '"><input type="checkbox" id="sync-applock"' + (sec.appLock ? ' checked' : '') + (lockDis ? ' disabled' : '') + '><span>' + esc(T.appLockToggle) + '</span></label><span class="grow"></span><button type="button" class="mbtn ghost" id="btn-locknow-modal" data-action="lock-now"' + (hasPass && secUnlocked ? '' : ' disabled') + '>' + icon('lock') + esc(T.lockNowBtn) + '</button></div>');
+    h.push('  <p class="set-desc" style="margin:6px 0 0">' + esc(!hasPass ? T.passNeededForLock : T.appLockDesc) + '</p>');
+    h.push('</div>');
+
+    /* ---- cloud sync section ---- */
+    var sDis = locked || !sec.sync.enabled || syncBusy || !sec.pass;
+    var inputDis = locked ? ' disabled' : '';
+    var lockAny = locked || !hasPass;
+    h.push('<div class="set-sec sync-sec" id="sync-cloud-sec">');
+    h.push('  <div class="set-h">' + icon('cloud', 'icon-sm') + esc(T.cloudSection) + '</div>');
+    if (lockAny) h.push('  <div class="sync-locked-note">' + icon('lock', 'icon-sm') + '<span>' + esc(!hasPass ? T.syncLockedNoteNoPass : T.syncLockedNote) + '</span></div>');
+    h.push('  <div class="sync-row wrap"><label class="chk-line sync-toggle' + (lockAny ? ' is-disabled' : '') + '"><input type="checkbox" id="sync-enabled"' + (sec.sync.enabled ? ' checked' : '') + (lockAny ? ' disabled' : '') + '><span>' + esc(T.syncCloudOn) + '</span></label><span class="grow"></span><label class="chk-line sync-toggle small' + (lockAny ? ' is-disabled' : '') + '"><input type="checkbox" id="sync-auto"' + (sec.sync.auto ? ' checked' : '') + (lockAny ? ' disabled' : '') + '><span>' + esc(T.syncAuto) + '</span></label></div>');
+    h.push('  <p class="set-desc">' + esc(T.syncCloudDesc) + '</p>');
+    var c = activeConn();
+    h.push('  <div class="conn-tabs" role="tablist">');
+    h.push('    <button type="button" class="conn-tab' + (c === 'gist' ? ' active' : '') + '" data-action="sync-conn" data-conn="gist"' + inputDis + '>' + esc(T.connGist) + '</button>');
+    h.push('    <button type="button" class="conn-tab' + (c === 'gas' ? ' active' : '') + '" data-action="sync-conn" data-conn="gas"' + inputDis + '>' + esc(T.connGas) + '</button>');
+    h.push('    <button type="button" class="conn-tab' + (c === 'rest' ? ' active' : '') + '" data-action="sync-conn" data-conn="rest"' + inputDis + '>' + esc(T.connRest) + '</button>');
+    h.push('  </div>');
+    if (c === 'gist') {
+      h.push('  <div class="field"><label class="fl" for="sync-gist-token">' + esc(T.gistTokenLbl) + '</label><input id="sync-gist-token" class="inp" type="password" autocomplete="off" spellcheck="false" value="' + esc(sec.sync.gist.token) + '" placeholder="ghp_…"' + inputDis + '></div>');
+      h.push('  <div class="field"><label class="fl" for="sync-gist-id">' + esc(T.gistIdLbl) + '</label><input id="sync-gist-id" class="inp" type="text" autocomplete="off" spellcheck="false" value="' + esc(sec.sync.gist.gistId) + '" placeholder="' + esc(T.gistIdPh) + '"' + inputDis + '></div>');
+      h.push('  <p class="conn-hint">' + esc(T.gistHint) + '</p>');
+    } else if (c === 'gas') {
+      h.push('  <div class="field"><label class="fl" for="sync-gas-url">' + esc(T.gasUrlLbl) + '</label><input id="sync-gas-url" class="inp" type="url" autocomplete="off" spellcheck="false" value="' + esc(sec.sync.gas.url) + '" placeholder="https://script.google.com/macros/s/…/exec"' + inputDis + '></div>');
+      h.push('  <p class="conn-hint">' + esc(T.gasHint) + '</p>');
+    } else {
+      h.push('  <div class="field"><label class="fl" for="sync-rest-url">' + esc(T.restUrlLbl) + '</label><input id="sync-rest-url" class="inp" type="url" autocomplete="off" spellcheck="false" value="' + esc(sec.sync.rest.url) + '" placeholder="https://your-server.example/deskplan.json"' + inputDis + '></div>');
+      h.push('  <div class="field"><label class="fl" for="sync-rest-token">' + esc(T.restTokenLbl) + '</label><input id="sync-rest-token" class="inp" type="password" autocomplete="off" spellcheck="false" value="' + esc(sec.sync.rest.token) + '" placeholder="' + esc(T.restTokenPh) + '"' + inputDis + '></div>');
+      h.push('  <p class="conn-hint">' + esc(T.restHint) + '</p>');
+    }
+    var btnsDis = (sDis || !syncConfigured()) ? ' disabled' : '';
+    h.push('  <div class="sync-actions">');
+    h.push('    <button type="button" class="mbtn pri" id="sync-now-btn" data-action="sync-now"' + btnsDis + '>' + icon('refresh') + esc(syncBusy ? T.syncBusy : T.syncNow) + '</button>');
+    h.push('    <button type="button" class="mbtn ghost" id="sync-push-btn" data-action="sync-push"' + btnsDis + '>' + icon('upload') + esc(T.syncPush) + '</button>');
+    h.push('    <button type="button" class="mbtn ghost" id="sync-pull-btn" data-action="sync-pull"' + btnsDis + '>' + icon('download') + esc(T.syncPull) + '</button>');
+    h.push('  </div>');
+    h.push('  <div class="sync-status" id="sync-status-line">' + syncStatusHTML() + '</div>');
+    h.push('</div>');
+
+    body.innerHTML = h.join('\n');
+  }
+  function openSyncModal() {
+    syncForm = '';
+    renderSyncModal();
+    openModal('sync-modal');
+    renderSyncChrome();
+  }
+  function initSecurity() {
+    sec = loadSec();
+    secUnlocked = false; secSessionPass = null; appLocked = false; applyingRemote = false; syncForm = '';
+    if (sec.pass && sec.appLock) lockNow(); else hideLockScreen();
+    renderSyncChrome();
+  }
+
+  /* ============================== v2.1: direct file open / save (.json & encrypted .deskplan) ============================== */
+  var fileHandle = null;
+  var fileLinked = false;
+  var fileName = '';
+  var fileFormat = 'deskplan';
+  var fileDirty = false;
+  var fileSavedSnap = null;
+  var fileAutoSave = false;
+  var fileAutoTimer = null;
+  var fileBusy = false;
+  var fileSessionPass = null;
+  var pendingOpenFile = null; // { name, env, handle } — waits for a .deskplan password
+  var applyingFile = false;
+
+  function fsaSupported() {
+    return typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function';
+  }
+  function currentFilePass() {
+    if (sec && sec.pass && secUnlocked && secSessionPass) return secSessionPass;
+    if (fileSessionPass) return fileSessionPass;
+    return '';
+  }
+  function clearPwInputs() {
+    var a = $('#file-pw'); if (a) a.value = '';
+    var b = $('#file-pw2'); if (b) b.value = '';
+  }
+  function clearFileSecrets() {
+    fileSessionPass = null;
+    pendingOpenFile = null;
+    clearTimeout(fileAutoTimer); fileAutoTimer = null;
+    clearPwInputs();
+    var row = $('#file-pw-row');
+    if (row) renderFileUI();
+  }
+  function resetFileTransient() {
+    pendingOpenFile = null;
+    clearPwInputs();
+    setFileMsg('', '');
+  }
+  function setFileMsg(text, kind) {
+    var el = $('#file-msg'); if (!el) return;
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.textContent = text; el.hidden = false;
+    el.className = 'file-msg ' + (kind === 'ok' ? 'ok' : 'err');
+  }
+  function focusFilePw() {
+    setTimeout(function () { try { var el = $('#file-pw'); if (el && el.offsetParent !== null) el.focus(); } catch (e) { /* noop */ } }, 30);
+  }
+  function fileStateInfo() {
+    if (!fileName) return { text: T.fileStateUnlinked, cls: 'unlinked' };
+    if (fileDirty) return { text: T.fileStateDirty, cls: 'dirty' };
+    if (fileHandle) return { text: T.fileStateSaved, cls: 'saved' };
+    return { text: T.fileStateDownloaded, cls: 'saved' };
+  }
+  function renderFileUI() {
+    var pill = $('#file-pill');
+    if (pill) {
+      if (!fileName) { pill.hidden = true; }
+      else {
+        pill.hidden = false;
+        var st = fileStateInfo();
+        var nm = $('#file-pill-name'); if (nm) nm.textContent = fileName;
+        var ste = $('#file-pill-state'); if (ste) { ste.textContent = st.text; ste.className = 'file-pill-state ' + st.cls; }
+        pill.classList.toggle('dirty', st.cls === 'dirty');
+        pill.classList.toggle('saved', st.cls === 'saved');
+        pill.title = (T.filePillTitle || '') + ' · ' + fileName + ' · ' + st.text;
+        pill.setAttribute('aria-label', pill.title);
+      }
+    }
+    var ln = $('#file-linked-name'); if (ln) ln.textContent = fileName || T.fileLinkedNone;
+    var ls = $('#file-linked-sub'); if (ls) ls.textContent = fileName ? (fileHandle ? T.fileLinkedSub : T.fileLinkedSubFallback) : T.fileLinkedSubNone;
+    var mp = $('#file-modal-pill'); if (mp) { var st2 = fileStateInfo(); mp.textContent = st2.text; mp.className = 'file-modal-pill ' + st2.cls; }
+    var badge = $('#file-fsa-badge');
+    if (badge) { badge.textContent = fsaSupported() ? T.fileModeFsa : T.fileModeFallback; badge.className = 'file-fsa-badge ' + (fsaSupported() ? 'fsa' : 'dl'); }
+    $$('.fmt-btn').forEach(function (b) {
+      var on = b.getAttribute('data-format') === fileFormat;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var h = $('#file-hint'); if (h) h.textContent = fsaSupported() ? T.fileHintFsa : T.fileFallbackHint;
+    var au = $('#file-autosave'); if (au) { au.checked = fileAutoSave; au.disabled = !fsaSupported(); }
+    var row = $('#file-pw-row');
+    if (row) {
+      var pending = !!pendingOpenFile;
+      var pv = currentFilePass();
+      var need = pending || (fileFormat === 'deskplan' && !pv);
+      row.hidden = !need;
+      var pw2w = $('#file-pw2-wrap'); if (pw2w) pw2w.hidden = pending || !!pv;
+      var ub = $('#btn-file-unlock'); if (ub) ub.hidden = !pending;
+      var note = $('#file-pw-note');
+      if (note) { note.hidden = !need; note.textContent = pv ? T.filePwNoteUsing : T.filePwNote; }
+    }
+  }
+  function openFileModal() {
+    var bk = $('#bk-msg'); if (bk) bk.hidden = true;
+    var st = $('#bk-storage'); if (st) st.textContent = fmt(T.storageInfo, { key: KEY });
+    setFileMsg('', '');
+    renderFileUI();
+    openModal('backup-modal');
+  }
+  function updateFileDirty() {
+    if (applyingFile) return;
+    if (!fileName) return;
+    var snap = syncableSnapshot();
+    if (fileSavedSnap === null) fileSavedSnap = snap;
+    var d = snap !== fileSavedSnap;
+    if (d !== fileDirty) { fileDirty = d; renderFileUI(); }
+    if (fileDirty && fileAutoSave) scheduleAutoFileSave();
+  }
+  function scheduleAutoFileSave() {
+    if (!fileAutoSave || !fileHandle || !fileDirty || fileBusy) return;
+    clearTimeout(fileAutoTimer);
+    fileAutoTimer = setTimeout(function () { fileAutoTimer = null; autoFileSaveTick(); }, 700);
+  }
+  async function autoFileSaveTick() {
+    if (!fileAutoSave || !fileHandle || !fileDirty || fileBusy) return;
+    await performFileWrite(fileHandle, fileName, fileFormat, { auto: true });
+  }
+  function suggestFileName(fmtName) {
+    var ext = fmtName === 'deskplan' ? '.deskplan' : '.json';
+    if (fileName) {
+      var base = fileName.replace(/\.(deskplan|json)$/i, '');
+      if (base) return base + ext;
+    }
+    return 'DeskPlan-2027-' + todayStr().replace(/-/g, '') + ext;
+  }
+  function ensureSavePassword(fmtName) {
+    if (fmtName !== 'deskplan') return { ok: true, password: null };
+    if (!cryptoOK()) { setFileMsg(T.syncErrNoCrypto, 'err'); return { ok: false }; }
+    var pv = currentFilePass();
+    if (pv) return { ok: true, password: pv };
+    var typed = ($('#file-pw') || {}).value || '';
+    var typed2 = ($('#file-pw2') || {}).value || '';
+    if (!typed) { setFileMsg(T.fileMsgNeedPw, 'err'); renderFileUI(); focusFilePw(); return { ok: false }; }
+    if (typed.length < 4) { setFileMsg(T.passTooShort, 'err'); return { ok: false }; }
+    var pw2w = $('#file-pw2-wrap');
+    if (pw2w && !pw2w.hidden && typed !== typed2) { setFileMsg(T.passMismatch, 'err'); return { ok: false }; }
+    return { ok: true, password: typed };
+  }
+  async function ensureWritePerm(h) {
+    try {
+      if (h && typeof h.queryPermission === 'function') {
+        var s = await h.queryPermission({ mode: 'readwrite' });
+        if (s === 'granted') return true;
+      }
+      if (h && typeof h.requestPermission === 'function') {
+        var s2 = await h.requestPermission({ mode: 'readwrite' });
+        return s2 === 'granted';
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+  function buildPlainPayload() {
+    return JSON.stringify({ app: 'DeskPlan2027', lang: CFG.backupLang, version: 2, exportedAt: new Date().toISOString(), data: state }, null, 2);
+  }
+  async function buildEncryptedFileText(password) {
+    var salt = window.crypto.getRandomValues(new Uint8Array(16));
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    var key = await aesKey(password, b64enc(salt));
+    var ct = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, te(JSON.stringify(state)));
+    return JSON.stringify({ v: 2, app: 'deskplan2027', format: 'encrypted-file', lang: CFG.backupLang, updatedAt: new Date().toISOString(), salt: b64enc(salt), iv: b64enc(iv), ct: b64enc(ct) }, null, 2);
+  }
+  async function performFileWrite(handle, name, fmtName, opts) {
+    opts = opts || {};
+    if (fileBusy) return false;
+    var passInfo = ensureSavePassword(fmtName);
+    if (!passInfo.ok) return false;
+    fileBusy = true;
+    try {
+      var content = fmtName === 'deskplan' ? await buildEncryptedFileText(passInfo.password) : buildPlainPayload();
+      if (handle) {
+        var allowed = await ensureWritePerm(handle);
+        if (!allowed) { setFileMsg(T.fileMsgPermission, 'err'); toast(T.fileMsgPermission, 3000); return false; }
+        var w = await handle.createWritable();
+        try { await w.write(content); } finally { await w.close(); }
+      } else {
+        downloadText(name, content, 'application/json;charset=utf-8');
+      }
+      if (!currentFilePass()) fileSessionPass = passInfo.password;
+      clearPwInputs();
+      fileHandle = handle || null;
+      fileLinked = !!handle;
+      fileName = name;
+      fileFormat = fmtName === 'json' ? 'json' : 'deskplan';
+      fileSavedSnap = syncableSnapshot();
+      fileDirty = false;
+      clearTimeout(fileAutoTimer); fileAutoTimer = null;
+      renderFileUI();
+      setFileMsg(handle ? fmt(T.fileMsgSavedOk, { name: name }) : fmt(T.fileToastSavedDl, { name: name }), 'ok');
+      toast(handle ? (opts.auto ? fmt(T.fileToastAutosaved, { name: name }) : fmt(T.fileToastSavedTo, { name: name })) : fmt(T.fileToastSavedDl, { name: name }), 2400);
+      return true;
+    } catch (e) {
+      var extra = e && e.message ? ' ' + e.message : '';
+      setFileMsg(T.fileMsgErr + extra, 'err');
+      toast(T.fileMsgErr, 2600);
+      return false;
+    } finally { fileBusy = false; renderFileUI(); }
+  }
+  async function doFileSave() {
+    if (appLocked || fileBusy) return;
+    if (fileHandle && fileName) await performFileWrite(fileHandle, fileName, fileFormat, {});
+    else await doFileSaveAs();
+  }
+  async function doFileSaveAs() {
+    if (appLocked || fileBusy) return;
+    var fmtName = fileFormat === 'json' ? 'json' : 'deskplan';
+    if (fmtName === 'deskplan') {
+      var pre = ensureSavePassword(fmtName);
+      if (!pre.ok) return;
+    }
+    var suggested = suggestFileName(fmtName);
+    if (fsaSupported()) {
+      try {
+        var opts = { suggestedName: suggested, types: fmtName === 'deskplan'
+          ? [{ description: 'DeskPlan 2027 encrypted file', accept: { 'application/octet-stream': ['.deskplan'] } }]
+          : [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] };
+        var handle = await window.showSaveFilePicker(opts);
+        if (!handle) return;
+        var name = handle.name || suggested;
+        var finalFmt = /\.deskplan$/i.test(name) ? 'deskplan' : (/\.json$/i.test(name) ? 'json' : fmtName);
+        if (finalFmt !== fmtName) {
+          fmtName = finalFmt;
+          fileFormat = fmtName;
+          if (fmtName === 'deskplan') { var pre2 = ensureSavePassword(fmtName); if (!pre2.ok) return; }
+        }
+        await performFileWrite(handle, name, fmtName, {});
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || e.code === 20)) return;
+        setFileMsg(T.fileMsgErr + (e && e.message ? ' ' + e.message : ''), 'err');
+        await performFileWrite(null, suggested, fmtName, {});
+      }
+    } else {
+      await performFileWrite(null, suggested, fmtName, {});
+    }
+  }
+  async function doFileOpen() {
+    if (appLocked || fileBusy) return;
+    if (pendingOpenFile) { await tryDecryptPending(); return; }
+    if (fsaSupported()) {
+      try {
+        var handles = await window.showOpenFilePicker({
+          multiple: false,
+          types: [{ description: 'DeskPlan 2027 (.deskplan, .json)', accept: { 'application/json': ['.json'], 'application/octet-stream': ['.deskplan'] } }]
+        });
+        var h = handles && handles[0];
+        if (!h) return;
+        var f = await h.getFile();
+        var text = await f.text();
+        await handleFileOpenedText(h.name || f.name || '', text, h);
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || e.code === 20)) return;
+        setFileMsg(T.fileMsgErr + (e && e.message ? ' ' + e.message : ''), 'err');
+        var inpF = $('#file-open-input'); if (inpF) { inpF.value = ''; inpF.click(); }
+      }
+    } else {
+      var inp = $('#file-open-input'); if (inp) { inp.value = ''; inp.click(); }
+    }
+  }
+  async function handleFileOpenedText(name, text, handle) {
+    setFileMsg('', '');
+    pendingOpenFile = null;
+    var obj;
+    try { obj = JSON.parse(text); } catch (e) { setFileMsg(T.fileMsgBadFile, 'err'); return false; }
+    if (!isObj(obj)) { setFileMsg(T.fileMsgBadFile, 'err'); return false; }
+    if (obj.format === 'encrypted-file' || obj.app === 'deskplan2027') {
+      return await openEncryptedObject(name, obj, handle);
+    }
+    if (obj.app !== 'DeskPlan2027') { setFileMsg(T.errWrongApp, 'err'); return false; }
+    if (obj.lang !== CFG.backupLang) { setFileMsg(T.errWrongLang, 'err'); return false; }
+    if (!validBackupData(obj.data)) { setFileMsg(T.errBadSchema, 'err'); return false; }
+    applyOpenedData(obj.data, name, handle, 'json');
+    setFileMsg(fmt(T.fileMsgOpenedOk, { name: name, n: state.events.length }), 'ok');
+    toast(fmt(T.fileToastOpened, { name: name }));
+    return true;
+  }
+  async function openEncryptedObject(name, env, handle) {
+    if (!isObj(env) || env.app !== 'deskplan2027' || env.format !== 'encrypted-file' || env.v !== 2) { setFileMsg(T.fileMsgCorrupt, 'err'); return false; }
+    if (typeof env.lang !== 'string') { setFileMsg(T.fileMsgCorrupt, 'err'); return false; }
+    if (env.lang !== CFG.backupLang) { setFileMsg(T.errWrongLang, 'err'); return false; }
+    if (typeof env.salt !== 'string' || typeof env.iv !== 'string' || typeof env.ct !== 'string' || typeof env.updatedAt !== 'string') { setFileMsg(T.fileMsgCorrupt, 'err'); return false; }
+    var saltB, ivB, ctB;
+    try { saltB = b64dec(env.salt); ivB = b64dec(env.iv); ctB = b64dec(env.ct); } catch (e0) { setFileMsg(T.fileMsgCorrupt, 'err'); return false; }
+    if (saltB.length !== 16 || ivB.length !== 12 || ctB.length < 17) { setFileMsg(T.fileMsgCorrupt, 'err'); return false; }
+    if (!cryptoOK()) { setFileMsg(T.syncErrNoCrypto, 'err'); return false; }
+    var typed = ($('#file-pw') || {}).value || '';
+    var cands = [];
+    if (typed) cands.push(typed);
+    var cur = currentFilePass();
+    if (cur && cands.indexOf(cur) < 0) cands.push(cur);
+    var data = null;
+    for (var i = 0; i < cands.length; i++) {
+      try { data = await decryptEnvelope(env, cands[i]); if (cands[i] === typed && typed) fileSessionPass = typed; break; }
+      catch (e) { data = null; }
+    }
+    if (data === null) {
+      pendingOpenFile = { name: name, env: env, handle: handle };
+      setFileMsg(cands.length ? T.fileMsgWrongPw : T.fileMsgEncNeedPw, 'err');
+      renderFileUI();
+      focusFilePw();
+      return false;
+    }
+    if (!validBackupData(data)) { pendingOpenFile = null; setFileMsg(T.errBadSchema, 'err'); return false; }
+    pendingOpenFile = null;
+    clearPwInputs();
+    applyOpenedData(data, name, handle, 'deskplan');
+    setFileMsg(fmt(T.fileMsgOpenedOk, { name: name, n: state.events.length }), 'ok');
+    toast(fmt(T.fileToastOpened, { name: name }));
+    return true;
+  }
+  async function tryDecryptPending() {
+    var p = pendingOpenFile; if (!p) return false;
+    return await openEncryptedObject(p.name, p.env, p.handle);
+  }
+  function applyOpenedData(data, name, handle, fmtName) {
+    applyingFile = true;
+    try {
+      var prevSettings = (HAS_REGIONS && state && state.settings) ? state.settings : null;
+      state = normalize(data);
+      if (prevSettings && !isObj(data.settings)) state.settings = prevSettings;
+      applyTheme(); persist(); syncMemoInputs(true); resetPomo(); renderAll();
+    } finally { applyingFile = false; }
+    fileHandle = handle || null;
+    fileLinked = !!handle;
+    fileName = name || '';
+    fileFormat = fmtName === 'json' ? 'json' : 'deskplan';
+    fileSavedSnap = syncableSnapshot();
+    fileDirty = false;
+    pendingOpenFile = null;
+    clearTimeout(fileAutoTimer); fileAutoTimer = null;
+    renderFileUI();
+  }
+  function setFileFormat(fmtName) {
+    fileFormat = fmtName === 'json' ? 'json' : 'deskplan';
+    setFileMsg('', '');
+    renderFileUI();
+  }
 
   /* ============================== events wiring ============================== */
   function bindEvents() {
@@ -2692,12 +4000,64 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
         case 'fin-del': state.finance = state.finance.filter(function (f) { return f.id !== t.getAttribute('data-id'); }); persist(); renderFinance(); break;
         case 'sub-del': state.subs = state.subs.filter(function (s) { return s.id !== t.getAttribute('data-id'); }); persist(); renderFinance(); break;
         case 'export-json': doExportJSON(); break;
+        /* ---- v2.1: direct file open / save ---- */
+        case 'file-pill': openFileModal(); break;
+        case 'file-open': doFileOpen(); break;
+        case 'file-save': doFileSave(); break;
+        case 'file-saveas': doFileSaveAs(); break;
+        case 'file-format': setFileFormat(t.getAttribute('data-format')); break;
+        case 'file-unlock': tryDecryptPending(); break;
         case 'sample-data': askConfirm(T.cfSample, doSampleRestore); break;
         case 'empty-data': askConfirm(T.cfEmpty, doEmptyRestore); break;
         case 'confirm-ok': { var cb = confirmCb; confirmCb = null; $('#confirm-modal').hidden = true; if (cb) cb(); break; }
         case 'confirm-cancel': confirmCb = null; $('#confirm-modal').hidden = true; break;
         case 'search-go': searchGo(t); break;
+        /* ---- v2: lock & sync ---- */
+        case 'sync-conn': if (secUnlocked && !syncBusy) { sec.sync.connector = t.getAttribute('data-conn'); saveSec(); renderSyncUI(); } break;
+        case 'sync-pass-set': doPassSet(); break;
+        case 'sync-unlock': doSyncUnlock(); break;
+        case 'sync-pass-change': syncForm = (syncForm === 'change' ? '' : 'change'); renderSyncModal(); break;
+        case 'sync-pass-remove': syncForm = (syncForm === 'remove' ? '' : 'remove'); renderSyncModal(); break;
+        case 'sync-pass-change-save': doPassChange(); break;
+        case 'sync-pass-remove-save': doPassRemove(); break;
+        case 'sync-now': syncNow(); break;
+        case 'sync-push': pushNow(); break;
+        case 'sync-pull': pullNow(); break;
+        case 'cf-backup-pull': resolveConflict(true, true); break;
+        case 'cf-just-pull': resolveConflict(false, true); break;
+        case 'cf-backup-push': resolveConflict(true, false); break;
+        case 'cf-just-push': resolveConflict(false, false); break;
+        case 'cf-cancel': closeConflict(); break;
+        case 'lock-now': lockNow(); break;
+        case 'lock-unlock': appUnlock(); break;
         default: break;
+      }
+    });
+    document.addEventListener('change', function (e) {
+      var id = e.target && e.target.id; if (!id) return;
+      if (id === 'sync-applock') {
+        if (!sec.pass || !secUnlocked) { e.target.checked = !!sec.appLock; toast(T.passRequiredForSync, 2400); return; }
+        sec.appLock = !!e.target.checked; saveSec(); renderSyncChrome(); renderSyncModal();
+        toast(T.syncSettingsSaved, 1600);
+      } else if (id === 'sync-enabled') {
+        if (!sec.pass || !secUnlocked) { e.target.checked = !!sec.sync.enabled; toast(T.passRequiredForSync, 2400); return; }
+        sec.sync.enabled = !!e.target.checked; saveSec();
+        if (!sec.sync.enabled) { clearTimeout(autoSyncTimer); autoSyncTimer = null; }
+        renderSyncChrome(); renderSyncModal();
+        toast(T.syncSettingsSaved, 1600);
+      } else if (id === 'sync-auto') {
+        if (!secUnlocked) { e.target.checked = !!sec.sync.auto; return; }
+        sec.sync.auto = !!e.target.checked; saveSec(); renderSyncModal(); renderSyncChrome();
+      } else if (id === 'sync-gist-token') { if (secUnlocked) { sec.sync.gist.token = e.target.value.trim(); saveSec(); renderSyncModal(); } }
+      else if (id === 'sync-gist-id') { if (secUnlocked) { sec.sync.gist.gistId = e.target.value.trim(); saveSec(); renderSyncModal(); } }
+      else if (id === 'sync-gas-url') { if (secUnlocked) { sec.sync.gas.url = e.target.value.trim(); saveSec(); renderSyncModal(); } }
+      else if (id === 'sync-rest-url') { if (secUnlocked) { sec.sync.rest.url = e.target.value.trim(); saveSec(); renderSyncModal(); } }
+      else if (id === 'sync-rest-token') { if (secUnlocked) { sec.sync.rest.token = e.target.value.trim(); saveSec(); renderSyncModal(); } }
+      else if (id === 'file-autosave') {
+        if (!fsaSupported()) { e.target.checked = false; fileAutoSave = false; renderFileUI(); return; }
+        fileAutoSave = !!e.target.checked;
+        if (fileAutoSave && fileHandle && fileDirty) scheduleAutoFileSave();
+        renderFileUI();
       }
     });
     function toggleEventDone(id) {
@@ -2706,7 +4066,13 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     }
 
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target) {
+        if (e.target.id === 'lock-pass') { e.preventDefault(); appUnlock(); return; }
+        if (e.target.id === 'sync-pw-unlock') { e.preventDefault(); doSyncUnlock(); return; }
+      }
+      if (appLocked) { return; }
       var mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); doFileSave(); return; }
       var sm = document.getElementById('settings-modal');
       if (sm && !sm.hidden && e.key === 'Tab') {
         var fs = $$('button, input, select, textarea, [tabindex]:not([tabindex="-1"])', sm).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
@@ -2720,7 +4086,13 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       if (mod && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openSearch(); return; }
       if (e.key === 'Escape') {
         var open = $$('.overlay').filter(function (o) { return !o.hidden; });
-        if (open.length) { closeOverlay(open[open.length - 1]); if (open[open.length - 1].id === 'confirm-modal') confirmCb = null; e.preventDefault(); }
+        if (open.length) {
+          var top = open[open.length - 1];
+          closeOverlay(top);
+          if (top.id === 'confirm-modal') confirmCb = null;
+          if (top.id === 'conflict-modal') conflictState = null;
+          e.preventDefault();
+        }
         return;
       }
       var tag = (e.target && e.target.tagName || '').toLowerCase();
@@ -2741,14 +4113,15 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     $('#btn-search').addEventListener('click', openSearch);
     $('#btn-print').addEventListener('click', doPrint);
     $('#btn-theme').addEventListener('click', toggleTheme);
-    $('#btn-backup').addEventListener('click', function () {
-      $('#bk-msg').hidden = true; $('#bk-storage').textContent = fmt(T.storageInfo, { key: KEY });
-      openModal('backup-modal');
-    });
+    $('#btn-backup').addEventListener('click', openFileModal);
     $('#btn-help').addEventListener('click', function () { openModal('help-modal'); });
+    $('#btn-sync').addEventListener('click', openSyncModal);
+    $('#btn-lock').addEventListener('click', function () { lockNow(); });
 
-    if (HAS_REGIONS) {
+    if (HAS_REGIONS || SIMPLE_SETTINGS) {
       $('#btn-settings').addEventListener('click', openSettings);
+    }
+    if (HAS_REGIONS) {
       $('#set-holidays').addEventListener('change', function () { state.settings.showHolidays = this.checked; persist(); renderAll(); renderSettings(); toast(T.settingsSaved, 1500); });
       $('#set-currency').addEventListener('change', function () { state.settings.currency = this.value; var c = currencyBySymbol(this.value); state.settings.currencyCode = c ? c.code : ''; persist(); renderAll(); renderSettings(); toast(T.settingsSaved, 1500); });
       $('#set-dateformat').addEventListener('change', function () { state.settings.dateFormat = this.value; persist(); renderAll(); renderSettings(); toast(T.settingsSaved, 1500); });
@@ -2761,9 +4134,19 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       $('#ev-start').addEventListener('change', updateEventTimeHint);
       $('#ev-end').addEventListener('change', updateEventTimeHint);
     }
+    if (SIMPLE_SETTINGS) {
+      $('#set-simple-weekstart').addEventListener('change', function () { state.weekStart = Number(this.value) === 1 ? 1 : 0; persist(); renderAll(); toast(T.settingsSaved, 1500); });
+      $('#set-simple-timeformat').addEventListener('change', function () { state.settings.timeFormat = this.value === '12h' ? '12h' : '24h'; persist(); renderAll(); renderSettings(); toast(T.settingsSaved, 1500); });
+    }
 
     $$('.overlay').forEach(function (ov) {
-      ov.addEventListener('mousedown', function (e) { if (e.target === ov) { closeOverlay(ov); if (ov.id === 'confirm-modal') confirmCb = null; } });
+      ov.addEventListener('mousedown', function (e) {
+        if (e.target === ov) {
+          closeOverlay(ov);
+          if (ov.id === 'confirm-modal') confirmCb = null;
+          if (ov.id === 'conflict-modal') conflictState = null;
+        }
+      });
     });
 
     $('#task-form').addEventListener('submit', function (e) {
@@ -2821,6 +4204,16 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
       reader.onerror = function () { setBackupMsg(T.errBadJson, 'err'); input.value = ''; };
       reader.readAsText(f, 'utf-8');
     });
+    $('#file-open-input').addEventListener('change', function () {
+      var input = this; var f = input.files && input.files[0]; if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () { handleFileOpenedText(f.name || '', String(reader.result || ''), null).then(function () { input.value = ''; }); };
+      reader.onerror = function () { setFileMsg(T.fileMsgBadFile, 'err'); input.value = ''; };
+      reader.readAsText(f, 'utf-8');
+    });
+    window.addEventListener('beforeunload', function (e) {
+      if (fileDirty && fileName) { e.preventDefault(); e.returnValue = ''; return ''; }
+    });
   }
 
   /* ============================== init ============================== */
@@ -2833,7 +4226,10 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
     syncMemoInputs(true);
     bindEvents();
     resetPomo();
+    lastSyncSnap = syncableSnapshot();
+    initSecurity();
     renderAll();
+    renderFileUI();
     persist();
     if (firstRun) toast(T.sampleToast, 4200);
   }
@@ -2844,7 +4240,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC 통�
 
 </script>
 <script>
-/* DeskPlan 2027 KR — PWA: offline service worker + theme-color sync */
+/* DeskPlan 2027 KR v2.1 — PWA: offline service worker + theme-color sync */
 (function () {
   try {
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

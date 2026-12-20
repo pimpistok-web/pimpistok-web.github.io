@@ -1,5 +1,5 @@
-/* DeskPlan 2027 KR — Service Worker (offline PWA, network-first) */
-const CACHE = 'deskplan-2027-kr-v1';
+/* DeskPlan 2027 KR v2.1 — Service Worker (offline PWA, network-first) */
+const CACHE = 'deskplan-2027-kr-v2.1';
 const ASSETS = [
   './',
   './index.html',
