@@ -392,6 +392,181 @@
   /* ---------- 정비소·최저가 찾기 부품 목록 ---------- */
   var SHOP_PARTS = ['엔진오일', '연료필터', '배터리', '타이어', '브레이크 패드', '에어컨 필터', '미션오일', '냉각수', '와이퍼', '공임비 비교', '직접 검색'];
 
+  /* ---------- v3.3.0 — 5개 카테고리 정비·점검표 (법령 별표10 · 자동차365 · 보쉬 · 현대·기아 고장 사례 정리) ---------- */
+  var CHECK_CATEGORIES = [
+    { id: 'engine', num: 1, name: '엔진 · 흡기 · 연료 · 배기', shortName: '엔진·흡기', icon: '🛢️', desc: '오일 · 필터 · 벨트 · 플러그 · 후처리장치' },
+    { id: 'drivetrain', num: 2, name: '변속기 · 하체 · 조향 · 제동', shortName: '하체·제동', icon: '⚙️', desc: '소음 · 떨림 · 쏠림 · 수리비 큰 곳' },
+    { id: 'electrical', num: 3, name: '전기 · 공조 · 외장 · 안전', shortName: '전기·공조', icon: '💡', desc: '검사 부적합 1순위 구역' },
+    { id: 'special', num: 4, name: '차종별 특수 고장 · 정비', shortName: '차종별 특수', icon: '⚡', desc: '가솔린 · 디젤 · 하이브리드 · 전기 · 수소' },
+    { id: 'legal', num: 5, name: '법정 검사 · 리콜 · 무상수리', shortName: '법정·리콜', icon: '📋', desc: '놓치면 과태료 · 꼭 챙길 행정' }
+  ];
+
+  var CHECK_STATUSES = [
+    { id: 'good', name: '양호', icon: '✅' },
+    { id: 'caution', name: '주의', icon: '⚠️' },
+    { id: 'repair', name: '정비필요', icon: '🔴' },
+    { id: 'unchecked', name: '미점검', icon: '⚪' }
+  ];
+
+  /* 항목 정의: cat = 카테고리 id · pts = 해당 차종(없으면 전 차종) · cons = 연결 소모품 이름 정규식(선택) */
+  var CHECK_ITEMS = [
+    /* ① 엔진 · 흡기 · 연료 · 배기 */
+    { id: 'eng-oil', cat: 'engine', name: '엔진오일 · 오일필터', icon: '🛢️', pts: ['gasoline', 'diesel', 'hybrid'], cons: '^엔진오일', note: '오일 양·점도·누유 확인 · 평균/보수적 주기는 소모품 탭 참고' },
+    { id: 'eng-coolant', cat: 'engine', name: '냉각수 · 워터펌프 · 호스', icon: '🧊', cons: '^(엔진 )?냉각수', note: '냉각수 양·변색·누수, 워터펌프 소음·호스 균열 확인' },
+    { id: 'eng-leak', cat: 'engine', name: '누유 · 누수 점검', icon: '💧', note: '엔진룸·하부 오일·냉각수 누유 흔적 확인' },
+    { id: 'eng-thermal', cat: 'engine', name: '열관리 냉각수 · 라디에이터', icon: '❄️', pts: ['electric', 'hydrogen'], note: '배터리·구동모터·연료전지 스택 냉각 루프 누수·냉각수 상태' },
+    { id: 'eng-air', cat: 'engine', name: '에어클리너', icon: '🌬️', pts: ['gasoline', 'diesel', 'hybrid'], cons: '에어클리너', note: '오염·막힘 확인 · 오염 심하면 교체' },
+    { id: 'eng-fuel', cat: 'engine', name: '연료필터', icon: '⛽', pts: ['gasoline', 'diesel', 'hybrid'], cons: '연료필터', note: '물·이물질 분리, 막힘 증상(출력 저하) 확인' },
+    { id: 'eng-injector', cat: 'engine', name: '인젝터 클리닝 · 분사량', icon: '💉', pts: ['gasoline', 'diesel', 'hybrid'], note: '공회전 떨림·출력 저하·연비 악화 시 분사량 점검' },
+    { id: 'eng-throttle', cat: 'engine', name: '스로틀바디 · 흡기 카본 클리닝', icon: '🌀', pts: ['gasoline', 'diesel', 'hybrid'], note: '공회전 불안정·가속 지연 시 카본 확인' },
+    { id: 'eng-fuelpump', cat: 'engine', name: '연료펌프', icon: '🔄', pts: ['gasoline', 'diesel', 'hybrid'], note: '시동 지연·가속 시 힘 빠짐 확인' },
+    { id: 'eng-plug', cat: 'engine', name: '점화플러그', icon: '⚡', pts: ['gasoline', 'hybrid'], cons: '점화플러그', note: '전극 마모·간극 확인' },
+    { id: 'eng-belt', cat: 'engine', name: '구동벨트 (알터네이터·에어컨)', icon: '🔗', pts: ['gasoline', 'diesel', 'hybrid'], cons: '^구동벨트', note: '마모·균열·장력, 베어링 소음 확인' },
+    { id: 'eng-timing', cat: 'engine', name: '타이밍벨트 · 체인 · 텐셔너', icon: '⛓️', pts: ['gasoline', 'diesel', 'hybrid'], cons: '타이밍벨트', note: '벨트 방식은 교체 주기, 체인 방식은 소음·오일 상태 점검' },
+    { id: 'eng-cat', cat: 'engine', name: '촉매 변환기', icon: '🧯', pts: ['gasoline', 'diesel', 'hybrid'], note: '배기가스·촉매 효율 경고등 확인' },
+    { id: 'eng-o2', cat: 'engine', name: '산소센서', icon: '📡', pts: ['gasoline', 'diesel', 'hybrid'], note: '연비 저하·경고등·배기가스 수치 확인' },
+    { id: 'eng-muffler', cat: 'engine', name: '머플러 · 배기 누설', icon: '🌫️', pts: ['gasoline', 'diesel', 'hybrid'], note: '배기음·진동·머플러 부식·누설 확인' },
+    { id: 'eng-stack', cat: 'engine', name: '스택 공기 필터', icon: '🌬️', pts: ['hydrogen'], cons: '스택 공기', note: '연료전지 스택 공기 필터 오염 확인' },
+
+    /* ② 변속기 · 하체 · 조향 · 제동 */
+    { id: 'dt-mission', cat: 'drivetrain', name: '미션오일 (AT·IVT·DCT)', icon: '⚙️', pts: ['gasoline', 'diesel', 'hybrid'], cons: '미션오일', note: '변속 충격·소음·오일 누유·색상 확인' },
+    { id: 'dt-clutch', cat: 'drivetrain', name: '클러치 · 작동유', icon: '🔘', pts: ['gasoline', 'diesel', 'hybrid'], note: '반클러치 떨림·슬립·작동유 누유 확인' },
+    { id: 'dt-reducer', cat: 'drivetrain', name: '감속기 오일 (EV·수소)', icon: '⚙️', pts: ['electric', 'hydrogen'], cons: '^감속기', note: '구동모터 감속기 오일 누유·소음 확인' },
+    { id: 'dt-diff', cat: 'drivetrain', name: '디퍼런셜 · 트랜스퍼케이스 (4WD)', icon: '🧲', note: '4WD·후륜 차량 오일 누유·소음 확인' },
+    { id: 'dt-cv', cat: 'drivetrain', name: '등속조인트 · 고무부츠', icon: '🔗', note: '부츠 찢김·그리스 누유·회전 시 딸깍 소음 확인' },
+    { id: 'dt-bearing', cat: 'drivetrain', name: '휠베어링', icon: '🛞', note: '속도에 따라 커지는 웅웅 소리·유격 확인' },
+    { id: 'dt-shock', cat: 'drivetrain', name: '쇼크업소버(쇼바) · 스프링', icon: '🔩', note: '오일 누유·코너링 흔들림·과속방지턱 소음 확인' },
+    { id: 'dt-arm', cat: 'drivetrain', name: '로워암 · 어퍼암', icon: '🔧', note: '부싱 갈라짐·유격·주행 중 덜컹 소음 확인' },
+    { id: 'dt-stab', cat: 'drivetrain', name: '스태빌라이저 링크 · 부싱', icon: '🧷', note: '방지턱 넘을 때 끼리끼리 소음 확인' },
+    { id: 'dt-mount', cat: 'drivetrain', name: '엔진 · 모터 마운트', icon: '🧱', note: '공회전 떨림·급가속 시 충격 소음 확인' },
+    { id: 'dt-steer', cat: 'drivetrain', name: '스티어링 기어박스 · 타이로드엔드 · 볼조인트', icon: '🎯', note: '핸들 유격·쏠림·저속 핸들 소음 확인' },
+    { id: 'dt-pas', cat: 'drivetrain', name: '파워스티어링 오일 (구형)', icon: '🛢️', pts: ['gasoline', 'diesel', 'hybrid'], note: '전동식(EPS)은 해당 없음 · 오일 누유·소음 확인' },
+    { id: 'dt-tire', cat: 'drivetrain', name: '타이어 (트레드 1.6mm · 공기압 · 편마모)', icon: '🛞', cons: '타이어 교체', note: '마모 한계 1.6mm · 공기압·편마모·손상 확인' },
+    { id: 'dt-rot', cat: 'drivetrain', name: '타이어 위치교환 (앞↔뒤)', icon: '🔄', cons: '타이어 위치교환', note: '마모 균등화를 위해 앞↔뒤 교환' },
+    { id: 'dt-align', cat: 'drivetrain', name: '휠 얼라인먼트', icon: '📐', note: '쏠림·핸들 틀어짐·편마모 시 점검' },
+    { id: 'dt-pad', cat: 'drivetrain', name: '브레이크 패드 (3mm 이하)', icon: '🛑', cons: '브레이크 패드', note: '패드 두께 3mm 이하·제동 소음 확인' },
+    { id: 'dt-disc', cat: 'drivetrain', name: '브레이크 디스크(로터)', icon: '💿', note: '로터 마모 단차·떨림·녹 확인' },
+    { id: 'dt-caliper', cat: 'drivetrain', name: '캘리퍼 · 호스', icon: '🔴', note: '캘리퍼 고착·오일 누유·호스 균열 확인' },
+    { id: 'dt-fluid', cat: 'drivetrain', name: '브레이크액', icon: '🧪', cons: '브레이크액', note: '수분 함량·변색·오일량 확인' },
+    { id: 'dt-epb', cat: 'drivetrain', name: '주차브레이크(EPB)', icon: '🅿️', note: '작동 소음·고착·경고등 확인' },
+
+    /* ③ 전기 · 공조 · 외장 · 안전 */
+    { id: 'el-batt', cat: 'electrical', name: '12V(보조)배터리', icon: '🔋', cons: '12V', note: '시동 지연·단자 산화·전압 확인' },
+    { id: 'el-alt', cat: 'electrical', name: '알터네이터(발전기)', icon: '⚡', pts: ['gasoline', 'diesel', 'hybrid'], note: '충전 전압·베어링 소음·발전량 확인' },
+    { id: 'el-starter', cat: 'electrical', name: '스타트모터', icon: '🔑', pts: ['gasoline', 'diesel', 'hybrid'], note: '시동 지연·크랭킹 소리 확인' },
+    { id: 'el-fuse', cat: 'electrical', name: '휴즈 · 릴레이 · 배선', icon: '🔌', note: '합선 흔적·배선 피복 손상 확인' },
+    { id: 'el-obd', cat: 'electrical', name: '계기판 경고등 (OBD 진단)', icon: '🚨', note: '엔진·ABS·TPMS 등 경고등 점등 여부' },
+    { id: 'el-acfilter', cat: 'electrical', name: '에어컨 필터', icon: '🍃', cons: '에어컨 필터', note: '냄새·바람 세기·필터 오염 확인' },
+    { id: 'el-refrig', cat: 'electrical', name: '에어컨 냉매 가스', icon: '❄️', note: '냉방 성능·냉매 누설 확인' },
+    { id: 'el-comp', cat: 'electrical', name: '컴프레서 · 콘덴서', icon: '🧊', note: '냉방 불량·이상 소음·콘덴서 오염 확인' },
+    { id: 'el-eva', cat: 'electrical', name: '에바포레이터 클리닝', icon: '💨', note: '곰팡이 냄새·물 떨어짐·청소 상태 확인' },
+    { id: 'el-heatpump', cat: 'electrical', name: '히트펌프', icon: '♨️', pts: ['electric', 'hydrogen'], note: '겨울 난방 효율·냉매·압축기 상태 확인' },
+    { id: 'el-head', cat: 'electrical', name: '전조등 (밝기 · 광축)', icon: '💡', cons: '전조등', note: '밝기·광축·눈부심 방지 확인' },
+    { id: 'el-tail', cat: 'electrical', name: '미등 · 후미등', icon: '🔴', cons: '후미등', note: '점등 불량·깨짐·습기 유입 확인' },
+    { id: 'el-brake', cat: 'electrical', name: '브레이크등 (보조등 포함)', icon: '🛑', cons: '브레이크등', note: '좌우·보조 브레이크등 점등 확인' },
+    { id: 'el-turn', cat: 'electrical', name: '방향지시등', icon: '🟠', cons: '방향지시등', note: '깜빡임 속도·전구 단선 확인' },
+    { id: 'el-fog', cat: 'electrical', name: '후진등 · 안개등', icon: '🔦', note: '점등 불량·습기 확인' },
+    { id: 'el-plate', cat: 'electrical', name: '번호판등', icon: '🔆', cons: '번호판등', note: '밝기·점등 확인' },
+    { id: 'el-wiper', cat: 'electrical', name: '앞 · 뒤 와이퍼', icon: '🌧️', cons: '와이퍼', note: '닦임 불량·고무 경화·소음 확인' },
+    { id: 'el-washer', cat: 'electrical', name: '워셔액', icon: '💧', cons: '워셔액', note: '부족 시 보충 · 분사 노즐 막힘 확인' },
+    { id: 'el-glass', cat: 'electrical', name: '앞유리 균열 · 사이드미러', icon: '🪞', note: '돌빵 균열·미러 파손·접이 작동 확인' },
+    { id: 'el-horn', cat: 'electrical', name: '경음기(경적)', icon: '📯', note: '작동 불량 확인' },
+    { id: 'el-belt', cat: 'electrical', name: '안전벨트 감김 · 잠금', icon: '🎗️', note: '잠금 불량·웨빙 손상 확인' },
+    { id: 'el-airbag', cat: 'electrical', name: '에어백 경고등', icon: '🎈', note: '경고등 점등·리콜 여부 확인' },
+    { id: 'el-plate2', cat: 'electrical', name: '번호판 훼손 · 가림', icon: '🔢', note: '번호판 가림·훼손·볼트 풀림 확인' },
+    { id: 'el-tuning', cat: 'electrical', name: '불법 튜닝 · 구조변경', icon: '🚫', note: '승인 없는 튜닝·구조변경 확인' },
+
+    /* ④ 차종별 특수 고장 · 정비 */
+    { id: 'sp-gdi', cat: 'special', name: 'GDI 흡기 카본 퇴적', icon: '🌀', pts: ['gasoline'], note: 'GDI 엔진 흡기 밸브 카본 · 부조·출력 저하 시 점검' },
+    { id: 'sp-coil', cat: 'special', name: '점화코일 실화', icon: '⚡', pts: ['gasoline', 'hybrid'], note: '실화 코드·떨림·가속 불량 확인' },
+    { id: 'sp-pcv', cat: 'special', name: 'PCV 밸브', icon: '🫧', pts: ['gasoline', 'hybrid'], note: '오일 증기 재순환 · 막힘 시 누유·부조' },
+    { id: 'sp-gdi-pump', cat: 'special', name: '고압연료펌프 (GDI)', icon: '⛽', pts: ['gasoline'], note: 'GDI 고압펌프 압력 저하·시동 지연 확인' },
+    { id: 'sp-turbo-g', cat: 'special', name: '터보차저 · 웨이스트게이트', icon: '🌀', pts: ['gasoline'], note: '가속 부스팅·오일 누유·웨이스트게이트 소음 확인' },
+    { id: 'sp-hsg', cat: 'special', name: 'HSG 구동벨트', icon: '🔗', pts: ['hybrid'], cons: 'HSG 구동벨트', note: '하이브리드 스타터·제너레이터 벨트 마모·장력 확인' },
+    { id: 'sp-hvfan', cat: 'special', name: '하이브리드 배터리 냉각팬 필터', icon: '❄️', pts: ['hybrid'], cons: '냉각팬 필터', note: '고전압 배터리 냉각 덕트 청소·필터 교체' },
+    { id: 'sp-hvcool', cat: 'special', name: '엔진 · 인버터 냉각수', icon: '🧊', pts: ['hybrid'], cons: '인버터 냉각수', note: '엔진·인버터 냉각수 양·누수·변색 확인' },
+    { id: 'sp-hvclutch', cat: 'special', name: '엔진 클러치 작동유', icon: '🔘', pts: ['hybrid'], note: '작동유 누유·접속 충격 확인' },
+    { id: 'sp-regen', cat: 'special', name: '회생제동 점검', icon: '🔋', pts: ['hybrid'], note: '회생제동 작동·브레이크 전환 부드러움 확인' },
+    { id: 'sp-48v', cat: 'special', name: '48V 시스템 (해당 차종)', icon: '⚡', pts: ['hybrid'], note: '48V 배터리·컨버터 경고등 확인' },
+    { id: 'sp-dpf', cat: 'special', name: 'DPF 막힘 · 재생', icon: '🌫️', pts: ['diesel'], cons: 'DPF', note: '경고등·출력 저하·재생 상태 확인' },
+    { id: 'sp-egr', cat: 'special', name: 'EGR 밸브 · 쿨러 누수', icon: '🔁', pts: ['diesel'], note: '냉각수 누수·체크엔진등·공회전 부조 확인' },
+    { id: 'sp-injreturn', cat: 'special', name: '인젝터 리턴량', icon: '💉', pts: ['diesel'], note: '리턴량 과다 시 시동 지연·연비 악화' },
+    { id: 'sp-hpp', cat: 'special', name: '고압펌프', icon: '🔧', pts: ['diesel'], note: '금속 칩·시동 불량·압력 저하 확인' },
+    { id: 'sp-glow', cat: 'special', name: '예열플러그', icon: '🔥', pts: ['diesel'], note: '겨울철 시동 지연·경고등 확인' },
+    { id: 'sp-turbo', cat: 'special', name: '터보차저', icon: '🌀', pts: ['diesel'], note: '가속 시 휘파람 소리·오일 누유·출력 저하 확인' },
+    { id: 'sp-scr', cat: 'special', name: '요소수 SCR · NOx 센서', icon: '💧', pts: ['diesel'], cons: '요소수', note: '요소수 부족·품질 경고·NOx 센서 고장 확인' },
+    { id: 'sp-hvbatt', cat: 'special', name: '고전압 배터리 · BMS', icon: '🔋', pts: ['electric'], note: 'SoH·셀 편차·BMS 경고등 확인' },
+    { id: 'sp-iccu', cat: 'special', name: 'ICCU (통합충전제어)', icon: '⚡', pts: ['electric'], note: '충전 중단·12V 방전·리콜 여부 확인' },
+    { id: 'sp-obc', cat: 'special', name: 'OBC (완속 충전)', icon: '🔌', pts: ['electric'], note: '완속 충전 불량·충전 중단 확인' },
+    { id: 'sp-dcdc', cat: 'special', name: 'DC-DC 컨버터', icon: '🔄', pts: ['electric'], note: '12V 방전·전압 경고 확인' },
+    { id: 'sp-motor', cat: 'special', name: '인버터 · 구동모터 · 감속기', icon: '⚙️', pts: ['electric'], note: '고속 주행 소음·진동·냉각 상태 확인' },
+    { id: 'sp-port', cat: 'special', name: '충전포트', icon: '🔌', pts: ['electric'], cons: '충전포트', note: '충전구 걸림·핀 손상·발열 확인' },
+    { id: 'sp-under', cat: 'special', name: '하부 충격 점검', icon: '🛡️', pts: ['electric', 'hydrogen'], cons: '하부', note: '배터리 팩·고전압 배선 하부 접촉·스크래치 확인' },
+    { id: 'sp-ion', cat: 'special', name: '이온 필터', icon: '💧', pts: ['hydrogen'], cons: '이온 필터', note: '연료전지 냉각수 이온 필터 교체 주기 확인' },
+    { id: 'sp-h2sensor', cat: 'special', name: '수소 센서 · 고압밸브', icon: '📡', pts: ['hydrogen'], cons: '수소 센서', note: '수소 누출 센서·고압밸브 점검' },
+    { id: 'sp-h2tank', cat: 'special', name: '수소탱크 법정검사', icon: '🔐', pts: ['hydrogen'], cons: '수소탱크', note: '수소 용기 정기검사 주기·누출 점검' },
+    { id: 'sp-h2comp', cat: 'special', name: '공기 압축기 · 블로어', icon: '🌬️', pts: ['hydrogen'], note: '공기 공급 소음·필터 막힘 확인' },
+    { id: 'sp-h2cool', cat: 'special', name: '구동모터 냉각수', icon: '🧊', pts: ['hydrogen'], cons: '구동모터 냉각수', note: '구동모터 냉각수 양·누수 확인' },
+    { id: 'sp-h2leak', cat: 'special', name: '수소 누출 점검', icon: '🫧', pts: ['hydrogen'], note: '충전구·배관 이음부 누출 확인' },
+
+    /* ⑤ 법정 검사 · 리콜 · 무상수리 (전 차종 공통) */
+    { id: 'lg-inspect', cat: 'legal', name: '정기 · 종합검사 예약 · 이행', icon: '📋', note: '만료일 전 90일 ~ 후 31일 이내 검사 · 아래 D-Day 카드에서 만료일을 관리해요' },
+    { id: 'lg-ins', cat: 'legal', name: '자동차 의무보험 가입 · 만기 확인', icon: '🛡️', note: '의무보험 만료 시 과태료·사고 보상 불가 · 내 차 프로필의 보험 만기일 확인' },
+    { id: 'lg-recall', cat: 'legal', name: '제작결함 리콜 대상 조회', icon: '📢', note: '자동차리콜센터에서 내 차 등록번호·차대번호로 조회 (080-357-2500)' },
+    { id: 'lg-warranty', cat: 'legal', name: '무상수리(품질보증) 확인', icon: '🧾', note: '보증기간·주행거리 내 무상수리 가능 여부 · 정비 내역 보증 메모에 기록' },
+    { id: 'lg-tax', cat: 'legal', name: '자동차세 · 환경개선부담금 납부', icon: '💳', note: '연납·분납 일정 확인' },
+    { id: 'lg-fail5', cat: 'legal', name: '검사 부적합 5대 항목 사전 점검', icon: '✅', note: '① 전구·등화 광축 ② 타이어 마모(1.6mm) ③ 배출가스·경고등 ④ 승인 없는 튜닝 ⑤ 리콜 미조치' }
+  ];
+
+  /* 공식 바로가기 (실제 접속 확인 완료: 2026-12-21) — 외부 브라우저로 열기 */
+  var OFFICIAL_LINKS = [
+    { id: 'cyberts', icon: '🔎', name: 'TS 한국교통안전공단 사이버검사소', short: '사이버검사소', host: 'cyberts.kr', desc: '정기·종합검사 예약 · 검사 정보', url: 'https://www.cyberts.kr/portal/main.do' },
+    { id: 'recall', icon: '📢', name: '자동차리콜센터', short: '리콜센터', host: 'car.go.kr', desc: '제작결함 리콜 대상 · 조치 확인', url: 'https://www.car.go.kr/' },
+    { id: 'car365', icon: '🚗', name: '자동차365', short: '자동차365', host: 'car365.go.kr', desc: '자동차 이력 · 검사 · 정비 통합 조회', url: 'https://www.car365.go.kr/' }
+  ];
+  var INSPECTION_NOTE = '자동차 검사 유효기간은 만료일 전 90일 ~ 후 31일이에요. 정확한 검사 종류·주기는 자동차365·사이버검사소에서 내 차 기준으로 확인하세요.';
+
+  function checkCategoryInfo(id) {
+    for (var i = 0; i < CHECK_CATEGORIES.length; i++) if (CHECK_CATEGORIES[i].id === id) return CHECK_CATEGORIES[i];
+    return CHECK_CATEGORIES[0];
+  }
+  function checkStatusInfo(id) {
+    for (var i = 0; i < CHECK_STATUSES.length; i++) if (CHECK_STATUSES[i].id === id) return CHECK_STATUSES[i];
+    return CHECK_STATUSES[CHECK_STATUSES.length - 1];
+  }
+  function checkItemById(id) {
+    for (var i = 0; i < CHECK_ITEMS.length; i++) if (CHECK_ITEMS[i].id === id) return CHECK_ITEMS[i];
+    return null;
+  }
+  function checkItemsForPowertrain(pt, catId) {
+    pt = POWERTRAINS[pt] ? pt : 'gasoline';
+    return CHECK_ITEMS.filter(function (it) {
+      if (catId && catId !== 'all' && it.cat !== catId) return false;
+      if (it.pts && it.pts.indexOf(pt) < 0) return false;
+      return true;
+    });
+  }
+  function checkItemForConsumable(name) {
+    var n = String(name || '');
+    if (!n) return null;
+    for (var i = 0; i < CHECK_ITEMS.length; i++) {
+      var pat = CHECK_ITEMS[i].cons;
+      if (!pat) continue;
+      try { if (new RegExp(pat).test(n)) return CHECK_ITEMS[i]; } catch (e) {}
+    }
+    return null;
+  }
+  function checkCategoryForConsumable(name) {
+    var hit = checkItemForConsumable(name);
+    if (hit) return hit.cat;
+    var n = String(name || '');
+    if (/DPF|요소수|HSG|냉각팬|인버터|스택|이온\s*필터|수소/.test(n)) return 'special';
+    if (/미션오일|감속기|타이어|브레이크|쇼바|하부|충전포트|클러치|마운트|얼라인|등속|베어링|디스크/.test(n)) return 'drivetrain';
+    if (/12V|배터리|에어컨|전조등|후미등|브레이크등|방향지시등|번호판등|와이퍼|워셔액|실내등/.test(n)) return 'electrical';
+    if (/검사|보험|리콜|무상수리|자동차세/.test(n)) return 'legal';
+    return 'engine';
+  }
+
   /* ---------- 홈 빠른 입력 칩 (사용자 자유 편집 quickPresets) ---------- */
   var DEFAULT_QUICK_PRESETS = [
     { id: 'qp-coffee', icon: '☕', name: '아메리카노', type: 'expense', category: '카페', payment: 'credit', amount: 4500, memo: '아메리카노' },
@@ -442,7 +617,7 @@
     var qp = DEFAULT_QUICK_PRESETS.map(function (t) { return Object.assign({}, t); });
     return {
       version: 3,
-      schema: 321,
+      schema: 330,
       demo: false,
       settings: { theme: 'light', alertDays: [0, 1, 3, 7], payday: 1 },
       budgets: {},
@@ -463,7 +638,10 @@
         insuranceEnd: '', insuranceCompany: '', memo: '', lastShopRegion: '', notifSnoozeDate: '',
         fuelLogs: [], services: [],
         consumables: powertrainConsumables('gasoline'),
-        dismissed: []
+        dismissed: [],
+        inspection: { firstRegDate: '', lastInspectDate: '', nextDueDate: '' },
+        checklist: {},
+        repairs: []
       }
     };
   }
@@ -812,6 +990,9 @@
     DEFAULT_CONSUMABLES: DEFAULT_CONSUMABLES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES, DEFAULT_QUICK_PRESETS: DEFAULT_QUICK_PRESETS,
     POWERTRAINS: POWERTRAINS, POWERTRAIN_ORDER: POWERTRAIN_ORDER, LIGHT_DEFAULTS: LIGHT_DEFAULTS,
     CONS_GROUPS: CONS_GROUPS, INTERVAL_SOURCE: INTERVAL_SOURCE, INTERVAL_SEVERE: INTERVAL_SEVERE, INTERVAL_DISCLAIMER: INTERVAL_DISCLAIMER, INTERVAL_LEGACY: INTERVAL_LEGACY,
+    CHECK_CATEGORIES: CHECK_CATEGORIES, CHECK_STATUSES: CHECK_STATUSES, CHECK_ITEMS: CHECK_ITEMS, OFFICIAL_LINKS: OFFICIAL_LINKS, INSPECTION_NOTE: INSPECTION_NOTE,
+    checkCategoryInfo: checkCategoryInfo, checkStatusInfo: checkStatusInfo, checkItemById: checkItemById,
+    checkItemsForPowertrain: checkItemsForPowertrain, checkItemForConsumable: checkItemForConsumable, checkCategoryForConsumable: checkCategoryForConsumable,
     CARD_INSTALLMENT_PRESETS: CARD_INSTALLMENT_PRESETS, SHOP_PARTS: SHOP_PARTS,
     TYPE_LABEL: TYPE_LABEL,
     catInfo: catInfo, payInfo: payInfo, fuelInfo: fuelInfo,

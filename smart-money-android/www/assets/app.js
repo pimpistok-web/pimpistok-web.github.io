@@ -20,6 +20,10 @@
     search: '',
     carTab: 'fuel',
     consGroup: 'all',
+    checkSection: 'checklist',
+    checkCat: 'all',
+    repairSearch: '',
+    repairCat: 'all',
     majorOpen: {},
     sheet: null,
     alertsShown: false
@@ -38,6 +42,9 @@
   var carQuick = { text: '', parsed: null };
   var carQuickTimer = null;
   var qpState = { showForm: false, editId: null, draft: null };
+  var chkMemoTimer = null;
+  var CHECK_CAT_IDS = ['engine', 'drivetrain', 'electrical', 'special', 'legal'];
+  var CHECK_STATUS_IDS = ['good', 'caution', 'repair', 'unchecked'];
 
   /* ---------- 홈 빠른 입력 칩(quickPresets) 정규화 ---------- */
   function presetDefaultIcon(name, type, category) {
@@ -175,6 +182,47 @@
       notify: c.notify !== false, notifyKm: nk, notifyDays: nd,
       powertrain: c.powertrain || undefined
     };
+  }
+  /* ---------- v3.3.0 — 점검표·수리 일지·검사 D-Day 정규화 ---------- */
+  function normalizeChecklist(obj) {
+    var out = {};
+    if (!obj || typeof obj !== 'object') return out;
+    Object.keys(obj).forEach(function (k) {
+      var v = obj[k];
+      if (!v || typeof v !== 'object') return;
+      if (!D.checkItemById(k)) return;
+      var st = (v.status === 'good' || v.status === 'caution' || v.status === 'repair') ? v.status : 'unchecked';
+      out[k] = { status: st, memo: String(v.memo || '').slice(0, 160), updatedAt: String(v.updatedAt || '') };
+    });
+    return out;
+  }
+  function normalizeInspection(obj) {
+    var o = (obj && typeof obj === 'object') ? obj : {};
+    function d(v) { var s = String(v || '').trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
+    return { firstRegDate: d(o.firstRegDate), lastInspectDate: d(o.lastInspectDate), nextDueDate: d(o.nextDueDate) };
+  }
+  function normalizeRepairs(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var item = String(r.item || '').trim();
+      if (!item) return;
+      var date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) ? String(r.date) : U.todayYmd();
+      var cat = CHECK_CAT_IDS.indexOf(r.cat) >= 0 ? r.cat : 'engine';
+      var pays = payListDefaultIds();
+      var pay = String(r.payment || 'credit');
+      if (pays.indexOf(pay) < 0) pay = pays.indexOf('credit') >= 0 ? 'credit' : pays[0];
+      out.push({
+        id: String(r.id || ('rep-' + U.uid())), date: date, odometer: Math.max(0, Math.round(Number(r.odometer) || 0)),
+        cat: cat, item: item.slice(0, 80), symptom: String(r.symptom || '').slice(0, 300), shop: String(r.shop || '').slice(0, 60),
+        partsCost: Math.max(0, Math.round(Number(r.partsCost) || 0)), laborCost: Math.max(0, Math.round(Number(r.laborCost) || 0)),
+        cost: Math.max(0, Math.round(Number(r.cost) || 0)), warranty: String(r.warranty || '').slice(0, 160),
+        ledger: r.ledger === true, payment: pay, txId: r.txId ? String(r.txId) : null,
+        createdAt: String(r.createdAt || '')
+      });
+    });
+    return out;
   }
   function normalizePayments(list) {
     var defs = D.defaultPayments();
@@ -322,7 +370,13 @@
       s.car.monthlyKm = Math.max(0, Math.round(Number(obj.car.monthlyKm) || 0));
       s.car.lastShopRegion = String(obj.car.lastShopRegion || '');
       s.car.notifSnoozeDate = String(obj.car.notifSnoozeDate || '');
+      /* v3.3.0 — 점검표·수리 일지·검사 D-Day 필드 정규화 (기존 데이터는 빈 값으로 시작해 loss 없음) */
+      s.car.checklist = normalizeChecklist(obj.car.checklist);
+      s.car.inspection = normalizeInspection(obj.car.inspection);
+      s.car.repairs = normalizeRepairs(obj.car.repairs);
     }
+    /* v3.3.0 마이그레이션(1회, schema 330) — 기존 v3.2.1의 가계부·차계부·customInterval·교체 이력은 그대로 보존 */
+    if (!(Number(s.schema) >= 330)) s.schema = 330;
     s.version = 3;
     return s;
   }
@@ -1959,6 +2013,7 @@
       profileEl.className = 'card car-hero';
     }
 
+    renderInspectionCard();
     renderCarRoadmap();
     renderCarQuickPreview();
 
@@ -1994,6 +2049,7 @@
     var body = document.getElementById('carTabBody');
     if (ui.carTab === 'fuel') body.innerHTML = renderFuelTab();
     else if (ui.carTab === 'service') body.innerHTML = renderServiceTab();
+    else if (ui.carTab === 'check') { body.innerHTML = renderCheckTab(); if (ui.checkSection === 'repairs') renderRepairsList(); }
     else body.innerHTML = renderConsumTab();
   }
 
@@ -2096,6 +2152,7 @@
         '<button type="button" class="btn btn-primary btn-xs" data-action="cons-register" data-id="' + c.id + '">교체 이력 등록</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="open-cons-history" data-id="' + c.id + '">📜 이력 ' + (histCnt || (c.lastDate ? 1 : 0)) + '</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="edit-consumable" data-id="' + c.id + '">주기 설정</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="repair-from-consumable" data-id="' + c.id + '">📝 수리 일지</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="open-shop-finder" data-part="' + esc(part) + '">정비소 찾기</button>' +
       '</div></div></div>';
   }
@@ -2185,6 +2242,7 @@
         '<button type="button" class="btn btn-soft btn-xs" data-action="cons-done" data-id="' + c.id + '">✅ 교체 완료 체크</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="open-cons-history" data-id="' + c.id + '">📜 이력 ' + (histCnt || (c.lastDate ? 1 : 0)) + '</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="edit-consumable" data-id="' + c.id + '">주기 설정</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="repair-from-consumable" data-id="' + c.id + '">📝 수리 일지</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-action="open-shop-finder" data-part="' + esc(part) + '">정비소 찾기</button>' +
         '</div></div></div>';
     });
@@ -2197,6 +2255,418 @@
     }
     html += '<p class="ic-disclaimer">교체 필요·임박 항목은 앱을 열 때 「정비·교체 알림」 팝업으로 알려드려요. 교체 이력이 없는 「미등록」 항목은 다음 주기를 계산하지 않으며 알림 팝업에도 넣지 않아요. 앱이 꺼져 있을 때도 오는 OS 푸시 알림은 추후 Capacitor LocalNotifications 기능으로 추가할 수 있어요.</p>';
     return html;
+  }
+
+  /* ============================================================
+     v3.3.0 — 정기·종합검사 D-Day · 5개 카테고리 점검표 · 수리 일지
+     ============================================================ */
+  function inspectionStatus() {
+    var ins = (state.car && state.car.inspection) || {};
+    var due = ins.nextDueDate || '';
+    if (!due) {
+      return { set: false, days: null, level: 'unset', badge: '미등록', message: '최초등록일·직전 검사일·다음 검사 만료일을 입력하면 D-Day를 계산해 드려요.', msgClass: 'unset' };
+    }
+    var days = U.diffDays(due, todayStr());
+    var level, badge, message, msgClass;
+    if (days < 0) {
+      level = 'expired'; badge = '만료 ' + (-days) + '일'; msgClass = 'expired';
+      message = '검사 기한이 ' + (-days) + '일 지났어요 · 과태료 주의, 지금 바로 검사하세요';
+    } else if (days === 0) {
+      level = 'today'; badge = 'D-DAY'; msgClass = 'today';
+      message = '오늘 검사 만료일이에요 · 오늘 안에 검사를 받으세요';
+    } else if (days <= 7) {
+      level = 'd7'; badge = 'D-' + days; msgClass = 'd7';
+      message = '7일 이내 임박 · 만료 전에 검사 예약하세요';
+    } else if (days <= 30) {
+      level = 'd30'; badge = 'D-' + days; msgClass = 'd30';
+      message = '30일 이내 · 검사 가능 기간이에요';
+    } else {
+      level = 'ok'; badge = 'D-' + days; msgClass = 'ok';
+      message = '여유 있어요 · 만료 전 90일부터 검사 예약이 가능해요';
+    }
+    return {
+      set: true, days: days, level: level, badge: badge, message: message, msgClass: msgClass,
+      due: due, rangeStart: U.addDays(due, -90), rangeEnd: U.addDays(due, 31)
+    };
+  }
+  function renderInspectionCard() {
+    var el = document.getElementById('carInspectionCard');
+    if (!el) return;
+    var ins = state.car.inspection || {};
+    var stt = inspectionStatus();
+    var lvBadge = stt.level === 'ok' ? '여유' : stt.level === 'd30' ? '주의' : stt.level === 'd7' ? '임박' : stt.level === 'today' ? '오늘 만료' : stt.level === 'expired' ? '만료' : '';
+    var badgeCls = stt.level === 'ok' ? 'ok' : stt.level === 'd30' ? 'warn' : stt.level === 'unset' ? '' : 'due';
+    var html = '<div class="card-head"><div class="card-title">📋 정기 · 종합검사 D-Day' +
+      (stt.set ? ' <span class="badge ' + badgeCls + '">' + lvBadge + '</span>' : '') + '</div>' +
+      '<button type="button" class="btn btn-soft btn-xs" data-action="edit-inspection">' + (stt.set ? '검사 정보 수정' : '검사 정보 입력') + '</button></div>' +
+      '<div class="insp-main"><div class="insp-dday ' + stt.level + '" data-insp-level="' + stt.level + '"><b>' + (stt.set ? esc(stt.badge) : '—') + '</b><small>' + (stt.set ? esc(stt.due) + ' 만료' : '만료일 미등록') + '</small></div>' +
+      '<div class="insp-info"><div class="insp-due">' + (stt.set ? '다음 검사 만료일 <b>' + esc(stt.due) + '</b>' : '<b>다음 검사 만료일</b>을 입력해 주세요') + '</div>' +
+      '<div class="insp-msg ' + stt.msgClass + '" data-insp-msg="' + stt.level + '">' + esc(stt.message) + '</div>' +
+      (stt.set ? '<div class="insp-range">검사 가능 기간 <b>' + esc(stt.rangeStart) + ' ~ ' + esc(stt.rangeEnd) + '</b> (만료 전 90일 ~ 후 31일)</div>' : '') +
+      '</div></div>';
+    var reg = ins.firstRegDate || '', last = ins.lastInspectDate || '';
+    html += '<div class="insp-dates">' +
+      '<div><span>최초등록일</span><b>' + (reg ? esc(reg) + ' · ' + U.fmt(Math.max(0, U.diffDays(todayStr(), reg))) + '일 경과' : '미입력') + '</b></div>' +
+      '<div><span>직전 검사일</span><b>' + (last ? esc(last) + (U.diffDays(todayStr(), last) === 0 ? ' · 오늘' : ' · ' + U.fmt(Math.max(0, U.diffDays(todayStr(), last))) + '일 경과') : '미입력') + '</b></div>' +
+      '</div>';
+    html += '<div class="mini-label">공식 바로가기 <small>외부 브라우저로 열려요</small></div><div class="insp-links">' +
+      D.OFFICIAL_LINKS.map(function (l) {
+        return '<a class="shop-link insp-link" href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer" data-official-link="' + l.id + '">' +
+          '<span class="shop-ico">' + l.icon + '</span><span class="shop-txt"><b>' + esc(l.name) + '</b><small>' + esc(l.desc) + ' · ' + esc(l.host) + '</small></span><span class="shop-open">열기 ↗</span></a>';
+      }).join('') + '</div>';
+    html += '<p class="hint">' + esc(D.INSPECTION_NOTE) + '</p>';
+    el.innerHTML = html;
+    el.className = 'card insp-card';
+  }
+  function openInspectionModal() {
+    var ins = state.car.inspection || {};
+    openModal(
+      modalHead('📋 정기 · 종합검사 정보', '만료일 전 90일 ~ 후 31일이면 검사를 받을 수 있어요 · 다음 검사 만료일로 D-Day를 계산해요') +
+      '<div class="form-row"><label class="mini-label" for="insFirstReg" style="margin-top:0">최초등록일</label><input class="input" id="insFirstReg" type="date" value="' + esc(ins.firstRegDate || '') + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="insLastDate" style="margin-top:0">직전 검사일</label><input class="input" id="insLastDate" type="date" value="' + esc(ins.lastInspectDate || '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="insNextDue" style="margin-top:0">다음 검사 만료일</label><input class="input" id="insNextDue" type="date" value="' + esc(ins.nextDueDate || '') + '"></div></div>' +
+      '<p class="hint">정확한 검사 주기는 차종·차령·지역에 따라 달라요. 「다음 검사 만료일」은 자동차365·사이버검사소에서 확인한 날짜를 입력해 주세요.</p>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
+      '<button type="button" class="btn btn-primary" data-action="save-inspection">저장</button></div>'
+    );
+  }
+  function saveInspection() {
+    var first = (document.getElementById('insFirstReg') || {}).value || '';
+    var last = (document.getElementById('insLastDate') || {}).value || '';
+    var due = (document.getElementById('insNextDue') || {}).value || '';
+    if (first && due && first > due) { showToast('최초등록일이 다음 검사 만료일보다 늦을 수 없어요'); return; }
+    snapshot();
+    state.car.inspection = normalizeInspection({ firstRegDate: first, lastInspectDate: last, nextDueDate: due });
+    saveState(); closeModal(); renderAll();
+    var stt = inspectionStatus();
+    showToast(due ? '검사 D-Day를 저장했어요 · ' + stt.badge + ' (' + due + ' 만료)' : '검사 정보를 저장했어요', '되돌리기', undoLast);
+  }
+
+  /* ---------- 5개 카테고리 점검표 ---------- */
+  function checkStatusOf(id) {
+    var rec = (state.car.checklist || {})[id];
+    var stt = rec && rec.status ? rec.status : 'unchecked';
+    return { status: stt, memo: rec && rec.memo ? rec.memo : '', updatedAt: rec && rec.updatedAt ? rec.updatedAt : '' };
+  }
+  function setCheckStatus(id, status) {
+    if (CHECK_STATUS_IDS.indexOf(status) < 0) return;
+    var item = D.checkItemById(id);
+    if (!item) return;
+    snapshot();
+    if (!state.car.checklist) state.car.checklist = {};
+    var prev = state.car.checklist[id] || {};
+    state.car.checklist[id] = { status: status, memo: prev.memo || '', updatedAt: new Date().toISOString() };
+    saveState(); renderCar();
+    var si = D.checkStatusInfo(status);
+    showToast('「' + item.name + '」 점검 상태: ' + si.icon + ' ' + si.name, '되돌리기', undoLast);
+  }
+  function saveCheckMemo(id, memo) {
+    var item = D.checkItemById(id);
+    if (!item) return;
+    if (!state.car.checklist) state.car.checklist = {};
+    var prev = state.car.checklist[id] || {};
+    state.car.checklist[id] = { status: prev.status || 'unchecked', memo: String(memo || '').slice(0, 160), updatedAt: new Date().toISOString() };
+    clearTimeout(chkMemoTimer);
+    chkMemoTimer = setTimeout(function () { saveState(); }, 250);
+  }
+  function linkedConsumableFor(item) {
+    if (!item || !item.cons) return null;
+    var re;
+    try { re = new RegExp(item.cons); } catch (e) { return null; }
+    var found = null;
+    (state.car.consumables || []).forEach(function (c) { if (!found && re.test(c.name)) found = c; });
+    return found;
+  }
+  function checkConsInfoHTML(item) {
+    var c = linkedConsumableFor(item);
+    if (!c) return '';
+    var stt = consumableStats(c);
+    var cyc = cycleTextForConsumable(c);
+    var html = '<div class="chk-cons">🔗 소모품 연동: <b>' + (c.icon || '🔧') + ' ' + esc(c.name) + '</b> · ';
+    if (!stt.hasHistory) {
+      html += (cyc ? '주기 <b>' + cyc + '</b> · ' : '') + '<span class="muted">미등록 (교체 이력 없음 — 다음 주기를 계산하지 않아요)</span>';
+    } else if (stt.nextDueKm === null && stt.nextDueDate === null) {
+      html += '수시 교체 · 마지막 ' + (c.lastKm !== null && c.lastKm !== '' && c.lastKm !== undefined ? U.fmt(c.lastKm) + 'km' : '—') + (c.lastDate ? ' (' + esc(c.lastDate) + ')' : '');
+    } else {
+      var parts = [];
+      if (stt.nextDueKm !== null) parts.push('다음 <b>' + U.fmt(stt.nextDueKm) + 'km</b>' + (stt.kmLeft !== null ? (stt.kmLeft <= 0 ? ' (' + U.fmt(-stt.kmLeft) + 'km 초과)' : ' · 남은 ' + U.fmt(stt.kmLeft) + 'km') : ''));
+      if (stt.nextDueDate) parts.push('예상 <b>' + esc(stt.nextDueDate) + '</b>' + (stt.daysLeft !== null ? (stt.daysLeft <= 0 ? ' (' + (-stt.daysLeft) + '일 지남)' : ' · D-' + stt.daysLeft) : ''));
+      html += (cyc ? '주기 <b>' + cyc + '</b> · ' : '') + parts.join(' · ');
+    }
+    html += '</div>';
+    return html;
+  }
+  function renderCheckTab() {
+    var sec = ui.checkSection === 'repairs' ? 'repairs' : 'checklist';
+    var reps = (state.car.repairs || []).length;
+    var html = '<div class="seg check-subseg" id="checkSubSeg" role="tablist" aria-label="점검표와 수리 일지">' +
+      '<button class="seg-btn' + (sec === 'checklist' ? ' active' : '') + '" type="button" role="tab" data-action="check-section" data-section="checklist">📋 점검표</button>' +
+      '<button class="seg-btn' + (sec === 'repairs' ? ' active' : '') + '" type="button" role="tab" data-action="check-section" data-section="repairs">📝 수리 일지' + (reps ? ' (' + reps + ')' : '') + '</button>' +
+      '</div>';
+    return html + (sec === 'repairs' ? renderRepairsSection() : renderChecklistSection());
+  }
+  function renderChecklistSection() {
+    var pt = state.car.powertrain || 'gasoline';
+    var ptw = D.powertrainInfo(pt);
+    var allItems = D.checkItemsForPowertrain(pt);
+    var activeCat = (ui.checkCat === 'all' || D.CHECK_CATEGORIES.some(function (c) { return c.id === ui.checkCat; })) ? ui.checkCat : 'all';
+    var list = activeCat === 'all' ? allItems : allItems.filter(function (it) { return it.cat === activeCat; });
+    var counts = { good: 0, caution: 0, repair: 0, unchecked: 0 };
+    allItems.forEach(function (it) { counts[checkStatusOf(it.id).status] += 1; });
+    var catCounts = {};
+    D.CHECK_CATEGORIES.forEach(function (c) { catCounts[c.id] = allItems.filter(function (it) { return it.cat === c.id; }).length; });
+    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">🛠️ 정비 · 점검표 <span class="badge blue">' + ptw.icon + ' ' + esc(ptw.name) + ' · ' + allItems.length + '항목</span></div>' +
+      '<div class="set-actions"><button type="button" class="btn btn-soft btn-xs" data-action="check-reset">전체 미점검으로</button>' +
+      '<button type="button" class="btn btn-primary btn-xs" data-action="repair-new">＋ 수리 일지 작성</button></div></div>' +
+      '<p class="hint" style="margin:0 2px 8px">정비소에서 실제로 점검하는 항목을 5개 분야로 모았어요. 항목마다 <b>점검 상태 · 메모</b>를 남기고, 이상이 있으면 <b>수리 일지 작성</b>으로 바로 이어서 기록하세요. 「미등록」 소모품은 교체 이력이 생기기 전까지 다음 교체 시점을 임의로 계산하지 않아요.</p>' +
+      '<div class="check-summary">' +
+        '<div class="cs-good"><span>✅ 양호</span><b data-chk-count="good">' + counts.good + '</b></div>' +
+        '<div class="cs-caution"><span>⚠️ 주의</span><b data-chk-count="caution">' + counts.caution + '</b></div>' +
+        '<div class="cs-repair"><span>🔴 정비필요</span><b data-chk-count="repair">' + counts.repair + '</b></div>' +
+        '<div class="cs-unchecked"><span>⚪ 미점검</span><b data-chk-count="unchecked">' + counts.unchecked + '</b></div>' +
+      '</div>' +
+      '<div class="filter-row chk-cats" id="chkCats" role="group" aria-label="점검표 카테고리">' +
+        '<button type="button" class="chip-toggle' + (activeCat === 'all' ? ' on' : '') + '" data-action="check-cat" data-cat="all">전체 <small>' + allItems.length + '</small></button>' +
+        D.CHECK_CATEGORIES.map(function (c) {
+          return '<button type="button" class="chip-toggle' + (activeCat === c.id ? ' on' : '') + '" data-action="check-cat" data-cat="' + c.id + '">' + c.num + '. ' + esc(c.shortName) + ' <small>' + catCounts[c.id] + '</small></button>';
+        }).join('') +
+      '</div>';
+    if (!list.length) { html += '<div class="card">' + emptyState('🧰', '이 카테고리에는 현재 차종에 해당하는 항목이 없어요.', '') + '</div>'; return html; }
+    var cats = activeCat === 'all' ? D.CHECK_CATEGORIES : D.CHECK_CATEGORIES.filter(function (c) { return c.id === activeCat; });
+    cats.forEach(function (c) {
+      var items = list.filter(function (it) { return it.cat === c.id; });
+      if (!items.length) return;
+      html += '<div class="chk-cat-section" data-chk-cat="' + c.id + '">' +
+        '<div class="chk-cat-head"><span class="chk-num">' + c.num + '</span><div><b>' + c.icon + ' ' + esc(c.name) + '</b><small>' + esc(c.desc) + ' · ' + items.length + '항목</small></div></div>';
+      items.forEach(function (it) {
+        var cs = checkStatusOf(it.id);
+        var si = D.checkStatusInfo(cs.status);
+        var badgeCls = cs.status === 'good' ? 'ok' : cs.status === 'caution' ? 'warn' : cs.status === 'repair' ? 'due' : '';
+        html += '<div class="chk-card" data-chk-id="' + it.id + '" data-chk-cat="' + it.cat + '" data-chk-status="' + cs.status + '">' +
+          '<div class="chk-head"><div class="chk-name">' + it.icon + ' ' + esc(it.name) + '</div><span class="badge ' + badgeCls + '">' + si.icon + ' ' + si.name + '</span></div>' +
+          (it.note ? '<p class="chk-note">' + esc(it.note) + '</p>' : '') +
+          checkConsInfoHTML(it) +
+          '<div class="chk-status-row" role="group" aria-label="' + esc(it.name) + ' 점검 상태">' +
+            D.CHECK_STATUSES.map(function (s) {
+              return '<button type="button" class="chip-toggle' + (cs.status === s.id ? ' on' : '') + '" data-action="chk-status" data-id="' + it.id + '" data-status="' + s.id + '" aria-pressed="' + (cs.status === s.id ? 'true' : 'false') + '">' + s.icon + ' ' + s.name + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="chk-memo-row"><input class="input chk-memo" id="chkMemo-' + it.id + '" data-chk-memo="' + it.id + '" type="text" placeholder="메모 (예: 부품·정비소·다음에 볼 점)" maxlength="160" value="' + esc(cs.memo) + '"></div>' +
+          '<div class="chk-acts">' +
+            '<button type="button" class="btn btn-soft btn-xs" data-action="repair-from-check" data-id="' + it.id + '">📝 수리 일지 작성</button>' +
+            (cs.updatedAt ? '<span class="chk-updated">최근 점검 ' + esc(String(cs.updatedAt).slice(0, 10)) + '</span>' : '') +
+          '</div></div>';
+      });
+      html += '</div>';
+    });
+    html += '<p class="ic-disclaimer">점검표는 참고용 체크리스트예요. 실제 정비가 필요하면 정비소에서 정확한 진단을 받으세요. 법정 검사 주기·리콜 대상은 자동차365·사이버검사소·자동차리콜센터에서 확인하세요.</p>';
+    return html;
+  }
+
+  /* ---------- 수리 일지 (작성 · 조회 · 수정 · 삭제 · 검색/필터 · 가계부 연동) ---------- */
+  function repairLinkedTxs(repair) {
+    return state.transactions.filter(function (t) {
+      return (repair.txId && t.id === repair.txId) || (t.carKind === 'repair' && t.refId === repair.id) || t.repairId === repair.id;
+    });
+  }
+  function syncRepairLedger(repair) {
+    var linked = repairLinkedTxs(repair);
+    var want = !!(repair.ledger && Number(repair.cost) > 0);
+    if (!want) {
+      if (linked.length) state.transactions = state.transactions.filter(function (t) { return linked.indexOf(t) < 0; });
+      repair.txId = null;
+      return;
+    }
+    var tx = linked[0] || null;
+    if (linked.length > 1) state.transactions = state.transactions.filter(function (t) { return t === tx || linked.indexOf(t) < 0; });
+    var memo = '수리일지 · ' + repair.item + (repair.shop ? ' · ' + repair.shop : '') + (repair.symptom ? ' · ' + String(repair.symptom).slice(0, 40) : '');
+    if (tx) {
+      tx.type = 'expense'; tx.date = repair.date; tx.time = tx.time || nowHM(); tx.amount = repair.cost; tx.category = '교통/차량'; tx.payment = repair.payment;
+      tx.memo = memo; tx.source = 'car'; tx.carKind = 'repair'; tx.refId = repair.id; tx.repairId = repair.id;
+      repair.txId = tx.id;
+    } else {
+      var txId = U.uid();
+      state.transactions.push({
+        id: txId, type: 'expense', date: repair.date, time: nowHM(), amount: repair.cost, category: '교통/차량', payment: repair.payment,
+        memo: memo, source: 'car', carKind: 'repair', refId: repair.id, repairId: repair.id
+      });
+      repair.txId = txId;
+    }
+  }
+  function filteredRepairs() {
+    var q = String(ui.repairSearch || '').trim().toLowerCase();
+    var cat = ui.repairCat || 'all';
+    var list = (state.car.repairs || []).slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return String(b.createdAt || b.id).localeCompare(String(a.createdAt || a.id));
+    });
+    return list.filter(function (r) {
+      if (cat !== 'all' && r.cat !== cat) return false;
+      if (q) {
+        var hay = [r.item, r.symptom, r.shop, r.warranty, D.checkCategoryInfo(r.cat).name].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+  function repairRowHTML(r) {
+    var c = D.checkCategoryInfo(r.cat);
+    var linked = repairLinkedTxs(r).length > 0;
+    var syncBadge = (r.ledger && Number(r.cost) > 0 && linked)
+      ? '<span class="badge car">🚗 가계부 반영됨</span>'
+      : (r.ledger && Number(r.cost) > 0 ? '<span class="badge warn">🚗 가계부 연동 대기</span>' : '<span class="badge">가계부 미연동</span>');
+    var costTxt = Number(r.cost) > 0 ? U.won(r.cost) : '무료/비용 없음';
+    var chips = '<span class="fuel-chip">' + c.num + '. ' + c.icon + ' ' + esc(c.shortName) + '</span>';
+    if (r.odometer > 0) chips += '<span class="fuel-chip">주행 ' + U.fmt(r.odometer) + 'km</span>';
+    if (r.shop) chips += '<span class="fuel-chip">🏪 ' + esc(r.shop) + '</span>';
+    if (r.partsCost > 0) chips += '<span class="fuel-chip">부품 ' + U.won(r.partsCost) + '</span>';
+    if (r.laborCost > 0) chips += '<span class="fuel-chip">공임 ' + U.won(r.laborCost) + '</span>';
+    if (r.warranty) chips += '<span class="fuel-chip">🛡 ' + esc(r.warranty) + '</span>';
+    return '<div class="repair-card" data-repair-id="' + r.id + '" data-repair-cat="' + r.cat + '">' +
+      '<div class="repair-top"><div class="repair-date">📅 ' + esc(r.date) + ' <span class="badge blue">' + c.icon + ' ' + esc(c.shortName) + '</span></div><div class="repair-cost">' + costTxt + '</div></div>' +
+      '<div class="repair-item">🔧 ' + esc(r.item) + '</div>' +
+      (r.symptom ? '<div class="repair-line">🩺 <b>증상/원인</b> · ' + esc(r.symptom) + '</div>' : '') +
+      '<div class="repair-chips">' + chips + '</div>' +
+      '<div class="repair-foot"><span class="repair-sync">' + syncBadge + '</span><div class="repair-acts">' +
+        '<button type="button" class="btn btn-soft btn-xs" data-action="edit-repair" data-id="' + r.id + '">✏️ 수정</button>' +
+        '<button type="button" class="btn btn-ghost btn-xs" data-action="delete-repair" data-id="' + r.id + '">🗑 삭제</button>' +
+      '</div></div></div>';
+  }
+  function renderRepairsList() {
+    var box = document.getElementById('repairList');
+    if (!box) return;
+    var recs = filteredRepairs();
+    var cnt = document.getElementById('repairCount');
+    if (cnt) cnt.textContent = recs.length + '건';
+    if (!recs.length) {
+      var q = String(ui.repairSearch || '').trim();
+      var catF = ui.repairCat && ui.repairCat !== 'all';
+      box.innerHTML = '<div class="card">' + emptyState('📝', q || catF ? '조건에 맞는 수리 일지가 없어요.' : '아직 수리 일지가 없어요.<br>점검표·소모품에서 「수리 일지 작성」을 누르거나<br>아래 버튼으로 첫 기록을 남겨 보세요.',
+        '<button type="button" class="btn btn-primary btn-sm" data-action="repair-new">＋ 수리 일지 작성</button>') + '</div>';
+      return;
+    }
+    box.innerHTML = recs.map(repairRowHTML).join('');
+  }
+  function renderRepairsSection() {
+    var total = (state.car.repairs || []).length;
+    var cat = ui.repairCat || 'all';
+    var html = '<div class="card-head" style="margin:2px 2px 10px"><div class="card-title">📝 수리 일지 <span class="card-sub" id="repairCount">' + total + '건</span></div>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="repair-new">＋ 수리 일지 작성</button></div>' +
+      '<div class="search-wrap"><input id="repairSearch" class="input search-input" type="search" placeholder="🔍 항목·증상·정비소·보증 검색" aria-label="수리 일지 검색" autocomplete="off" value="' + esc(ui.repairSearch || '') + '"></div>' +
+      '<div class="filter-row" id="repairCats" role="group" aria-label="수리 일지 카테고리">' +
+        '<button type="button" class="chip-toggle' + (cat === 'all' ? ' on' : '') + '" data-action="repair-cat" data-cat="all">전체</button>' +
+        D.CHECK_CATEGORIES.map(function (c) {
+          return '<button type="button" class="chip-toggle' + (cat === c.id ? ' on' : '') + '" data-action="repair-cat" data-cat="' + c.id + '">' + c.num + '. ' + esc(c.shortName) + '</button>';
+        }).join('') +
+      '</div>' +
+      '<p class="hint" style="margin:0 2px 10px">날짜 · 주행거리 · 카테고리 · 수리 항목 · 증상/원인 · 정비소 · 부품/공임 · 보증/비고를 기록해요. <b>가계부 지출 연동</b>을 켜면 같은 기록은 중복 없이 교통/차량 지출로 반영돼요.</p>' +
+      '<div id="repairList"></div>';
+    return html;
+  }
+  function updateRepairPreview() {
+    var el = document.getElementById('rpPreview');
+    if (!el) return;
+    var cost = Math.round(U.num((document.getElementById('rpCost') || {}).value));
+    var ledger = document.getElementById('rpLedger') && document.getElementById('rpLedger').checked;
+    var cat = (document.getElementById('rpCat') || {}).value || 'engine';
+    var item = ((document.getElementById('rpItem') || {}).value || '').trim();
+    var parts = ['<b>' + esc(D.checkCategoryInfo(cat).name) + '</b>' + (item ? ' · ' + esc(item) : '')];
+    if (cost > 0) parts.push(ledger ? '가계부 <b>교통/차량</b> 지출 <b>' + U.won(cost) + '</b>로 반영' : '가계부 연동 OFF');
+    else parts.push(ledger ? '총비용이 0원이면 가계부에는 기록하지 않아요' : '가계부 미연동');
+    el.innerHTML = parts.join(' · ');
+  }
+  function openRepairModal(repair, prefill) {
+    var editing = !!repair;
+    var pays0 = payList();
+    var defPay = pays0.some(function (p) { return p.id === 'credit'; }) ? 'credit' : (pays0[0] ? pays0[0].id : 'credit');
+    var r = editing ? Object.assign({}, repair) : Object.assign({
+      date: todayStr(), odometer: Number(state.car.odometer) || 0, cat: 'engine', item: '', symptom: '', shop: '',
+      partsCost: 0, laborCost: 0, cost: 0, warranty: '', ledger: true, payment: defPay
+    }, prefill || {});
+    var cats = D.CHECK_CATEGORIES.map(function (c) {
+      return '<option value="' + c.id + '"' + (r.cat === c.id ? ' selected' : '') + '>' + c.num + '. ' + c.icon + ' ' + esc(c.name) + '</option>';
+    }).join('');
+    var pays = pays0.map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (r.payment === p.id ? ' selected' : '') + '>' + esc(p.icon || '💳') + ' ' + esc(p.name) + '</option>';
+    }).join('');
+    openModal(
+      modalHead(editing ? '✏️ 수리 일지 수정' : '📝 수리 일지 작성', editing ? '수정하면 연결된 가계부 지출도 중복 없이 함께 갱신돼요' : '정비소에서 받은 점검·수리 내역을 기록해요') +
+      '<input type="hidden" id="rpId" value="' + (editing ? esc(r.id) : '') + '">' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="rpDate" style="margin-top:0">날짜</label><input class="input" id="rpDate" type="date" value="' + esc(r.date || todayStr()) + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpOdo" style="margin-top:0">주행거리(km)</label><input class="input" id="rpOdo" type="text" inputmode="numeric" placeholder="예: 120500" value="' + (Number(r.odometer) > 0 ? String(r.odometer) : '') + '"></div></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpCat" style="margin-top:0">카테고리 (5종)</label><select class="input" id="rpCat">' + cats + '</select></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpItem" style="margin-top:0">수리 · 점검 항목</label><input class="input" id="rpItem" type="text" placeholder="예: 타이어 교체, 브레이크 패드 교환" maxlength="80" value="' + esc(r.item || '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpSymptom" style="margin-top:0">증상 · 원인</label><textarea class="input" id="rpSymptom" rows="2" placeholder="예: 주행 중 덜컹 소음 · 로워암 부싱 마모" maxlength="300" style="resize:vertical;line-height:1.5">' + esc(r.symptom || '') + '</textarea></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpShop" style="margin-top:0">정비소 · 업체</label><input class="input" id="rpShop" type="text" placeholder="예: 타이어프로 부산점" maxlength="60" value="' + esc(r.shop || '') + '"></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="rpParts" style="margin-top:0">부품비(원)</label><input class="input" id="rpParts" type="text" inputmode="numeric" placeholder="0" value="' + (Number(r.partsCost) > 0 ? String(r.partsCost) : '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpLabor" style="margin-top:0">공임(원)</label><input class="input" id="rpLabor" type="text" inputmode="numeric" placeholder="0" value="' + (Number(r.laborCost) > 0 ? String(r.laborCost) : '') + '"></div></div>' +
+      '<div class="form-grid-2"><div class="form-row"><label class="mini-label" for="rpCost" style="margin-top:0">총비용(원)</label><input class="input" id="rpCost" type="text" inputmode="numeric" placeholder="부품+공임 자동 합계" value="' + (Number(r.cost) > 0 ? String(r.cost) : '') + '"></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpPay" style="margin-top:0">결제수단</label><select class="input" id="rpPay">' + pays + '</select></div></div>' +
+      '<div class="form-row"><label class="mini-label" for="rpWarranty" style="margin-top:0">보증 · 비고</label><input class="input" id="rpWarranty" type="text" placeholder="예: 부품 보증 1년 · 무상수리" maxlength="160" value="' + esc(r.warranty || '') + '"></div>' +
+      '<label class="sms-check" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;background:var(--primary-soft);border-radius:12px;padding:9px 10px;margin-top:2px"><input type="checkbox" id="rpLedger"' + (r.ledger !== false ? ' checked' : '') + ' style="width:18px;height:18px;margin-top:1px;accent-color:var(--primary)"><span><b>가계부 지출 연동</b> — 총비용을 <b>교통/차량</b> 지출로 자동 반영해요.<br><small style="color:var(--muted)">같은 일지를 수정해도 지출이 중복으로 생기지 않아요 (ID 연동)</small></span></label>' +
+      '<div class="sheet-preview" id="rpPreview"></div>' +
+      '<div class="modal-foot">' + (editing ? '<button type="button" class="btn btn-ghost" data-action="delete-repair" data-id="' + esc(r.id) + '" style="margin-right:auto;color:var(--red)">삭제</button>' : '') +
+      '<button type="button" class="btn btn-ghost" data-action="modal-close">취소</button>' +
+      '<button type="button" class="btn btn-primary" data-action="save-repair">' + (editing ? '수정 저장' : '수리 일지 저장') + '</button></div>'
+    );
+    updateRepairPreview();
+  }
+  function saveRepair() {
+    var id = (document.getElementById('rpId') || {}).value || '';
+    var date = (document.getElementById('rpDate') || {}).value || todayStr();
+    var odo = Math.max(0, Math.round(U.num((document.getElementById('rpOdo') || {}).value)));
+    var cat = (document.getElementById('rpCat') || {}).value || 'engine';
+    if (!D.CHECK_CATEGORIES.some(function (c) { return c.id === cat; })) cat = 'engine';
+    var item = ((document.getElementById('rpItem') || {}).value || '').trim();
+    var symptom = ((document.getElementById('rpSymptom') || {}).value || '').trim();
+    var shop = ((document.getElementById('rpShop') || {}).value || '').trim();
+    var partsCost = Math.max(0, Math.round(U.num((document.getElementById('rpParts') || {}).value)));
+    var laborCost = Math.max(0, Math.round(U.num((document.getElementById('rpLabor') || {}).value)));
+    var cost = Math.max(0, Math.round(U.num((document.getElementById('rpCost') || {}).value)));
+    if (cost <= 0 && (partsCost > 0 || laborCost > 0)) cost = partsCost + laborCost;
+    var warranty = ((document.getElementById('rpWarranty') || {}).value || '').trim();
+    var payment = (document.getElementById('rpPay') || {}).value || 'credit';
+    var ledger = !!(document.getElementById('rpLedger') && document.getElementById('rpLedger').checked);
+    if (!item) { showToast('수리 · 점검 항목을 입력해 주세요'); return; }
+    if (!date) { showToast('날짜를 입력해 주세요'); return; }
+    snapshot();
+    var editing = !!id;
+    var rep = editing ? (state.car.repairs || []).filter(function (x) { return x.id === id; })[0] : null;
+    if (!rep) {
+      rep = { id: 'rep-' + U.uid(), createdAt: new Date().toISOString(), txId: null };
+      state.car.repairs = state.car.repairs || [];
+      state.car.repairs.push(rep);
+    }
+    rep.date = date; rep.odometer = odo; rep.cat = cat; rep.item = item.slice(0, 80); rep.symptom = symptom.slice(0, 300);
+    rep.shop = shop.slice(0, 60); rep.partsCost = partsCost; rep.laborCost = laborCost; rep.cost = cost; rep.warranty = warranty.slice(0, 160);
+    rep.ledger = ledger; rep.payment = payment;
+    syncRepairLedger(rep);
+    if (odo > (Number(state.car.odometer) || 0)) state.car.odometer = odo;
+    saveState(); closeModal();
+    ui.selectedDate = date; ui.month = U.periodKeyOf(date, paydayVal());
+    ui.carTab = 'check'; ui.checkSection = 'repairs';
+    renderAll();
+    var linkedOn = rep.ledger && rep.cost > 0;
+    var msg = (editing ? '수리 일지 수정' : '수리 일지 저장') + (linkedOn ? ' · 가계부 교통/차량에 반영 (' + U.won(rep.cost) + ')' : ' · 가계부 미연동');
+    showToast(msg, '되돌리기', undoLast, 4500);
+  }
+  function requestDeleteRepair(id) {
+    var r = (state.car.repairs || []).filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    var linked = repairLinkedTxs(r).length > 0;
+    openConfirm({
+      title: '수리 일지 삭제',
+      message: '<b>' + esc(r.item) + ' · ' + U.won(r.cost) + '</b> (' + esc(r.date) + ') 수리 일지를 삭제할까요?' + (linked ? '<br>연결된 <b>가계부 교통/차량 지출도 함께 삭제</b>돼요.' : ''),
+      confirmLabel: '삭제', danger: true,
+      onConfirm: function () {
+        snapshot();
+        var linkedTx = repairLinkedTxs(r);
+        if (linkedTx.length) state.transactions = state.transactions.filter(function (t) { return linkedTx.indexOf(t) < 0; });
+        state.car.repairs = (state.car.repairs || []).filter(function (x) { return x.id !== id; });
+        saveState(); closeModal(); renderAll();
+        showToast('수리 일지를 삭제했어요' + (linkedTx.length ? ' · 가계부 지출도 함께 삭제' : ''), '되돌리기', undoLast, 4500);
+      }
+    });
   }
 
   /* ============================================================
@@ -2545,7 +3015,8 @@
 
     document.getElementById('settingsAbout').innerHTML =
       '<div class="card-head"><div class="card-title">정보</div></div>' +
-      '<b>스마트 가계부 · 차계부 올인원</b> v3.2.1<br>' +
+      '<b>스마트 가계부 · 차계부 올인원</b> v3.3.0<br>' +
+      '🛠️ v3.3.0 — 5개 카테고리 정비·점검표(엔진·흡기·연료·배기 / 변속기·하체·조향·제동 / 전기·공조·외장·안전 / 차종별 특수 고장·정비 / 법정 검사·리콜·무상수리 · 차종별 필터링) · 항목별 양호/주의/정비필요/미점검·메모 · 📝 수리 일지(작성·수정·삭제·검색/필터·가계부 지출 ID 연동) · 📋 정기·종합검사 D-Day 카드(30일/7일/만료 경고) · 공식 바로가기(사이버검사소·자동차리콜센터·자동차365).<br>' +
       '💰 월급일 기준 정산 주기 · 💳 카드별 실적 게이지·계좌 잔액 · 🎯 목표 저축 트래커 · 📌 고정비/변동비 자동 분류 · 😊 소비 만족도·충동소비 분석 · 🔥 무지출 챌린지 · 📈 연간 대시보드.<br>' +
       '⚡ 홈 빠른 입력 칩 자유 편집(추가·수정·삭제·순서) · 💰 월 총 생활비 예산 + 고정 자동이체·변동 정기 지출·일반 지출을 빼는 「실제 남은 자유 생활비」 계산.<br>' +
       '🧮 카드 할부 계산기(수수료·월별 청구 합계) · 🔄 결제 문자 상호명 자동 치환 규칙 · 📝 수입·지출 메모 강화.<br>' +
@@ -4903,6 +5374,9 @@
       var beforeFuel = state.car.fuelLogs.length, beforeSvc = state.car.services.length;
       state.car.fuelLogs = state.car.fuelLogs.filter(function (l) { return l.txId !== tx.id && l.id !== tx.refId; });
       state.car.services = state.car.services.filter(function (sv) { return sv.txId !== tx.id && sv.id !== tx.refId; });
+      if (tx.carKind === 'repair') {
+        (state.car.repairs || []).forEach(function (rp) { if (rp.id === tx.refId || rp.id === tx.repairId || rp.txId === tx.id) rp.txId = null; });
+      }
       if (beforeFuel !== state.car.fuelLogs.length || beforeSvc !== state.car.services.length) {
         var maxOdo = state.car.fuelLogs.reduce(function (a, l) { return Math.max(a, Number(l.odometer) || 0); }, 0);
         if (maxOdo > 0) state.car.odometer = maxOdo;
@@ -5862,6 +6336,42 @@
       case 'car-quick-clear': clearCarQuick(); break;
       case 'car-quick-save': saveCarQuick(); break;
       case 'save-cons-done': saveConsDone(); break;
+      case 'edit-inspection': openInspectionModal(); break;
+      case 'save-inspection': saveInspection(); break;
+      case 'check-section': ui.checkSection = el.dataset.section === 'repairs' ? 'repairs' : 'checklist'; renderCar(); break;
+      case 'check-cat': ui.checkCat = el.dataset.cat || 'all'; renderCar(); break;
+      case 'chk-status': setCheckStatus(el.dataset.id, el.dataset.status); break;
+      case 'check-reset': {
+        openConfirm({
+          title: '점검표 초기화', message: '모든 항목의 점검 상태와 메모를 <b>미점검</b>으로 되돌릴까요?', confirmLabel: '초기화', danger: true,
+          onConfirm: function () { snapshot(); state.car.checklist = {}; saveState(); closeModal(); renderCar(); showToast('점검표를 전체 미점검으로 초기화했어요', '되돌리기', undoLast); }
+        });
+        break;
+      }
+      case 'repair-new': openRepairModal(null, null); break;
+      case 'repair-from-check': {
+        var rchk = D.checkItemById(el.dataset.id);
+        if (rchk) openRepairModal(null, { item: rchk.name, cat: rchk.cat, odometer: Number(state.car.odometer) || 0 });
+        break;
+      }
+      case 'repair-from-consumable': {
+        var rcons = state.car.consumables.filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (rcons) openRepairModal(null, { item: rcons.name, cat: D.checkCategoryForConsumable(rcons.name), odometer: Number(state.car.odometer) || 0 });
+        break;
+      }
+      case 'edit-repair': {
+        var erp = (state.car.repairs || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+        if (erp) openRepairModal(erp);
+        break;
+      }
+      case 'save-repair': saveRepair(); break;
+      case 'delete-repair': requestDeleteRepair(el.dataset.id); break;
+      case 'repair-cat': {
+        ui.repairCat = el.dataset.cat || 'all';
+        document.querySelectorAll('#repairCats [data-action="repair-cat"]').forEach(function (b) { b.classList.toggle('on', b.dataset.cat === ui.repairCat); });
+        renderRepairsList();
+        break;
+      }
       case 'toggle-major': {
         var mid = el.dataset.major;
         var mItem = el.closest('.major-item');
@@ -5977,6 +6487,18 @@
         carQuick.text = t.value; scheduleCarQuickParse();
       } else if (t.id === 'cqKm' || t.id === 'cqAmount') {
         updateCarQuickNext();
+      } else if (t.dataset && t.dataset.chkMemo) {
+        saveCheckMemo(t.dataset.chkMemo, t.value);
+      } else if (t.id === 'repairSearch') {
+        ui.repairSearch = t.value; renderRepairsList();
+      } else if (t.id === 'rpParts' || t.id === 'rpLabor') {
+        var rpc = Math.round(U.num((document.getElementById('rpParts') || {}).value));
+        var rlc = Math.round(U.num((document.getElementById('rpLabor') || {}).value));
+        var rcostEl = document.getElementById('rpCost');
+        if (rcostEl) rcostEl.value = (rpc + rlc) > 0 ? String(rpc + rlc) : '';
+        updateRepairPreview();
+      } else if (t.id === 'rpCost' || t.id === 'rpItem') {
+        updateRepairPreview();
       }
     });
 
@@ -6023,6 +6545,8 @@
       }
       else if (t.id === 'icMonths' || t.id === 'icCard') { syncInstCalcInputs(); renderInstCalcResult(); }
       else if (t.id === 'cdDate') updateConsDonePreview();
+      else if (t.dataset && t.dataset.chkMemo) saveState();
+      else if (t.id === 'rpCat' || t.id === 'rpLedger') updateRepairPreview();
       else if (t.id === 'shopRegion') { shopState.region = t.value; shopRefreshLinks(); }
       else if (t.id === 'cqCons' || t.id === 'cqRotation') { updateCarQuickNext(); }
       else if (t.id === 'cqAmount') { var cqa = Math.round(U.num(t.value)); t.value = cqa ? U.fmt(cqa) : ''; updateCarQuickNext(); }
@@ -6114,11 +6638,15 @@
       car: {
         dueItems: carDueItems, showAlert: openCarAlertModal, maybeShowAlert: maybeShowCarAlerts,
         historyFor: consHistoryFor, openHistory: openConsHistoryModal, openTimeline: openServiceTimelineModal,
-        monthlyDrivingKm: monthlyDrivingKm, timelineRecords: timelineRecords
+        monthlyDrivingKm: monthlyDrivingKm, timelineRecords: timelineRecords,
+        inspectionStatus: inspectionStatus, openInspection: openInspectionModal,
+        checkItemsFor: function (pt, cat) { return D.checkItemsForPowertrain(pt || state.car.powertrain, cat); },
+        openRepair: openRepairModal, repairs: function () { return state.car.repairs; }, linkedTxs: repairLinkedTxs,
+        checkStatusOf: checkStatusOf
       },
       shop: { open: openShopFinder, state: function () { return shopState; } },
       rules: { find: findMerchantRule },
-      version: '3.2.1'
+      version: '3.3.0'
     };
   }
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>스마트 가계부 · 차계부 올인원</title>
-<meta name="description" content="가계부와 차계부가 100% 자동 연동되는 개인용 모바일 PWA. 3초 빠른 입력·카드 할부·달력·카테고리 예산·고정지출 알림·주유 실연비·소모품 교체 게이지·리포트·CSV/JSON 백업까지." />
+<meta name="description" content="가계부와 차계부가 100% 자동 연동되는 개인용 모바일 PWA. 3초 빠른 입력·카드 할부·달력·카테고리 예산·고정지출 알림·주유 실연비·5개 카테고리 정비·점검표·수리 일지·정기/종합검사 D-Day·소모품 교체 게이지·리포트·CSV/JSON 백업까지." />
 <meta name="theme-color" content="#F2F4F6" id="metaTheme" />
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=3.2.1" />
+<link rel="stylesheet" href="assets/style.css?v=3.3.0" />
 <script>
   /* 첫 페인트 전에 저장된 테마를 적용해 깜빡임을 막습니다. (기본 = 밝은 라이트) */
   (function () {
@@ -123,6 +123,7 @@
     <!-- ══════════════ 차계부 ══════════════ -->
     <section id="view-car" class="view" aria-label="차계부">
       <div id="carProfileCard" class="card car-hero"></div>
+      <div id="carInspectionCard"></div>
       <div id="carRoadmap"></div>
       <div id="carQuickInput">
         <div class="card car-quick-card">
@@ -140,6 +141,7 @@
         <button class="seg-btn active" type="button" role="tab" data-car-tab="fuel">주유·충전</button>
         <button class="seg-btn" type="button" role="tab" data-car-tab="service">정비·기타</button>
         <button class="seg-btn" type="button" role="tab" data-car-tab="consum">소모품</button>
+        <button class="seg-btn" type="button" role="tab" data-car-tab="check">점검·수리</button>
       </div>
       <div id="carShopCard"></div>
       <div id="carTabBody"></div>
@@ -342,10 +344,10 @@
   <input type="file" id="restoreFile" accept="application/json,.json" hidden />
 </div>
 
-<script src="assets/data.js?v=3.2.1"></script>
-<script src="assets/charts.js?v=3.2.1"></script>
-<script src="assets/sms-parser.js?v=3.2.1"></script>
-<script src="assets/app.js?v=3.2.1"></script>
-<script src="assets/capacitor-extras.js?v=3.2.1"></script>
+<script src="assets/data.js?v=3.3.0"></script>
+<script src="assets/charts.js?v=3.3.0"></script>
+<script src="assets/sms-parser.js?v=3.3.0"></script>
+<script src="assets/app.js?v=3.3.0"></script>
+<script src="assets/capacitor-extras.js?v=3.3.0"></script>
 </body>
 </html>
