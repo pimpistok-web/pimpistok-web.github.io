@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>개인정보처리방침 — DeskPlan 2027</title>
+<meta name="description" content="DeskPlan 2027 안드로이드 앱(v2.2) 개인정보처리방침: 기기 내 저장, 개발자 전송 없음, 선택적 BYO AES-256-GCM 암호화 동기화.">
+<meta name="robots" content="index, follow">
+<style>
+  :root{
+    --bg:#F4F0E6; --card:#FFFFFF; --ink:#1B2430; --ink2:#465160; --muted:#7D8794;
+    --line:#E4DFD2; --accent:#146B58; --accent-t:#E1F0EA; --gold:#9C6C1C; --gold-t:#F7EEDB;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#131618; --card:#1B2024; --ink:#E9EEF0; --ink2:#B8C4C9; --muted:#82909A;
+      --line:#2A3237; --accent:#3FB698; --accent-t:#15342D; --gold:#D9A64A; --gold-t:#33290F; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.72;-webkit-text-size-adjust:100%}
+  .wrap{max-width:820px;margin:0 auto;padding:28px 16px calc(56px + env(safe-area-inset-bottom))}
+  header{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(145deg,#1B806A,#11594A);display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;flex:none}
+  .brand b{font-size:17px;letter-spacing:-.02em}
+  h1{font-size:25px;letter-spacing:-.03em;margin:0 0 6px;line-height:1.25;word-break:keep-all}
+  .lead{color:var(--muted);font-size:13.5px;margin:0;word-break:keep-all}
+  .lead code{font-size:12.5px}
+  h2{font-size:17px;margin:28px 0 10px;letter-spacing:-.02em;line-height:1.35;word-break:keep-all;display:flex;align-items:baseline;gap:8px}
+  h2 .n{flex:none;color:var(--accent);font-weight:800;font-size:14px}
+  p,li{color:var(--ink2);word-break:keep-all}
+  p{margin:8px 0}
+  ul,ol{padding-left:20px;margin:8px 0}
+  li{margin:5px 0}
+  strong{color:var(--ink);font-weight:800}
+  a{color:var(--accent);font-weight:700;word-break:break-all}
+  code{background:var(--accent-t);color:var(--accent);padding:1px 6px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+  .tbl-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:300px}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13.5px;vertical-align:top;word-break:keep-all}
+  th{background:var(--gold-t);color:var(--gold);font-weight:700;width:30%}
+  tr:last-child th,tr:last-child td{border-bottom:none}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
+  .box strong{color:var(--ink)}
+  .box.accent{border-color:var(--accent);background:var(--accent-t)}
+  .box.accent strong{color:var(--accent)}
+  footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;word-break:keep-all}
+  footer p{color:var(--muted);margin:4px 0}
+  @media (max-width:420px){
+    .wrap{padding:20px 13px calc(48px + env(safe-area-inset-bottom))}
+    h1{font-size:22px}
+    th,td{font-size:13px;padding:9px 10px}
+  }
+  @media print{
+    body{background:#fff;color:#111}
+    .wrap{max-width:none;padding:0}
+    .box,.tbl-scroll{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="mark">DP</span><b>DeskPlan 2027</b></div>
+    <h1>개인정보처리방침</h1>
+    <p class="lead">시행일: 2026-12-24 · 버전 2.2 · 적용 대상: DeskPlan 2027 안드로이드 앱 (<code>com.deskplan2027.app</code>, 버전 2.2.0) 및 단일 HTML 판 v2.2 한국어판</p>
+  </header>
+
+  <p>DeskPlan 2027(이하 “앱”)은 이용자의 개인정보를 최소한으로 다루며, 기본 상태에서 <strong>어떤 개인정보도 개발자나 제3자에게 전송하지 않습니다.</strong> 이 방침은 앱이 어떤 정보를 어디에 저장하고, 어떤 경우에만 외부와 통신하는지 설명합니다.</p>
+
+  <h2><span class="n">1</span>한눈에 보기</h2>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>회원가입·로그인</th><td>없음. 계정을 만들지 않으며 이름·전화번호·이메일을 수집하지 않습니다.</td></tr>
+    <tr><th>개발자 서버</th><td>운영하지 않습니다. 개발자는 이용자의 일정·메모·가계부·비밀번호에 접근할 수 없습니다.</td></tr>
+    <tr><th>기본 데이터 저장</th><td><strong>이 기기 안</strong>의 앱 WebView <code>localStorage</code>에만 저장됩니다.</td></tr>
+    <tr><th>광고·분석·추적</th><td>없음. 광고 SDK, 분석 SDK, 쿠키, 맞춤 광고, 사용 기록 수집을 사용하지 않습니다.</td></tr>
+    <tr><th>앱 권한</th><td><code>INTERNET</code> 하나만 선언합니다. 위치·카메라·마이크·연락처·저장소·알림 권한이 없습니다.</td></tr>
+    <tr><th>외부 통신</th><td>이용자가 <strong>직접 켠</strong> “클라우드 동기화(BYO)”에서만, 이용자가 지정한 저장소로 <strong>AES-256-GCM으로 암호화된 암호문</strong>을 주고받습니다. 동기화를 끄면 외부 네트워크 요청은 0건입니다.</td></tr>
+    <tr><th>목표 빙고 가져오기</th><td>v2.2에서 추가된 기능으로, 이용자가 기기에서 고른 <strong>로컬 JSON/CSV 파일</strong>만 읽습니다. 외부로 보내는 데이터는 없습니다.</td></tr>
+  </table>
+  </div>
+
+  <h2><span class="n">2</span>기기 안에 저장되는 정보</h2>
+  <p>앱은 다음 정보를 이용자의 기기 안에만 저장합니다.</p>
+  <ul>
+    <li><strong>플래너 데이터</strong>: 일정, 타임블록, 할 일, 습관 기록, D-Day, 빠른 메모·날짜별 메모, 월간 가계부, 고정 구독, 포모도로 설정, 테마·설정값.</li>
+    <li><strong>목표 빙고에서 가져온 할 일(v2.2)</strong>: 이용자가 “목표 빙고” 앱에서 내보낸 JSON/CSV 파일을 가져온 경우, 그 목표의 제목·카테고리·기간·완료 여부·완료일·메모와 중복 방지용 식별자(<code>externalId</code>)가 기기의 <code>localStorage</code>에 할 일 항목으로 저장됩니다.</li>
+    <li><strong>저장 위치</strong>: 앱 WebView의 <code>localStorage</code> 키 <code>deskplan2027.kr.v2</code> (보안 설정은 <code>deskplan2027.kr.v2.security</code>). 앱을 삭제하거나 Android 설정에서 앱 데이터를 지우면 함께 삭제됩니다.</li>
+    <li><strong>앱 잠금·비밀번호 설정</strong>: 비밀번호 원문은 저장하지 않습니다. PBKDF2-SHA256(150,000회, 16바이트 랜덤 salt) 해시와 잠금 설정만 기기에 저장합니다.</li>
+    <li><strong>동기화 설정(사용한 경우에만)</strong>: 이용자가 입력한 저장소 종류, URL, GitHub Gist ID, Personal Access Token 또는 인증 토큰이 기기의 <code>localStorage</code>에만 저장됩니다. 개발자나 제3자에게 전달되지 않습니다.</li>
+    <li><strong>백업·내보내기 파일</strong>: 이용자가 “JSON 백업 내보내기”, “파일 저장”, “.deskplan 암호화 저장”, “.ics 내보내기”를 누른 경우에만, Android 10 이상에서는 시스템 다운로드 폴더의 <code>Downloads/DeskPlan/</code>에, Android 7~9에서는 앱 전용 다운로드 폴더(<code>Android/data/com.deskplan2027.app/files/Download/DeskPlan/</code>)에 저장합니다. 이 파일들은 이용자가 직접 관리·삭제합니다.</li>
+  </ul>
+
+  <h2><span class="n">3</span>앱이 사용하는 권한</h2>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th><code>android.permission.INTERNET</code></th><td>이용자가 “클라우드 동기화(BYO)”를 켠 경우에만 이용자가 지정한 GitHub Gist / Google Apps Script / 사용자 지정 REST 저장소와 암호문을 주고받기 위해 사용합니다. 동기화를 켜지 않으면 외부 네트워크 요청은 0건입니다.</td></tr>
+    <tr><th><code>com.deskplan2027.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</code></th><td>AndroidX·Capacitor 구성요소가 앱 내부 수신기 보호를 위해 자동으로 추가하는 <strong>앱 내부 전용 서명 권한</strong>입니다. 사용자에게 권한 허용 창이 뜨지 않으며 다른 앱이 접근할 수 없습니다.</td></tr>
+  </table>
+  </div>
+  <p>위치, 카메라, 마이크, 연락처, 캘린더, 알림, 저장소 읽기/쓰기 권한은 <strong>요청하지 않습니다.</strong> 파일 열기는 Android 시스템 문서 선택기(Storage Access Framework)로 이용자가 고른 파일만 읽고, 파일 저장은 Android 10 이상의 MediaStore 또는 앱 전용 폴더를 사용하므로 별도 저장소 권한이 필요하지 않습니다. 또한 <code>allowBackup=false</code>로 설정되어 Android 자동 백업으로 앱 데이터가 외부로 복사되지 않습니다.</p>
+
+  <h2><span class="n">4</span>v2.2 목표 빙고 가져오기 (로컬 파일 읽기)</h2>
+  <p>DeskPlan 2027 v2.2는 “목표 빙고” 앱에서 내보낸 <code>.json</code> 또는 <code>.csv</code> 파일을 가져와 할 일 목록에 추가할 수 있습니다.</p>
+  <ul>
+    <li>가져오기는 이용자가 파일 선택기에서 <strong>직접 고른 로컬 파일</strong>만 읽으며, 이 과정에서 외부 서버로 전송되는 데이터는 없습니다.</li>
+    <li>가져온 목표는 기존 일정·할 일·메모·습관·D-Day·가계부를 덮어쓰지 않고 할 일 목록 끝에 추가됩니다.</li>
+    <li>같은 파일을 다시 가져와도 <code>externalId</code> 기준으로 중복 항목은 건너뜁니다.</li>
+    <li>파일 내용은 기기의 <code>localStorage</code>에만 저장되며, 개발자 서버는 관여하지 않습니다.</li>
+  </ul>
+
+  <h2><span class="n">5</span>선택적 외부 통신 — BYO(Bring Your Own) 암호화 동기화</h2>
+  <p>동기화는 <strong>기본적으로 꺼져 있습니다.</strong> 이용자가 설정에서 직접 켜고 저장소를 지정했을 때에만 동작하며, 다음 구조로 처리됩니다.</p>
+  <ol>
+    <li>이용자의 데이터는 기기를 떠나기 <strong>전에</strong> 기기 안에서 <strong>AES-256-GCM</strong>으로 암호화됩니다.
+      <ul>
+        <li>키 유도: 비밀번호 + 봉투마다 새로 만드는 16바이트 랜덤 salt → PBKDF2-SHA256 150,000회</li>
+        <li>IV: 12바이트 랜덤</li>
+        <li>비밀번호는 파일이나 클라우드에 저장되지 않습니다.</li>
+      </ul>
+    </li>
+    <li>외부 저장소에는 아래 형태의 <strong>암호문 봉투 하나</strong>만 저장됩니다:
+      <blockquote><code>{ v: 2, app: "deskplan2027", lang, updatedAt, salt, iv, ct }</code></blockquote>
+    </li>
+    <li>저장소는 이용자가 직접 선택합니다:
+      <ul>
+        <li>GitHub Gist (이용자 본인의 Personal Access Token, gist 권한)</li>
+        <li>Google Apps Script 웹 앱 (이용자 본인의 Google Drive)</li>
+        <li>사용자 지정 JSON REST 엔드포인트 (GET/PUT)</li>
+      </ul>
+    </li>
+    <li>해당 서비스로 전송되는 정보는 위 암호문 봉투와 인증 헤더뿐이며, 평문 일정·메모·비밀번호는 전송되지 않습니다. 각 서비스의 개인정보 처리방침과 약관이 함께 적용됩니다.</li>
+    <li>이용자가 동기화를 끄거나 비밀번호 잠금을 풀지 않으면 앱은 외부 네트워크를 사용하지 않습니다.</li>
+  </ol>
+
+  <h2><span class="n">6</span>수집하지 않는 정보</h2>
+  <ul>
+    <li>이름, 전화번호, 이메일, 생년월일, 주소, 위치, 연락처, 사진, 통화·문자 기록</li>
+    <li>기기 식별자(광고 ID 등), 설치·사용 통계, 충돌 보고, 행동 분석 데이터</li>
+    <li>앱은 광고를 게재하지 않으며 제3자 광고·분석·크래시 보고 SDK를 포함하지 않습니다.</li>
+  </ul>
+
+  <h2><span class="n">7</span>정보의 보관, 파기 및 이용자 권리</h2>
+  <ul>
+    <li>모든 데이터는 이용자의 기기에만 보관됩니다. 앱 내에서 개별 항목을 삭제하거나, “빈 상태로 시작”으로 전체 데이터를 비우거나, Android 설정 → 앱 → DeskPlan 2027 → 저장공간 → 데이터 삭제로 모든 로컬 데이터를 삭제할 수 있습니다.</li>
+    <li>클라우드 동기화를 사용한 경우, 이용자가 지정한 저장소(GitHub Gist, Google Drive, 사용자 지정 서버)에 저장된 암호문은 해당 서비스에서 직접 삭제할 수 있습니다.</li>
+    <li>비밀번호를 잊은 경우 클라우드의 암호문과 <code>.deskplan</code> 암호화 파일은 복구할 수 없습니다(비밀번호를 저장하지 않기 때문입니다).</li>
+  </ul>
+
+  <h2><span class="n">8</span>아동의 개인정보</h2>
+  <p>앱은 만 14세 미만 아동을 대상으로 하지 않으며, 아동의 개인정보를 수집하지 않습니다.</p>
+
+  <h2><span class="n">9</span>방침의 변경</h2>
+  <p>이 방침이 변경되는 경우 앱 업데이트 또는 배포 페이지에 변경 내용과 시행일을 게시합니다. 중요한 변경이 있는 경우 앱 내 안내로 알립니다.</p>
+
+  <h2><span class="n">10</span>문의</h2>
+  <div class="box accent">
+    <p><strong>개인정보 처리에 관한 문의</strong><br>
+    서비스명: DeskPlan 2027 (개인 개발자)<br>
+    이메일: <a href="mailto:pimpistok@gmail.com">pimpistok@gmail.com</a></p>
+  </div>
+
+  <h2><span class="n">11</span>Google Play 데이터 보안 참고 요약</h2>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>데이터 수집</th><td>없음 (개발자 서버로 전송·수집되는 데이터 없음)</td></tr>
+    <tr><th>데이터 공유</th><td>없음</td></tr>
+    <tr><th>전송 중 암호화</th><td>해당 없음(개발자 전송 없음). 선택적 BYO 동기화 시 기기에서 AES-256-GCM으로 암호화한 뒤 이용자가 지정한 저장소로 전송</td></tr>
+    <tr><th>데이터 삭제</th><td>앱 삭제 또는 Android 설정에서 앱 데이터 삭제로 즉시 삭제</td></tr>
+  </table>
+  </div>
+
+  <footer>
+    <p>시행일 2026-12-24 · 버전 2.2 (앱 버전 2.2.0, 패키지 <code>com.deskplan2027.app</code>)</p>
+    <p>© DeskPlan 2027. 이 문서는 Google Play 스토어 제출용 공개 개인정보처리방침입니다.</p>
+  </footer>
+</div>
+</body>
+</html>
