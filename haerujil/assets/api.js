@@ -785,6 +785,85 @@ window.HJ_API = (function () {
     return String(q || "").replace(/\s*(?:지하\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*호)?$/, "").trim();
   }
 
+  /* ---- 한국 임야(산)·지번 주소 폴백 (2026-12-23) ----
+     해외 지오코더(Nominatim·Photon·Open-Meteo)가 ‘부산 기장군 일광읍 이천리 산 1-2’ 같은
+     지번을 못 찾았을 때, 뒤의 ‘산 1-2’ / 번지를 떼어 낸 상위 지명(‘…일광읍 이천리’)으로
+     내장 색인(HJ_PLACES)에서 찾아 줍니다. 동명의 리(예: 이천리 4곳)는
+     시·도·시·군·읍·면 키워드가 일치하는 쪽을 1순위로 고릅니다. */
+  var PROV_SHORT = {
+    "부산": "부산광역시", "울산": "울산광역시", "대구": "대구광역시", "인천": "인천광역시",
+    "광주": "광주광역시", "대전": "대전광역시", "세종": "세종특별자치시", "경기": "경기도",
+    "강원": "강원특별자치도", "강원도": "강원특별자치도", "충북": "충청북도", "충남": "충청남도",
+    "전북": "전북특별자치도", "전라북도": "전북특별자치도", "전남": "전라남도",
+    "경북": "경상북도", "경남": "경상남도", "제주": "제주특별자치도", "제주도": "제주특별자치도"
+  };
+  var FALLBACK_KIND_RANK = { "마을": 0, "동네": 0, "읍·면": 1, "행정": 1,
+    "항구": 2, "해변": 2, "방파제": 2, "선착장": 2, "섬": 3, "곶": 3 };
+
+  function localAddressFallback(query) {
+    if (!window.HJ_PLACES || !window.HJ_PLACES.length) return [];
+    var raw = String(query || "").trim();
+    if (!raw) return [];
+    /* 끝의 ‘산 1-2’ 또는 ‘123-4번지’ 같은 상세 번지를 떼어 냅니다 */
+    var m = raw.match(/^(.*?)\s*(?:산\s*)?\d+(?:\s*-\s*\d+)?\s*(?:번지|일원|호)?\s*$/);
+    var base = (m ? m[1] : raw).trim();
+    var detail = m ? raw.slice(m[1].length).trim().replace(/\s+/g, " ") : "";
+    if (!base) return [];
+    var toks = base.split(/\s+/).filter(Boolean);
+    if (!toks.length) return [];
+    toks = toks.map(function (t, i) {
+      if (i === 0 && PROV_SHORT[t]) return PROV_SHORT[t];
+      return t;
+    });
+    /* 뒤 토큰(리·동·읍·면 이름)부터 내장 색인에서 정확히 같은 이름을 찾습니다 */
+    for (var ti = toks.length - 1; ti >= 0; ti--) {
+      var q = toks[ti];
+      if (q.length < 2) continue;
+      var hits = [];
+      for (var i = 0; i < window.HJ_PLACES.length; i++) {
+        var p = window.HJ_PLACES[i];
+        if (p.n !== q) continue;
+        var aN = String(p.a || "").replace(/\s+/g, "");
+        var sc = 0;
+        for (var k = 0; k < toks.length; k++) {
+          if (k === ti) continue;
+          var tk = toks[k].replace(/\s+/g, "");
+          if (tk.length < 2) continue;
+          if (aN.indexOf(tk) !== -1) sc += 10;
+          else {
+            var stem = tk.replace(/(특별자치도|특별시|광역시|시|군|구|읍|면)$/, "");
+            if (stem.length >= 2 && aN.indexOf(stem) !== -1) sc += 4;
+          }
+        }
+        sc -= (FALLBACK_KIND_RANK[p.k] === undefined ? 5 : FALLBACK_KIND_RANK[p.k]);
+        hits.push({ p: p, sc: sc });
+      }
+      if (!hits.length) continue;
+      hits.sort(function (a, b) { return b.sc - a.sc || a.p.n.length - b.p.n.length; });
+      var top = hits[0].sc;
+      var out = [];
+      for (var j = 0; j < hits.length && j < 6; j++) {
+        if (j > 0 && top - hits[j].sc > 6) break;
+        var hp = hits[j].p;
+        var det = detail || "상세 번지";
+        out.push({
+          name: hp.n,
+          area: (hp.a ? hp.a + " · " : "") + hp.k,
+          kind: hp.k,
+          region: hp.region,
+          lat: hp.y,
+          lon: hp.x,
+          source: "index",
+          approx: true,
+          approxDetail: detail,
+          approxNote: "정확한 번지(" + det + ") 대신 '" + hp.n + "' 인근으로 표시했어요 · 지도를 직접 눌러 미세 조정 가능"
+        });
+      }
+      return out;
+    }
+    return [];
+  }
+
   /* Nominatim display_name("도로, 동, 구, 시, 우편번호, 대한민국")에서 시·도 → 시·군·구 두 단계만 */
   function areaFromDisplay(displayName, exclude) {
     var parts = String(displayName || "").split(",").map(function (s) { return s.trim(); })
@@ -925,6 +1004,36 @@ window.HJ_API = (function () {
     if (!q) return Promise.resolve([]);
 
     if (looksLikeAddress(q)) {
+      var localHits = localAddressFallback(q);
+      var mt = q.match(/([가-힣]{2,}(?:리|동|읍|면))\s*(?:산\s*)?\d/);
+      var targetTok = mt ? mt[1] : "";
+      var isSan = /(^|\s)산\s*\d/.test(q);
+      var preferLocal = function (res) {
+        res = res || [];
+        /* 산 지번(‘… 이천리 산 1-2’)은 해외 지오코더가 번지를 거의 못 찾습니다.
+           내장 색인이 시·군·읍·면까지 맞춘 근사 결과를 냈고, 원격 결과가 실제
+           리·동 이름을 담지 못했으면 근사 결과를 1순위로 돌려줍니다. */
+        if (!localHits.length) return res;
+        var precise = targetTok && res.some(function (r) {
+          return String((r.name || "") + " " + (r.area || "")).indexOf(targetTok) !== -1;
+        });
+        if (isSan || (targetTok && !precise)) {
+          var seen = {}, out = [];
+          localHits.concat(res).forEach(function (r) {
+            var key = r.name + "@" + Number(r.lat).toFixed(3) + "," + Number(r.lon).toFixed(3);
+            if (!seen[key]) { seen[key] = 1; out.push(r); }
+          });
+          return out;
+        }
+        return res;
+      };
+
+      if (isSan && localHits.length) {
+        /* 산 지번은 Nominatim 원문만 확인해(운 좋게 정확히 찾으면 그것 사용) 못 찾으면
+           내장 색인 근사 결과를 바로 사용합니다(Photon·Open-Meteo 왕복 생략). */
+        return nominatimLooseSearch(q).then(preferLocal);
+      }
+
       return nominatimLooseSearch(q).then(function (a) {
         if (a.length) return a;
         var stripped = stripTrailingNumber(q);
@@ -933,11 +1042,14 @@ window.HJ_API = (function () {
           return photonLoose(q).then(function (c) {
             if (c.length) return c;
             return geocodeName(q).then(function (n) {
-              return n.length ? n : openMeteoGeocode(q);
+              if (n.length) return n;
+              return openMeteoGeocode(q).then(function (mm) {
+                return mm.length ? mm : localHits;
+              });
             });
           });
         });
-      });
+      }).then(preferLocal);
     }
 
     return geocodeName(q).then(function (a) {
@@ -1019,6 +1131,7 @@ window.HJ_API = (function () {
     load: load,
     geocode: geocode,
     looksLikeAddress: looksLikeAddress,
+    localAddressFallback: localAddressFallback,
     reverseGeocode: reverseGeocode,
     fmtHM: fmtHM,
     buildModel: buildModel

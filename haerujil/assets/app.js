@@ -672,6 +672,7 @@
             '<h1 class="hero-name">' + esc(state.spot.name) + "</h1>" +
             '<div class="hero-sub">' + esc(state.spot.area || "") + (regionLabel ? " · " + regionLabel + "권" : "") +
               " · " + esc(dateLabel) + "</div>" +
+            (state.spot.approxNote ? '<div class="approx-note">📍 <b>근사 위치 안내</b> · ' + esc(state.spot.approxNote) + "</div>" : "") +
             (m.marineRef ? '<div class="hero-sub" style="color:var(--cyan)">🌊 수온·파고·조위는 가장 가까운 바다 포인트 <b>' +
               esc(m.marineRef.name) + "</b> 기준 (" + m.marineRef.km.toFixed(1) + "km)</div>" : "") +
           "</div>" +
@@ -1148,7 +1149,7 @@
     if (!items.length && !opts.searching) {
       box.innerHTML = '<div style="padding:12px;font-size:13px;color:var(--muted)">' +
         "‘" + esc(opts.query || "") + "’ 결과가 없습니다. 동네·항구·섬 이름이나 도로명·지번 주소를 적어 보세요." +
-        '<br><span class="small">예: 구서동 · 송정 · 명선도 · 벽련항 · 부산 금정구 중앙대로 1500</span></div>';
+        '<br><span class="small">예: 구서동 · 송정 · 명선도 · 이동항 · 부산 금정구 중앙대로 1500 · 부산 기장군 일광읍 이천리 산 1-2</span></div>';
       box.hidden = false;
       return;
     }
@@ -1167,8 +1168,11 @@
           '<span class="s-ico">' + (ico[s.kind] || (s.id ? "슬" : "📍")) + "</span>" +
           '<span style="min-width:0"><span class="s-name">' + esc(s.name) + '</span>' +
           (s.kind ? ' <span class="s-kind">' + esc(s.kind) + "</span>" : "") +
+          (s.approx ? ' <span class="s-approx">근사 위치</span>' : "") +
           '<br><span class="s-area">' + esc(s.area || "") +
-          (s.dist !== undefined && s.dist !== null ? " · " + s.dist.toFixed(1) + "km" : "") + "</span></span></button>";
+          (s.dist !== undefined && s.dist !== null ? " · " + s.dist.toFixed(1) + "km" : "") + "</span>" +
+          (s.approx ? '<br><span class="s-approx-line">📍 ' + esc(s.approxNote || "정확한 번지 대신 인근 지명으로 표시") + "</span>" : "") +
+          "</span></button>";
       }).join("");
       if (items.length > SUGGEST_PREVIEW) {
         html += opts.showAll
@@ -1341,6 +1345,7 @@
   /* 검색 결과 선택: 바다 정보 갱신 + 지도에도 그 위치를 기억(핀·상세창까지) */
   function searchZoom(s) {
     if (s.source === "address") return 15;
+    if (s.approx) return 14;
     if (s.kind === "바다" || s.kind === "항구" || s.kind === "해변" || s.kind === "방파제" || s.kind === "선착장") return 14;
     return 13;
   }
@@ -1359,12 +1364,14 @@
       /* 선택 직후 모바일 키보드를 내리고 검색창 포커스를 풀어 목록이 되살아나지 않게 */
       try { q.blur(); } catch (e) { /* ignore */ }
     }
-    selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true }, false);
+    selectSpot({ name: s.name, area: s.area, lat: s.lat, lon: s.lon, id: s.id || "", fromGeocode: true,
+      approx: !!s.approx, approxNote: s.approxNote || "", approxDetail: s.approxDetail || "" }, false);
     var z = searchZoom(s);
     if (window.HJ_MAP) {
       if (window.HJ_MAP.focus) window.HJ_MAP.focus(s.lat, s.lon, s.name, { zoom: z, sub: s.area || "" });
       else window.HJ_MAP.flyTo(s.lat, s.lon, z);
     }
+    if (s.approx) toast("‘" + s.name + "’ 인근으로 표시합니다. " + (s.approxNote || "근사 위치입니다."));
   }
 
   /* 프리셋 스팟의 짧은 지역명을 정식 주소로 ("부산 기장" → "부산광역시 기장군") */
@@ -1437,7 +1444,7 @@
       return String(x || "").toLowerCase().replace(/[\s\-·.,()]/g, "")
         .replace(/(해수욕장|해수욕|해수장|해변|해빈|백사장|방파제|선착장|등대|갯바위|포구|항구|어항|항|포)$/, "");
     }
-    list.forEach(function (r) {
+    list.forEach(function (r, idx) {
       var nm = String(r.name).replace(/\s+/g, "").toLowerCase();
       var sc = 0;
       if (nm === t) sc += 60;
@@ -1463,6 +1470,8 @@
       /* 가까운 곳을 훨씬 우선 — 서울/경북 동음 지명이 목포·부산 결과를 누르지 않도록 */
       var km = D.haversine(base.lat, base.lon, r.lat, r.lon);
       sc -= Math.min(40, km / 4);
+      /* 주소 폴백(근사 위치) 결과는 맨 앞에 두고, api가 고른 순서(시·군·읍·면 일치)를 유지합니다 */
+      if (r.approx) sc += 120 - Math.min(20, idx);
       r._sc = sc;
     });
     list.sort(function (a, b) {
@@ -1558,7 +1567,7 @@
       }
       sortResults(hits, q);
       chooseSearchResult(hits[0]);
-      toast("‘" + hits[0].name + "’ 위치를 지도에 표시합니다.");
+      if (!hits[0].approx) toast("‘" + hits[0].name + "’ 위치를 지도에 표시합니다.");
     });
   }
 

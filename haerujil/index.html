@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-title" content="해루질·낚시" />
 <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css"
       onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'" />
-<link rel="stylesheet" href="assets/style.css" />
+<link rel="stylesheet" href="assets/style.css?v=2.0.1" />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -63,7 +63,7 @@
       <form class="search-row" id="searchForm" autocomplete="off">
         <div class="search-input">
           <span aria-hidden="true">🔍</span>
-          <input id="q" type="search" placeholder="해변 · 항구 · 동네 검색 (예: 몽산포)" />
+          <input id="q" type="search" placeholder="해변 · 항구 · 동네 · 주소 검색 (예: 이동항, 이천리 산 1-2)" />
         </div>
         <button class="btn btn-primary" type="submit">조회</button>
         <button class="btn btn-ghost btn-icon" id="gpsBtn" type="button" title="지도에서 위치 선택" aria-label="지도에서 위치 선택">📍</button>
@@ -359,20 +359,20 @@
 <div class="map-panel" id="mapPanel" hidden></div>
 
 <!-- AdSense 광고 영역: assets/data.js의 ADSENSE.client · topSlot · bottomSlot에 실제 ID를 넣으면 app.js가 광고 슬롯을 표시합니다. 비어 있으면 화면에 그리지 않습니다. -->
-<script src="assets/data.js"></script>
-<script src="assets/places.js"></script>
-<script src="assets/api.js"></script>
+<script src="assets/data.js?v=2.0.1"></script>
+<script src="assets/places.js?v=2.0.1"></script>
+<script src="assets/api.js?v=2.0.1"></script>
 <!-- Leaflet 1.9.4: 앱에 함께 넣어 둔 사본(assets/vendor/leaflet). CDN이 막히거나 오프라인이어도 지도가 열립니다. -->
 <script src="assets/vendor/leaflet/leaflet.js"
         onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';s.onload=s.onerror=function(){document.dispatchEvent(new Event('hj:leaflet-ready'));};document.head.appendChild(s);})()"></script>
-<script src="assets/map.js"></script>
+<script src="assets/map.js?v=2.0.1"></script>
 <!-- hls.js 1.6.13: 해양조사원 해무 CCTV 실시간 HLS(.m3u8) 재생용 앱 내 사본 -->
 <script src="assets/vendor/hls/hls.min.js"></script>
-<script src="assets/cctv.js"></script>
+<script src="assets/cctv.js?v=2.0.1"></script>
 <!-- 중계 서버(CCTV Worker) 주소가 data.js의 CCTV_WORKER에 설정되면, 시트 안에 주변 실시간 CCTV 목록이 함께 뜽니다. 비어 있으면 아무 것도 하지 않습니다. -->
-<script src="assets/cctv-live.js"></script>
-<script src="assets/app.js"></script>
-<script src="assets/catchlog.js"></script>
-<script src="assets/timer.js"></script>
+<script src="assets/cctv-live.js?v=2.0.1"></script>
+<script src="assets/app.js?v=2.0.1"></script>
+<script src="assets/catchlog.js?v=2.0.1"></script>
+<script src="assets/timer.js?v=2.0.1"></script>
 </body>
 </html>
