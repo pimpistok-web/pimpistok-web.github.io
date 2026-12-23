@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F0E6">
-<meta name="description" content="DeskPlan 2027 — 달력·오늘 타임라인·주간/연간·D-Day·할 일·습관·메모·뽀모도로·가계부·파일 저장·잠금/동기화를 한 화면에 모은 통합 플래너 (한국어판 v2.1). 데이터는 이 기기의 브라우저에만 저장됩니다.">
-<meta name="generator" content="DeskPlan 2027 v2.1">
+<meta name="description" content="DeskPlan 2027 — 달력·오늘 타임라인·주간/연간·D-Day·할 일·습관·메모·뽀모도로·가계부·파일 저장·잠금/동기화·목표 빙고 가져오기를 한 화면에 모은 통합 플래너 (한국어판 v2.2). 데이터는 이 기기의 브라우저에만 저장됩니다.">
+<meta name="generator" content="DeskPlan 2027 v2.2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -1222,13 +1222,101 @@ html[data-theme="dark"] #toast{background:#E9EEF0;color:#131618}
 
 :root{--font-app: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "IBM Plex Sans KR", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif;}
 </style>
+<style id="deskplan-web-header-v212">
+/* DeskPlan 2027 web v2.1.2 - mobile top header fix (same rules as the Android app v2.1.1+).
+   Safe areas use standard values only: env(safe-area-inset-*, 0px) (0px when there is no notch inset).
+   The toolbar never uses a fixed height: height:auto + min-height, flex-wrap, children never shrink. */
+:root{
+  --dp-safe-top: env(safe-area-inset-top, 0px);
+  --dp-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --dp-safe-left: env(safe-area-inset-left, 0px);
+  --dp-safe-right: env(safe-area-inset-right, 0px);
+}
+#app{padding-left:var(--dp-safe-left);padding-right:var(--dp-safe-right)}
+#app > .toolbar{flex-shrink:0;box-sizing:border-box}
+.toolbar > *{flex-shrink:0}
+@media (min-width: 769px){
+  #app{grid-template-rows:minmax(52px, auto) minmax(0,1fr)}
+  .toolbar{
+    height:auto !important;min-height:calc(52px + var(--dp-safe-top)) !important;
+    padding-top:var(--dp-safe-top) !important;box-sizing:border-box;overflow:visible;
+  }
+  .brand-name{white-space:nowrap}
+}
+@media (max-width: 768px){
+  .toolbar{
+    flex:0 0 auto !important;
+    height:auto !important;
+    min-height:calc(52px + var(--dp-safe-top)) !important;
+    padding:calc(8px + var(--dp-safe-top)) 12px 8px !important;
+    row-gap:8px;align-items:center;align-content:flex-start;
+    box-sizing:border-box;overflow:visible;
+  }
+  .brand{min-width:0;max-width:100%;flex:0 1 auto}
+  .brand-mark{flex:none;width:32px !important;height:32px !important;min-width:32px;min-height:32px}
+  .brand-name{
+    display:inline-block;
+    flex:0 1 auto;min-width:0;min-height:32px;line-height:32px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .tb-search{margin-left:auto;flex:none;width:36px !important;height:36px !important;min-width:36px;min-height:36px}
+  .tb-tools{flex:none;flex-wrap:nowrap}
+  .toolbar .tb-icon{flex:none;width:36px !important;height:36px !important;min-width:36px;min-height:36px}
+  .tb-nav{
+    flex:1 1 100% !important;
+    height:auto !important;min-height:48px !important;
+    padding:4px 6px !important;gap:4px;
+    align-items:center;box-sizing:border-box;overflow:visible;
+  }
+  .tb-nav #btn-prev,.tb-nav #btn-next{
+    flex:none;width:36px !important;height:36px !important;min-width:36px;min-height:36px;
+  }
+  .tb-nav #btn-today{
+    flex:none;height:36px !important;min-height:36px !important;
+    padding:0 14px !important;white-space:nowrap;
+  }
+  .date-label{
+    flex:1 1 auto;min-width:0;line-height:1.3;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .seg#view-seg{
+    padding-left:calc(8px + var(--dp-safe-left));
+    padding-right:calc(8px + var(--dp-safe-right));
+    padding-bottom:calc(5px + var(--dp-safe-bottom));
+  }
+  .main{padding-bottom:calc(78px + var(--dp-safe-bottom))}
+  #toast{bottom:calc(82px + var(--dp-safe-bottom))}
+  .modal,.modal.wide{
+    padding-left:calc(16px + var(--dp-safe-left));
+    padding-right:calc(16px + var(--dp-safe-right));
+    padding-bottom:calc(14px + var(--dp-safe-bottom));
+  }
+}
+@media (max-width: 380px){
+  .toolbar{padding-left:10px !important;padding-right:10px !important;column-gap:6px;row-gap:8px}
+  .brand{gap:6px !important}
+  .brand-name{font-size:16px !important}
+  .toolbar .tb-icon{width:34px !important;height:34px !important;min-width:34px;min-height:34px}
+  .tb-search{width:34px !important;height:34px !important;min-width:34px;min-height:34px}
+  .tb-tools{gap:0 !important}
+}
+</style>
+<style id="deskplan-v22-goalbingo">
+/* DeskPlan 2027 v2.2 - Goal Bingo import UI + imported task meta line */
+.task-body{flex:1 1 auto;min-width:0}
+.task-meta{font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.35;margin-top:2px;word-break:break-word}
+.bk-hint{font-size:11px;line-height:1.5;color:var(--muted);margin-top:7px}
+.gb-import-btn{grid-column:1 / -1;border-color:var(--accent);background:var(--accent-t)}
+.gb-import-btn:hover{background:var(--card)}
+.gb-import-btn b{white-space:normal;line-height:1.25}
+</style>
 </head>
 <body>
 <div id="app"></div>
 <div id="print-sheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
-window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모바일 통합 플래너 (달력 · 플래너 · D-Day)", "locale": "ko-KR", "storageKey": "deskplan2027.kr.v2", "backupLang": "kr", "weekStartDefault": 1, "currency": "KRW", "icalTz": "Asia/Seoul", "months": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "monthsShort": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "daysShort": ["일", "월", "화", "수", "목", "금", "토"], "daysLong": ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"], "fontStack": "\"Pretendard\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"IBM Plex Sans KR\", \"Noto Sans KR\", \"Noto Sans CJK KR\", system-ui, sans-serif", "holidays": [{"date": "2027-01-01", "short": "신정", "name": "신정", "sub": false}, {"date": "2027-02-06", "short": "설 연휴", "name": "설날 연휴 (설날 전날)", "sub": false}, {"date": "2027-02-07", "short": "설날", "name": "설날", "sub": false}, {"date": "2027-02-08", "short": "설 연휴", "name": "설날 연휴 (설날 다음 날)", "sub": false}, {"date": "2027-02-09", "short": "설 대체", "name": "대체공휴일 (설날)", "sub": true}, {"date": "2027-03-01", "short": "삼일절", "name": "삼일절", "sub": false}, {"date": "2027-05-01", "short": "노동절", "name": "노동절", "sub": false}, {"date": "2027-05-03", "short": "노동 대체", "name": "대체공휴일 (노동절)", "sub": true}, {"date": "2027-05-05", "short": "어린이날", "name": "어린이날", "sub": false}, {"date": "2027-05-13", "short": "부처님오신날", "name": "부처님오신날", "sub": false}, {"date": "2027-06-06", "short": "현충일", "name": "현충일", "sub": false}, {"date": "2027-07-17", "short": "제헌절", "name": "제헌절", "sub": false}, {"date": "2027-07-19", "short": "제헌 대체", "name": "대체공휴일 (제헌절)", "sub": true}, {"date": "2027-08-15", "short": "광복절", "name": "광복절", "sub": false}, {"date": "2027-08-16", "short": "광복 대체", "name": "대체공휴일 (광복절)", "sub": true}, {"date": "2027-09-14", "short": "추석 연휴", "name": "추석 연휴 (추석 전날)", "sub": false}, {"date": "2027-09-15", "short": "추석", "name": "추석", "sub": false}, {"date": "2027-09-16", "short": "추석 연휴", "name": "추석 연휴 (추석 다음 날)", "sub": false}, {"date": "2027-10-03", "short": "개천절", "name": "개천절", "sub": false}, {"date": "2027-10-04", "short": "개천 대체", "name": "대체공휴일 (개천절)", "sub": true}, {"date": "2027-10-09", "short": "한글날", "name": "한글날", "sub": false}, {"date": "2027-10-11", "short": "한글 대체", "name": "대체공휴일 (한글날)", "sub": true}, {"date": "2027-12-25", "short": "성탄절", "name": "기독탄신일 (성탄절)", "sub": false}, {"date": "2027-12-27", "short": "성탄 대체", "name": "대체공휴일 (기독탄신일)", "sub": true}], "t": {"appName": "DeskPlan 2027", "tagline": "PC 통합 플래너", "today": "오늘", "prevTitle": "이전 날짜", "nextTitle": "다음 날짜", "viewToday": "오늘", "viewWeek": "주간", "viewYear": "연간", "viewDday": "D-Day", "searchLabel": "검색", "searchKey": "Ctrl+K", "printTitle": "인쇄 (A4)", "themeToDark": "다크 모드로 전환", "themeToLight": "라이트 모드로 전환", "backupTitle": "파일 · 백업/복원", "helpTitle": "단축키 도움말", "helpBtn": "?", "todayBadge": "오늘", "calPrev": "이전 달", "calNext": "다음 달", "wsSun": "일", "wsMon": "월", "wsSunTitle": "일요일 시작", "wsMonTitle": "월요일 시작", "holidayCardTitle": "이달의 공휴일", "holidayEmpty": "이달에는 공휴일이 없습니다.", "holidaySubBadge": "대체", "ddayCardTitle": "D-Day", "ddayAdd": "추가", "ddayEmpty": "등록된 D-Day가 없습니다.", "ddayMore": "전체 관리", "ddayDaysAgo": "{n}일 지남", "ddayTodayWord": "바로 오늘", "ddayAlarmToday": "오늘 {n}일 전 알림일", "ddayAlarmTodaySame": "오늘 당일 알림일", "ddayMgrTitle": "D-Day 관리", "ddayMgrSub": "중요한 날을 등록하고 당일·1·3·7일 전 등 원하는 시점에 미리 알림을 받으세요. 캘린더 앱용 .ics 내보내기도 한 번에 됩니다.", "ddayAddBig": "새 D-Day 추가", "ddayEmptyBig": "아직 등록한 D-Day가 없습니다. '새 D-Day 추가'로 첫 기념일을 등록해 보세요.", "ddayIcs": ".ics 내보내기", "ddayIcsAll": "전체 .ics 내보내기", "ddayEditTitle": "D-Day 편집", "ddayNewTitle": "새 D-Day", "ddayDoneBtn": "완료 (알림 끄기)", "ddayReopenBtn": "되돌리기", "ddayCompletedLbl": "완료 — 알림 꺼짐", "ddayCompletedSection": "완료한 D-Day", "ddayActiveSection": "진행 중인 D-Day", "ddayAlarmsLabel": "사전 알림", "alarmSame": "당일", "alarmBefore": "{n}일 전", "alarmCustomLabel": "직접 입력:", "alarmCustomSuffix": "일 전", "alarmNone": "사전 알림 없음", "fieldTitle": "제목", "fieldDate": "날짜", "ddTitlePh": "예: 제주 가족여행", "errTitle": "제목을 입력해 주세요.", "errDate": "날짜를 정확히 입력해 주세요.", "evNewTitle": "새 일정", "evEditTitle": "일정 편집", "evTitleLbl": "제목", "evTitlePh": "예: 팀 미팅", "evDateLbl": "날짜", "evStartLbl": "시작", "evEndLbl": "종료", "evColorLbl": "색상 태그", "evNoteLbl": "메모 (선택)", "evNotePh": "메모를 남겨 두세요", "evDoneLbl": "완료한 일정으로 표시", "save": "저장", "cancel": "취소", "delete": "삭제", "close": "닫기", "errEvTitle": "제목을 입력해 주세요.", "errEvTime": "종료 시간은 시작 시간보다 늦어야 합니다.", "errEvDate": "날짜를 정확히 입력해 주세요.", "colorGreen": "포레스트 그린", "colorBlue": "블루", "colorAmber": "앰버", "colorRed": "레드", "colorPurple": "퍼플", "colorSlate": "슬레이트", "timeblockTitle": "타임블록", "addEventTitle": "일정 추가", "slotAddTitle": "{time}에 일정 추가", "outsideLabel": "종일 · 시간 외", "emptyDay": "이 날에는 아직 일정이 없습니다. 시간 옆 ＋ 를 눌러 추가해 보세요.", "nowLabel": "지금", "top3Title": "오늘의 우선순위 TOP 3", "top3EmptySlot": "할 일에서 'TOP'을 눌러 우선순위로 지정하세요", "top3More": "TOP 표시가 더 있습니다 ({n}개)", "tasksTitle": "할 일", "taskPh": "새 할 일을 입력하세요", "add": "추가", "tfAll": "전체", "tfTop": "TOP", "tfOpen": "미완료", "tfDone": "완료", "taskTopTitle": "우선순위 TOP 지정/해제", "taskDelTitle": "할 일 삭제", "taskCount": "{done}/{total} 완료", "taskEmpty": "할 일을 추가해 보세요.", "habitsTitle": "습관 트래커", "habitPh": "새 습관 이름", "habitStreak": "연속 {n}일", "habitStreakZero": "오늘부터 시작", "habitCheckTitle": "오늘 완료 체크", "habitDelTitle": "습관 삭제", "habitEmpty": "습관을 추가해 매일의 리듬을 만들어 보세요.", "weekAddTitle": "{date}에 일정 추가", "weekEmpty": "일정 없음", "weekPickTitle": "이 날 선택", "yearTitle": "{year}년 한눈에 보기", "yearCurBadge": "이번 달", "yearHint": "날짜를 누르면 그 날의 플래너로 이동합니다.", "memoTitle": "빠른 메모", "memoAuto": "자동 저장", "scratchLbl": "고정 스크래치패드", "scratchPh": "떠오르는 생각을 자유롭게 적어 두세요…", "dailyNoteLbl": "{date} 메모", "dailyNotePh": "이 날의 메모를 적어 두세요…", "savedMark": "저장됨", "pomoTitle": "포모도로 집중 타이머", "pomoModeFocus": "집중", "pomoModeBreak": "휴식", "pomoStart": "시작", "pomoPause": "일시정지", "pomoResume": "계속", "pomoReset": "리셋", "pomoFocusLbl": "집중(분)", "pomoBreakLbl": "휴식(분)", "pomoDoneToday": "오늘 완료 {n}회", "pomoSoundOn": "알림음 켜짐", "pomoSoundOff": "알림음 꺼짐", "pomoDoneFocus": "집중 완료! 잠시 쉬어 가세요.", "pomoDoneBreak": "휴식 끝! 다시 집중해 볼까요?", "finTitle": "월간 가계부", "finIncome": "수입", "finExpense": "지출", "finBalance": "잔액", "finLabelPh": "항목", "finAmountPh": "금액", "finEmpty": "이달의 수입·지출 내역이 없습니다.", "finDelTitle": "내역 삭제", "subTitle": "고정 구독", "subMonthlyShort": "월 합계", "subYearlyShort": "연 환산", "subNamePh": "구독 이름", "subAmountPh": "금액", "subCycleM": "월", "subCycleY": "연", "subEmpty": "등록된 구독이 없습니다.", "subDelTitle": "구독 삭제", "subPerM": "/월", "subPerY": "/년", "subFootFmt": "연 {amount}", "searchModalTitle": "전체 검색", "searchPh": "일정, 할 일, 메모, D-Day, 가계부에서 검색", "searchStart": "검색어를 입력하면 일정·할 일·메모·D-Day·가계부에서 한 번에 찾아 줍니다.", "searchEmpty": "검색 결과가 없습니다.", "searchCount": "결과 {n}건", "catEvent": "일정", "catTodo": "할 일", "catNote": "메모", "catScratch": "스크래치패드", "catDday": "D-Day", "catFinance": "가계부", "catSub": "구독", "searchFoot": "Enter 첫 결과 열기 · Esc 닫기", "backupModalTitle": "파일 열기·저장 · 백업 / 복원", "backupDesc": "파일을 연결해 두면 Ctrl+S로 바로 덮어쓸 수 있고, .deskplan 파일은 비밀번호로 AES-256-GCM 암호화됩니다. 모든 데이터는 이 브라우저에도 저장되며(서버 전송 없음), 가끔 JSON 백업을 받아 두면 다른 PC나 휴대폰으로 옮기거나 실수로 지운 데이터를 되살릴 수 있습니다.", "exportTitle": "JSON 백업 내보내기", "exportSub": "현재 데이터를 파일로 저장", "importTitle": "JSON 백업 복원", "importSub": "백업 파일 불러오기", "sampleTitle": "샘플 데이터 복원", "sampleSub": "예시 일정으로 채우기", "emptyTitle": "빈 상태로 시작", "emptySub": "모든 데이터 비우기", "storageInfo": "저장 위치: 이 브라우저 localStorage · {key}", "errBadJson": "백업 파일을 읽을 수 없습니다. 올바른 DeskPlan JSON 백업 파일이 아닙니다.", "errWrongApp": "DeskPlan 2027 백업 파일이 아닙니다.", "errWrongLang": "다른 언어판의 백업 파일입니다. 같은 판에서만 복원할 수 있습니다.", "errBadSchema": "백업 파일의 데이터 형식이 올바르지 않습니다.", "importOk": "백업을 복원했습니다. (일정 {n}개)", "exportOk": "백업 파일을 저장했습니다.", "sampleOk": "샘플 데이터를 불러왔습니다.", "emptyOk": "모든 데이터를 비웠습니다. 빈 상태로 시작합니다.", "cfSample": "샘플 데이터로 되돌리면 지금 데이터를 모두 덮어씁니다. 계속할까요?", "cfEmpty": "일정, 할 일, 메모 등 모든 데이터를 비우고 빈 상태로 시작합니다. 계속할까요?", "cfYes": "계속", "cfNo": "취소", "cfTitle": "확인", "helpModalTitle": "키보드 단축키", "helpFoot": "입력 칸에 글을 쓰는 동안에는 단축키가 동작하지 않습니다. Esc로 열린 창을 닫을 수 있습니다.", "hToday": "오늘로 이동", "hArrows": "선택한 날짜 이동 (하루씩 · 연간은 한 달씩)", "hSearch": "전체 검색 열기", "hNew": "새 일정 추가", "hDark": "라이트 / 다크 모드 전환", "hHelp": "이 단축키 도움말", "hEsc": "열린 창 닫기", "hPrint": "인쇄 미리보기", "sampleToast": "샘플 데이터로 시작했습니다. '백업/복원'에서 빈 상태로 바꿀 수 있어요.", "evSaved": "일정을 저장했습니다.", "evDeleted": "일정을 삭제했습니다.", "ddSaved": "D-Day를 저장했습니다.", "ddDeleted": "D-Day를 삭제했습니다.", "icsExported": ".ics 파일을 저장했습니다.", "printDaily": "오늘의 플래너", "printWeekly": "주간 플래너", "printEvents": "일정", "printTasks": "할 일", "printHabits": "습관", "printNotes": "메모", "printDdays": "다가오는 D-Day", "printNone": "내용 없음", "printPrinted": "인쇄일", "printDoneMark": "완료", "errCustom": "직접 입력 알림은 1~365 사이 숫자로 넣어 주세요.", "syncTitle": "동기화 및 잠금", "syncEncNote": "데이터는 클라우드에 올리기 전에 이 기기에서 AES-256-GCM으로 암호화됩니다. 클라우드에는 읽을 수 없는 암호문만 저장됩니다.", "syncStatusOff": "동기화 꺼짐", "syncStatusOk": "완료", "syncStatusErr": "오류", "syncStatusRemote": "클라우드가 더 최신", "syncStatusIdle": "대기", "syncLockedShort": "잠김", "syncLockedNote": "비밀번호로 잠겨 있습니다. 위에서 잠금을 풀면 동기화 설정을 바꾸거나 켜고 끌 수 있습니다.", "syncLastAt": "마지막 동기화: {time}", "syncNever": "아직 동기화한 적 없음", "syncNeverShort": "동기화 기록 없음", "syncNow": "지금 동기화", "syncBusy": "동기화 중…", "syncPush": "로컬 올리기", "syncPull": "클라우드에서 가져오기", "syncCloudOn": "클라우드 동기화 사용", "syncCloudDesc": "켜면 비밀번호로 암호화한 데이터만 내 클라우드에 저장됩니다. 끄면 외부 네트워크를 전혀 사용하지 않습니다.", "syncAuto": "변경 시 자동 동기화 (2초 후)", "syncSettingsSaved": "동기화 설정을 저장했습니다.", "connGist": "GitHub Gist", "connGas": "Apps Script", "connRest": "REST 서버", "gistTokenLbl": "Personal Access Token (gist 권한)", "gistIdLbl": "Gist ID (비워 두면 첫 동기화 때 자동 생성)", "gistIdPh": "예: a1b2c3d4e5f6…", "gistHint": "GitHub의 Settings → Developer settings → Personal access tokens에서 gist 권한만 체크해 만든 토큰을 붙여넣으세요. 토큰은 이 브라우저에만 저장됩니다.", "gasUrlLbl": "Apps Script 웹 앱 URL", "gasHint": "가이드 PDF의 Code.gs를 내 Google Apps Script에 붙여넣고 '웹 앱'으로 배포한 뒤 그 URL을 붙여넣으세요.", "restUrlLbl": "엔드포인트 URL (GET/PUT)", "restTokenLbl": "인증 토큰 (선택 · Authorization: Bearer)", "restTokenPh": "선택", "restHint": "GET으로 암호문 봉투를 돌려주고 PUT으로 저장하는 JSON 엔드포인트라면 무엇이든 좋습니다(Supabase·Cloudflare·직접 운영 서버 등).", "passSectionTitle": "비밀번호 잠금", "passSetDesc": "이 비밀번호 하나로 이 기기의 잠금과 클라우드 암호화(AES-256-GCM)를 함께 사용합니다. 잊으면 클라우드 데이터를 복구할 수 없습니다.", "passNewLbl": "새 비밀번호", "passConfirmLbl": "비밀번호 확인", "passIterHint": "PBKDF2-SHA256(15만 회) 해시로 저장", "passSetBtn": "비밀번호 설정", "passSetOk": "비밀번호를 설정했습니다.", "passSetStatus": "비밀번호 설정됨", "passUnlockDesc": "동기화 설정과 잠금을 바꾸려면 비밀번호를 입력하세요.", "passUnlockedDesc": "이 세션은 잠금 해제되어 있습니다.", "passCurLbl": "현재 비밀번호", "passCurPh": "비밀번호", "passUnlockBtn": "잠금 해제", "passUnlockOk": "잠금을 해제했습니다.", "passChangeBtn": "비밀번호 변경", "passRemoveBtn": "비밀번호 제거", "passChangeSaveBtn": "변경하기", "passRemoveSaveBtn": "제거하기", "passRemoveDesc": "비밀번호를 제거하면 앱 잠금과 클라우드 동기화도 함께 꺼집니다. 계속하려면 현재 비밀번호를 입력하세요.", "passChanged": "비밀번호를 바꿨습니다. 클라우드 데이터는 다음 동기화 때 새 비밀번호로 다시 암호화됩니다.", "passRemoved": "비밀번호를 제거했습니다.", "passMismatch": "새 비밀번호가 서로 다릅니다.", "passTooShort": "비밀번호는 4자 이상이어야 합니다.", "passWrong": "비밀번호가 올바르지 않습니다.", "passRequiredForSync": "먼저 비밀번호를 입력해 잠금을 풀어 주세요.", "passNeededForLock": "앱 잠금을 쓰려면 먼저 비밀번호를 설정하세요.", "appLockSection": "앱 잠금", "appLockToggle": "앱 잠금 (앱을 열 때 비밀번호)", "appLockDesc": "켜면 이 기기에서 앱을 열 때마다 비밀번호를 묻습니다. '지금 잠그기'로 바로 화면을 가릴 수 있습니다.", "lockNowBtn": "지금 잠그기", "lockScreenTitle": "잠김", "lockScreenDesc": "비밀번호를 입력해 잠금을 풀어 주세요.", "lockUnlockBtn": "잠금 풀기", "lockUnlocked": "잠금을 풀었습니다.", "lockForgot": "비밀번호를 잊으면 이 브라우저의 저장 데이터를 지워야 하며, 클라우드 동기화를 쓰지 않았다면 데이터를 되찾을 수 없습니다.", "cloudSection": "클라우드 동기화 (BYO)", "syncConflictTitle": "동기화 충돌", "syncRemoteNewer": "클라우드 데이터가 이 기기보다 더 최신입니다.", "syncLocalNewer": "이 기기의 데이터가 클라우드보다 더 최신입니다.", "syncSameTime": "이 기기와 클라우드의 수정 시각이 같습니다.", "syncPullWillOverwrite": "가져오면 이 기기의 데이터를 덮어씁니다. 필요하면 먼저 로컬 백업을 저장할 수 있습니다.", "syncPushWillOverwrite": "올리면 클라우드의 데이터를 이 기기의 내용으로 덮어씁니다.", "syncLocalSide": "이 기기", "syncCloudSide": "클라우드", "syncCountsLine": "일정 {e} · 할 일 {t} · D-Day {d}", "syncBackupPull": "로컬 백업 후 가져오기", "syncJustPull": "바로 가져오기", "syncBackupPush": "로컬 백업 후 덮어쓰기", "syncJustPush": "그냥 덮어쓰기", "syncBackupSaved": "로컬 백업 파일을 저장했습니다.", "syncErrCrypto": "암호를 풀 수 없습니다. 비밀번호가 클라우드 데이터와 다릅니다.", "syncErrConfig": "먼저 저장소 설정을 입력하세요.", "syncErrHttp": "저장소 응답 오류 ({status})", "syncErrNetwork": "네트워크 오류: {msg}", "syncErrLocked": "클라우드 동기화가 꺼져 있거나 잠금이 풀리지 않았습니다.", "syncErrGeneric": "처리하는 중 오류가 났습니다.", "syncErrNoCrypto": "이 브라우저는 Web Crypto(암호화)를 지원하지 않습니다.", "syncOkPushed": "암호화해 클라우드에 올렸습니다.", "syncOkPulled": "클라우드에서 가져왔습니다.", "syncOkUpToDate": "이미 최신 상태입니다.", "syncNoRemote": "클라우드에 저장된 데이터가 없습니다.", "syncHintFooter": "인증 정보와 URL은 이 기기의 브라우저에만 저장됩니다.", "syncLockedNoteNoPass": "비밀번호를 설정하면 클라우드 동기화를 켤 수 있습니다.", "filePillTitle": "연결된 파일", "fileSectionTitle": "파일 직접 열기 · 저장", "fileModeFsa": "직접 덮어쓰기 지원", "fileModeFallback": "다운로드 저장 방식", "fileOpenBtn": "파일 열기", "fileOpenSub": ".deskplan · .json", "fileSaveBtn": "저장", "fileSaveSub": "연결된 파일에 덮어쓰기", "fileSaveAsBtn": "다른 이름으로 저장", "fileSaveAsSub": "이름과 형식 선택", "fileFormatLbl": "파일 형식", "fileFmtDesk": ".deskplan 암호화", "fileFmtJson": ".json 평문", "fileAutoSave": "연결된 파일에 자동 저장", "filePwLbl": "파일 비밀번호 (.deskplan)", "filePwConfirmLbl": "비밀번호 확인", "filePwPh": "비밀번호", "filePwNote": "비밀번호는 파일 안에 저장되지 않습니다. 앱 비밀번호가 설정되어 잠금 해제 중이면 그 비밀번호를 그대로 사용합니다.", "filePwNoteUsing": "이 세션의 비밀번호를 사용합니다. 비밀번호는 어디에도 저장되지 않습니다.", "fileUnlockBtn": "암호 풀기", "fileLinkedNone": "연결된 파일 없음", "fileLinkedSubNone": "파일을 열거나 저장하면 여기에 표시됩니다", "fileLinkedSub": "Ctrl+S로 연결된 파일에 바로 저장", "fileLinkedSubFallback": "이 브라우저는 저장 시 다운로드 폴더로 내려받습니다", "fileStateUnlinked": "연결 안 됨", "fileStateSaved": "저장됨", "fileStateDirty": "저장되지 않은 변경 •", "fileStateDownloaded": "다운로드로 저장됨", "fileToastSavedTo": "{name}에 저장했습니다", "fileToastOpened": "{name} 파일을 열었습니다", "fileToastSavedDl": "다운로드 폴더에 저장했습니다: {name}", "fileToastAutosaved": "자동 저장: {name}", "fileMsgNeedPw": "파일 비밀번호를 입력하세요.", "fileMsgWrongPw": "비밀번호가 올바르지 않습니다. 현재 데이터는 변경되지 않았습니다.", "fileMsgEncNeedPw": "암호화된 .deskplan 파일입니다. 비밀번호를 입력하고 [암호 풀기]를 누르거나 다시 [파일 열기]를 누르세요.", "fileMsgBadFile": "파일을 읽을 수 없습니다. DeskPlan .deskplan 또는 .json 파일이 아닙니다.", "fileMsgCorrupt": "파일이 손상되었거나 형식이 올바르지 않습니다.", "fileMsgOpenedOk": "{name} 파일을 불러왔습니다 (일정 {n}개).", "fileMsgSavedOk": "{name}에 저장했습니다.", "fileMsgPermission": "이 파일에 쓸 권한이 없습니다. 다시 열거나 다른 이름으로 저장하세요.", "fileMsgErr": "파일 처리 중 오류가 났습니다.", "fileFallbackHint": "이 브라우저(Safari·Firefox·모바일)는 직접 덮어쓰기를 지원하지 않아, 열기는 파일 선택, 저장은 다운로드 폴더로 저장됩니다.", "fileHintFsa": "Chrome/Edge PC에서는 연결된 파일에 Ctrl+S로 바로 덮어씁니다. .deskplan은 열 때와 같은 비밀번호가 필요합니다.", "fileBackupHeading": "JSON 백업 / 복원", "hSave": "연결된 파일에 저장 (Ctrl+S)"}, "sample": {"events": [{"d": -1, "s": "14:00", "e": "15:00", "title": "주간 매출 회의", "color": "blue"}, {"d": -1, "s": "19:00", "e": "20:00", "title": "동네 한 바퀴 산책", "color": "green"}, {"d": 0, "s": "06:30", "e": "07:10", "title": "아침 러닝 5킬로", "color": "green"}, {"d": 0, "s": "07:30", "e": "08:00", "title": "아침 식사와 뉴스 정리", "color": "amber"}, {"d": 0, "s": "09:00", "e": "10:30", "title": "이번 주 업무 계획 정리", "color": "blue"}, {"d": 0, "s": "11:00", "e": "12:00", "title": "거래처 미팅 자료 준비", "color": "purple"}, {"d": 0, "s": "12:00", "e": "13:00", "title": "점심 약속 — 시청 앞", "color": "amber"}, {"d": 0, "s": "14:00", "e": "15:30", "title": "분기 보고서 초안 작성", "color": "green"}, {"d": 0, "s": "16:00", "e": "16:30", "title": "은행 업무 — 자동이체 확인", "color": "red"}, {"d": 0, "s": "18:30", "e": "19:30", "title": "저녁 운동 — 근력", "color": "blue"}, {"d": 0, "s": "20:00", "e": "21:00", "title": "독서 — 2027 목표 점검", "color": "purple"}, {"d": 0, "s": "21:30", "e": "22:00", "title": "내일 일정 점검", "color": "slate", "done": true}, {"d": 1, "s": "10:00", "e": "11:00", "title": "치과 정기검진", "color": "red"}, {"d": 1, "s": "15:00", "e": "16:00", "title": "팀 회의", "color": "blue"}, {"d": 2, "s": "09:30", "e": "11:00", "title": "보험 갱신 상담", "color": "amber"}, {"d": 3, "s": "18:00", "e": "19:30", "title": "가족 저녁 식사", "color": "green"}, {"d": 5, "s": "10:00", "e": "12:00", "title": "자동차 정기점검 입고", "color": "amber"}, {"d": 8, "s": "09:00", "e": "10:00", "title": "프로젝트 시작 회의", "color": "purple"}, {"d": 12, "s": "08:00", "e": "09:30", "title": "자격증 시험 접수 확인", "color": "red"}], "todos": [{"text": "분기 보고서 초안 마무리", "top": true, "done": false}, {"text": "거래처 미팅 자료 인쇄", "top": true, "done": false}, {"text": "보험 갱신 견적 비교", "top": true, "done": false}, {"text": "장보기 — 주말 식단 재료", "top": false, "done": false}, {"text": "자동차 정기점검 예약 확인", "top": false, "done": false}, {"text": "책상 서랍 정리", "top": false, "done": false}, {"text": "전기요금 자동이체 신청", "top": false, "done": true}, {"text": "친구 생일 축하 메시지 보내기", "top": false, "done": true}], "habits": [{"name": "아침 스트레칭", "color": "green", "days": [0, -1, -2, -3, -4, -5, -6]}, {"name": "물 2리터 마시기", "color": "blue", "days": [0, -1, -2, -4]}, {"name": "30분 독서", "color": "purple", "days": [-1, -2, -3]}, {"name": "11시 전에 잠들기", "color": "amber", "days": [0, -1, -3, -4, -5]}], "notes": [{"d": 0, "text": "오전에는 분기 보고서에 집중하기.\n오후 4시 반에 은행에 들러 자동이체 확인하기.\n저녁 독서는 30분 이상, 11시 전에 취침 준비."}, {"d": -1, "text": "주간 매출 회의 자료 백업 완료. 다음 주에 거래처 미팅 자료 인쇄하기."}], "scratch": "・제주 여행 숙소 후보 3곳 비교하기\n・보험 갱신 견적 2곳 받아 보기\n・주말에 창고 정리 도구 구입", "ddays": [{"title": "제주 가족여행 출발", "offset": 7, "alarms": [7, 3, 1, 0], "done": false}, {"title": "자격증 시험 접수 마감", "offset": 12, "alarms": [3, 1, 0], "done": false}, {"title": "보험 계약 만기", "offset": 30, "alarms": [7, 3, 1], "done": false}, {"title": "연말정산 서류 제출", "offset": 52, "alarms": [7, 1, 0], "done": false}, {"title": "자동차 보험 갱신", "offset": -5, "alarms": [7, 1, 0], "done": true}], "finance": [{"type": "income", "label": "급여", "amount": 3200000}, {"type": "income", "label": "부업 수입", "amount": 180000}, {"type": "expense", "label": "주거비", "amount": 520000}, {"type": "expense", "label": "식비", "amount": 412000}, {"type": "expense", "label": "교통비", "amount": 86000}, {"type": "expense", "label": "통신비", "amount": 71000}, {"type": "expense", "label": "문화·여가", "amount": 120000}], "subs": [{"name": "동영상 스트리밍", "amount": 13500, "cycle": "monthly"}, {"name": "음악 스트리밍", "amount": 8400, "cycle": "monthly"}, {"name": "클라우드 저장소", "amount": 39000, "cycle": "yearly"}, {"name": "헬스장 회원권", "amount": 55000, "cycle": "monthly"}], "pomodoro": {"focus": 25, "brk": 5, "completed": 2, "sound": true}}, "words": {"y": "년", "m": "월", "d": "일", "won": "원", "todayShort": "오늘"}, "authorLabel": "개발자", "tagline": "PC · 모바일 통합 플래너", "version": "2.1", "syncEnvelopeApp": "deskplan2027"};
+window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모바일 통합 플래너 (달력 · 플래너 · D-Day)", "locale": "ko-KR", "storageKey": "deskplan2027.kr.v2", "backupLang": "kr", "weekStartDefault": 1, "currency": "KRW", "icalTz": "Asia/Seoul", "months": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "monthsShort": ["1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"], "daysShort": ["일", "월", "화", "수", "목", "금", "토"], "daysLong": ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"], "fontStack": "\"Pretendard\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"IBM Plex Sans KR\", \"Noto Sans KR\", \"Noto Sans CJK KR\", system-ui, sans-serif", "holidays": [{"date": "2027-01-01", "short": "신정", "name": "신정", "sub": false}, {"date": "2027-02-06", "short": "설 연휴", "name": "설날 연휴 (설날 전날)", "sub": false}, {"date": "2027-02-07", "short": "설날", "name": "설날", "sub": false}, {"date": "2027-02-08", "short": "설 연휴", "name": "설날 연휴 (설날 다음 날)", "sub": false}, {"date": "2027-02-09", "short": "설 대체", "name": "대체공휴일 (설날)", "sub": true}, {"date": "2027-03-01", "short": "삼일절", "name": "삼일절", "sub": false}, {"date": "2027-05-01", "short": "노동절", "name": "노동절", "sub": false}, {"date": "2027-05-03", "short": "노동 대체", "name": "대체공휴일 (노동절)", "sub": true}, {"date": "2027-05-05", "short": "어린이날", "name": "어린이날", "sub": false}, {"date": "2027-05-13", "short": "부처님오신날", "name": "부처님오신날", "sub": false}, {"date": "2027-06-06", "short": "현충일", "name": "현충일", "sub": false}, {"date": "2027-07-17", "short": "제헌절", "name": "제헌절", "sub": false}, {"date": "2027-07-19", "short": "제헌 대체", "name": "대체공휴일 (제헌절)", "sub": true}, {"date": "2027-08-15", "short": "광복절", "name": "광복절", "sub": false}, {"date": "2027-08-16", "short": "광복 대체", "name": "대체공휴일 (광복절)", "sub": true}, {"date": "2027-09-14", "short": "추석 연휴", "name": "추석 연휴 (추석 전날)", "sub": false}, {"date": "2027-09-15", "short": "추석", "name": "추석", "sub": false}, {"date": "2027-09-16", "short": "추석 연휴", "name": "추석 연휴 (추석 다음 날)", "sub": false}, {"date": "2027-10-03", "short": "개천절", "name": "개천절", "sub": false}, {"date": "2027-10-04", "short": "개천 대체", "name": "대체공휴일 (개천절)", "sub": true}, {"date": "2027-10-09", "short": "한글날", "name": "한글날", "sub": false}, {"date": "2027-10-11", "short": "한글 대체", "name": "대체공휴일 (한글날)", "sub": true}, {"date": "2027-12-25", "short": "성탄절", "name": "기독탄신일 (성탄절)", "sub": false}, {"date": "2027-12-27", "short": "성탄 대체", "name": "대체공휴일 (기독탄신일)", "sub": true}], "t": {"appName": "DeskPlan 2027", "tagline": "PC 통합 플래너", "today": "오늘", "prevTitle": "이전 날짜", "nextTitle": "다음 날짜", "viewToday": "오늘", "viewWeek": "주간", "viewYear": "연간", "viewDday": "D-Day", "searchLabel": "검색", "searchKey": "Ctrl+K", "printTitle": "인쇄 (A4)", "themeToDark": "다크 모드로 전환", "themeToLight": "라이트 모드로 전환", "backupTitle": "파일 · 백업/복원", "helpTitle": "단축키 도움말", "helpBtn": "?", "todayBadge": "오늘", "calPrev": "이전 달", "calNext": "다음 달", "wsSun": "일", "wsMon": "월", "wsSunTitle": "일요일 시작", "wsMonTitle": "월요일 시작", "holidayCardTitle": "이달의 공휴일", "holidayEmpty": "이달에는 공휴일이 없습니다.", "holidaySubBadge": "대체", "ddayCardTitle": "D-Day", "ddayAdd": "추가", "ddayEmpty": "등록된 D-Day가 없습니다.", "ddayMore": "전체 관리", "ddayDaysAgo": "{n}일 지남", "ddayTodayWord": "바로 오늘", "ddayAlarmToday": "오늘 {n}일 전 알림일", "ddayAlarmTodaySame": "오늘 당일 알림일", "ddayMgrTitle": "D-Day 관리", "ddayMgrSub": "중요한 날을 등록하고 당일·1·3·7일 전 등 원하는 시점에 미리 알림을 받으세요. 캘린더 앱용 .ics 내보내기도 한 번에 됩니다.", "ddayAddBig": "새 D-Day 추가", "ddayEmptyBig": "아직 등록한 D-Day가 없습니다. '새 D-Day 추가'로 첫 기념일을 등록해 보세요.", "ddayIcs": ".ics 내보내기", "ddayIcsAll": "전체 .ics 내보내기", "ddayEditTitle": "D-Day 편집", "ddayNewTitle": "새 D-Day", "ddayDoneBtn": "완료 (알림 끄기)", "ddayReopenBtn": "되돌리기", "ddayCompletedLbl": "완료 — 알림 꺼짐", "ddayCompletedSection": "완료한 D-Day", "ddayActiveSection": "진행 중인 D-Day", "ddayAlarmsLabel": "사전 알림", "alarmSame": "당일", "alarmBefore": "{n}일 전", "alarmCustomLabel": "직접 입력:", "alarmCustomSuffix": "일 전", "alarmNone": "사전 알림 없음", "fieldTitle": "제목", "fieldDate": "날짜", "ddTitlePh": "예: 제주 가족여행", "errTitle": "제목을 입력해 주세요.", "errDate": "날짜를 정확히 입력해 주세요.", "evNewTitle": "새 일정", "evEditTitle": "일정 편집", "evTitleLbl": "제목", "evTitlePh": "예: 팀 미팅", "evDateLbl": "날짜", "evStartLbl": "시작", "evEndLbl": "종료", "evColorLbl": "색상 태그", "evNoteLbl": "메모 (선택)", "evNotePh": "메모를 남겨 두세요", "evDoneLbl": "완료한 일정으로 표시", "save": "저장", "cancel": "취소", "delete": "삭제", "close": "닫기", "errEvTitle": "제목을 입력해 주세요.", "errEvTime": "종료 시간은 시작 시간보다 늦어야 합니다.", "errEvDate": "날짜를 정확히 입력해 주세요.", "colorGreen": "포레스트 그린", "colorBlue": "블루", "colorAmber": "앰버", "colorRed": "레드", "colorPurple": "퍼플", "colorSlate": "슬레이트", "timeblockTitle": "타임블록", "addEventTitle": "일정 추가", "slotAddTitle": "{time}에 일정 추가", "outsideLabel": "종일 · 시간 외", "emptyDay": "이 날에는 아직 일정이 없습니다. 시간 옆 ＋ 를 눌러 추가해 보세요.", "nowLabel": "지금", "top3Title": "오늘의 우선순위 TOP 3", "top3EmptySlot": "할 일에서 'TOP'을 눌러 우선순위로 지정하세요", "top3More": "TOP 표시가 더 있습니다 ({n}개)", "tasksTitle": "할 일", "taskPh": "새 할 일을 입력하세요", "add": "추가", "tfAll": "전체", "tfTop": "TOP", "tfOpen": "미완료", "tfDone": "완료", "taskTopTitle": "우선순위 TOP 지정/해제", "taskDelTitle": "할 일 삭제", "taskCount": "{done}/{total} 완료", "taskEmpty": "할 일을 추가해 보세요.", "habitsTitle": "습관 트래커", "habitPh": "새 습관 이름", "habitStreak": "연속 {n}일", "habitStreakZero": "오늘부터 시작", "habitCheckTitle": "오늘 완료 체크", "habitDelTitle": "습관 삭제", "habitEmpty": "습관을 추가해 매일의 리듬을 만들어 보세요.", "weekAddTitle": "{date}에 일정 추가", "weekEmpty": "일정 없음", "weekPickTitle": "이 날 선택", "yearTitle": "{year}년 한눈에 보기", "yearCurBadge": "이번 달", "yearHint": "날짜를 누르면 그 날의 플래너로 이동합니다.", "memoTitle": "빠른 메모", "memoAuto": "자동 저장", "scratchLbl": "고정 스크래치패드", "scratchPh": "떠오르는 생각을 자유롭게 적어 두세요…", "dailyNoteLbl": "{date} 메모", "dailyNotePh": "이 날의 메모를 적어 두세요…", "savedMark": "저장됨", "pomoTitle": "포모도로 집중 타이머", "pomoModeFocus": "집중", "pomoModeBreak": "휴식", "pomoStart": "시작", "pomoPause": "일시정지", "pomoResume": "계속", "pomoReset": "리셋", "pomoFocusLbl": "집중(분)", "pomoBreakLbl": "휴식(분)", "pomoDoneToday": "오늘 완료 {n}회", "pomoSoundOn": "알림음 켜짐", "pomoSoundOff": "알림음 꺼짐", "pomoDoneFocus": "집중 완료! 잠시 쉬어 가세요.", "pomoDoneBreak": "휴식 끝! 다시 집중해 볼까요?", "finTitle": "월간 가계부", "finIncome": "수입", "finExpense": "지출", "finBalance": "잔액", "finLabelPh": "항목", "finAmountPh": "금액", "finEmpty": "이달의 수입·지출 내역이 없습니다.", "finDelTitle": "내역 삭제", "subTitle": "고정 구독", "subMonthlyShort": "월 합계", "subYearlyShort": "연 환산", "subNamePh": "구독 이름", "subAmountPh": "금액", "subCycleM": "월", "subCycleY": "연", "subEmpty": "등록된 구독이 없습니다.", "subDelTitle": "구독 삭제", "subPerM": "/월", "subPerY": "/년", "subFootFmt": "연 {amount}", "searchModalTitle": "전체 검색", "searchPh": "일정, 할 일, 메모, D-Day, 가계부에서 검색", "searchStart": "검색어를 입력하면 일정·할 일·메모·D-Day·가계부에서 한 번에 찾아 줍니다.", "searchEmpty": "검색 결과가 없습니다.", "searchCount": "결과 {n}건", "catEvent": "일정", "catTodo": "할 일", "catNote": "메모", "catScratch": "스크래치패드", "catDday": "D-Day", "catFinance": "가계부", "catSub": "구독", "searchFoot": "Enter 첫 결과 열기 · Esc 닫기", "backupModalTitle": "파일 열기·저장 · 백업 / 복원", "backupDesc": "파일을 연결해 두면 Ctrl+S로 바로 덮어쓸 수 있고, .deskplan 파일은 비밀번호로 AES-256-GCM 암호화됩니다. 모든 데이터는 이 브라우저에도 저장되며(서버 전송 없음), 가끔 JSON 백업을 받아 두면 다른 PC나 휴대폰으로 옮기거나 실수로 지운 데이터를 되살릴 수 있습니다.", "exportTitle": "JSON 백업 내보내기", "exportSub": "현재 데이터를 파일로 저장", "importTitle": "JSON 백업 복원", "importSub": "백업 파일 불러오기", "sampleTitle": "샘플 데이터 복원", "sampleSub": "예시 일정으로 채우기", "emptyTitle": "빈 상태로 시작", "emptySub": "모든 데이터 비우기", "storageInfo": "저장 위치: 이 브라우저 localStorage · {key}", "errBadJson": "백업 파일을 읽을 수 없습니다. 올바른 DeskPlan JSON 백업 파일이 아닙니다.", "errWrongApp": "DeskPlan 2027 백업 파일이 아닙니다.", "errWrongLang": "다른 언어판의 백업 파일입니다. 같은 판에서만 복원할 수 있습니다.", "errBadSchema": "백업 파일의 데이터 형식이 올바르지 않습니다.", "importOk": "백업을 복원했습니다. (일정 {n}개)", "exportOk": "백업 파일을 저장했습니다.", "sampleOk": "샘플 데이터를 불러왔습니다.", "emptyOk": "모든 데이터를 비웠습니다. 빈 상태로 시작합니다.", "cfSample": "샘플 데이터로 되돌리면 지금 데이터를 모두 덮어씁니다. 계속할까요?", "cfEmpty": "일정, 할 일, 메모 등 모든 데이터를 비우고 빈 상태로 시작합니다. 계속할까요?", "cfYes": "계속", "cfNo": "취소", "cfTitle": "확인", "helpModalTitle": "키보드 단축키", "helpFoot": "입력 칸에 글을 쓰는 동안에는 단축키가 동작하지 않습니다. Esc로 열린 창을 닫을 수 있습니다.", "hToday": "오늘로 이동", "hArrows": "선택한 날짜 이동 (하루씩 · 연간은 한 달씩)", "hSearch": "전체 검색 열기", "hNew": "새 일정 추가", "hDark": "라이트 / 다크 모드 전환", "hHelp": "이 단축키 도움말", "hEsc": "열린 창 닫기", "hPrint": "인쇄 미리보기", "sampleToast": "샘플 데이터로 시작했습니다. '백업/복원'에서 빈 상태로 바꿀 수 있어요.", "evSaved": "일정을 저장했습니다.", "evDeleted": "일정을 삭제했습니다.", "ddSaved": "D-Day를 저장했습니다.", "ddDeleted": "D-Day를 삭제했습니다.", "icsExported": ".ics 파일을 저장했습니다.", "printDaily": "오늘의 플래너", "printWeekly": "주간 플래너", "printEvents": "일정", "printTasks": "할 일", "printHabits": "습관", "printNotes": "메모", "printDdays": "다가오는 D-Day", "printNone": "내용 없음", "printPrinted": "인쇄일", "printDoneMark": "완료", "errCustom": "직접 입력 알림은 1~365 사이 숫자로 넣어 주세요.", "syncTitle": "동기화 및 잠금", "syncEncNote": "데이터는 클라우드에 올리기 전에 이 기기에서 AES-256-GCM으로 암호화됩니다. 클라우드에는 읽을 수 없는 암호문만 저장됩니다.", "syncStatusOff": "동기화 꺼짐", "syncStatusOk": "완료", "syncStatusErr": "오류", "syncStatusRemote": "클라우드가 더 최신", "syncStatusIdle": "대기", "syncLockedShort": "잠김", "syncLockedNote": "비밀번호로 잠겨 있습니다. 위에서 잠금을 풀면 동기화 설정을 바꾸거나 켜고 끌 수 있습니다.", "syncLastAt": "마지막 동기화: {time}", "syncNever": "아직 동기화한 적 없음", "syncNeverShort": "동기화 기록 없음", "syncNow": "지금 동기화", "syncBusy": "동기화 중…", "syncPush": "로컬 올리기", "syncPull": "클라우드에서 가져오기", "syncCloudOn": "클라우드 동기화 사용", "syncCloudDesc": "켜면 비밀번호로 암호화한 데이터만 내 클라우드에 저장됩니다. 끄면 외부 네트워크를 전혀 사용하지 않습니다.", "syncAuto": "변경 시 자동 동기화 (2초 후)", "syncSettingsSaved": "동기화 설정을 저장했습니다.", "connGist": "GitHub Gist", "connGas": "Apps Script", "connRest": "REST 서버", "gistTokenLbl": "Personal Access Token (gist 권한)", "gistIdLbl": "Gist ID (비워 두면 첫 동기화 때 자동 생성)", "gistIdPh": "예: a1b2c3d4e5f6…", "gistHint": "GitHub의 Settings → Developer settings → Personal access tokens에서 gist 권한만 체크해 만든 토큰을 붙여넣으세요. 토큰은 이 브라우저에만 저장됩니다.", "gasUrlLbl": "Apps Script 웹 앱 URL", "gasHint": "가이드 PDF의 Code.gs를 내 Google Apps Script에 붙여넣고 '웹 앱'으로 배포한 뒤 그 URL을 붙여넣으세요.", "restUrlLbl": "엔드포인트 URL (GET/PUT)", "restTokenLbl": "인증 토큰 (선택 · Authorization: Bearer)", "restTokenPh": "선택", "restHint": "GET으로 암호문 봉투를 돌려주고 PUT으로 저장하는 JSON 엔드포인트라면 무엇이든 좋습니다(Supabase·Cloudflare·직접 운영 서버 등).", "passSectionTitle": "비밀번호 잠금", "passSetDesc": "이 비밀번호 하나로 이 기기의 잠금과 클라우드 암호화(AES-256-GCM)를 함께 사용합니다. 잊으면 클라우드 데이터를 복구할 수 없습니다.", "passNewLbl": "새 비밀번호", "passConfirmLbl": "비밀번호 확인", "passIterHint": "PBKDF2-SHA256(15만 회) 해시로 저장", "passSetBtn": "비밀번호 설정", "passSetOk": "비밀번호를 설정했습니다.", "passSetStatus": "비밀번호 설정됨", "passUnlockDesc": "동기화 설정과 잠금을 바꾸려면 비밀번호를 입력하세요.", "passUnlockedDesc": "이 세션은 잠금 해제되어 있습니다.", "passCurLbl": "현재 비밀번호", "passCurPh": "비밀번호", "passUnlockBtn": "잠금 해제", "passUnlockOk": "잠금을 해제했습니다.", "passChangeBtn": "비밀번호 변경", "passRemoveBtn": "비밀번호 제거", "passChangeSaveBtn": "변경하기", "passRemoveSaveBtn": "제거하기", "passRemoveDesc": "비밀번호를 제거하면 앱 잠금과 클라우드 동기화도 함께 꺼집니다. 계속하려면 현재 비밀번호를 입력하세요.", "passChanged": "비밀번호를 바꿨습니다. 클라우드 데이터는 다음 동기화 때 새 비밀번호로 다시 암호화됩니다.", "passRemoved": "비밀번호를 제거했습니다.", "passMismatch": "새 비밀번호가 서로 다릅니다.", "passTooShort": "비밀번호는 4자 이상이어야 합니다.", "passWrong": "비밀번호가 올바르지 않습니다.", "passRequiredForSync": "먼저 비밀번호를 입력해 잠금을 풀어 주세요.", "passNeededForLock": "앱 잠금을 쓰려면 먼저 비밀번호를 설정하세요.", "appLockSection": "앱 잠금", "appLockToggle": "앱 잠금 (앱을 열 때 비밀번호)", "appLockDesc": "켜면 이 기기에서 앱을 열 때마다 비밀번호를 묻습니다. '지금 잠그기'로 바로 화면을 가릴 수 있습니다.", "lockNowBtn": "지금 잠그기", "lockScreenTitle": "잠김", "lockScreenDesc": "비밀번호를 입력해 잠금을 풀어 주세요.", "lockUnlockBtn": "잠금 풀기", "lockUnlocked": "잠금을 풀었습니다.", "lockForgot": "비밀번호를 잊으면 이 브라우저의 저장 데이터를 지워야 하며, 클라우드 동기화를 쓰지 않았다면 데이터를 되찾을 수 없습니다.", "cloudSection": "클라우드 동기화 (BYO)", "syncConflictTitle": "동기화 충돌", "syncRemoteNewer": "클라우드 데이터가 이 기기보다 더 최신입니다.", "syncLocalNewer": "이 기기의 데이터가 클라우드보다 더 최신입니다.", "syncSameTime": "이 기기와 클라우드의 수정 시각이 같습니다.", "syncPullWillOverwrite": "가져오면 이 기기의 데이터를 덮어씁니다. 필요하면 먼저 로컬 백업을 저장할 수 있습니다.", "syncPushWillOverwrite": "올리면 클라우드의 데이터를 이 기기의 내용으로 덮어씁니다.", "syncLocalSide": "이 기기", "syncCloudSide": "클라우드", "syncCountsLine": "일정 {e} · 할 일 {t} · D-Day {d}", "syncBackupPull": "로컬 백업 후 가져오기", "syncJustPull": "바로 가져오기", "syncBackupPush": "로컬 백업 후 덮어쓰기", "syncJustPush": "그냥 덮어쓰기", "syncBackupSaved": "로컬 백업 파일을 저장했습니다.", "syncErrCrypto": "암호를 풀 수 없습니다. 비밀번호가 클라우드 데이터와 다릅니다.", "syncErrConfig": "먼저 저장소 설정을 입력하세요.", "syncErrHttp": "저장소 응답 오류 ({status})", "syncErrNetwork": "네트워크 오류: {msg}", "syncErrLocked": "클라우드 동기화가 꺼져 있거나 잠금이 풀리지 않았습니다.", "syncErrGeneric": "처리하는 중 오류가 났습니다.", "syncErrNoCrypto": "이 브라우저는 Web Crypto(암호화)를 지원하지 않습니다.", "syncOkPushed": "암호화해 클라우드에 올렸습니다.", "syncOkPulled": "클라우드에서 가져왔습니다.", "syncOkUpToDate": "이미 최신 상태입니다.", "syncNoRemote": "클라우드에 저장된 데이터가 없습니다.", "syncHintFooter": "인증 정보와 URL은 이 기기의 브라우저에만 저장됩니다.", "syncLockedNoteNoPass": "비밀번호를 설정하면 클라우드 동기화를 켤 수 있습니다.", "filePillTitle": "연결된 파일", "fileSectionTitle": "파일 직접 열기 · 저장", "fileModeFsa": "직접 덮어쓰기 지원", "fileModeFallback": "다운로드 저장 방식", "fileOpenBtn": "파일 열기", "fileOpenSub": ".deskplan · .json", "fileSaveBtn": "저장", "fileSaveSub": "연결된 파일에 덮어쓰기", "fileSaveAsBtn": "다른 이름으로 저장", "fileSaveAsSub": "이름과 형식 선택", "fileFormatLbl": "파일 형식", "fileFmtDesk": ".deskplan 암호화", "fileFmtJson": ".json 평문", "fileAutoSave": "연결된 파일에 자동 저장", "filePwLbl": "파일 비밀번호 (.deskplan)", "filePwConfirmLbl": "비밀번호 확인", "filePwPh": "비밀번호", "filePwNote": "비밀번호는 파일 안에 저장되지 않습니다. 앱 비밀번호가 설정되어 잠금 해제 중이면 그 비밀번호를 그대로 사용합니다.", "filePwNoteUsing": "이 세션의 비밀번호를 사용합니다. 비밀번호는 어디에도 저장되지 않습니다.", "fileUnlockBtn": "암호 풀기", "fileLinkedNone": "연결된 파일 없음", "fileLinkedSubNone": "파일을 열거나 저장하면 여기에 표시됩니다", "fileLinkedSub": "Ctrl+S로 연결된 파일에 바로 저장", "fileLinkedSubFallback": "이 브라우저는 저장 시 다운로드 폴더로 내려받습니다", "fileStateUnlinked": "연결 안 됨", "fileStateSaved": "저장됨", "fileStateDirty": "저장되지 않은 변경 •", "fileStateDownloaded": "다운로드로 저장됨", "fileToastSavedTo": "{name}에 저장했습니다", "fileToastOpened": "{name} 파일을 열었습니다", "fileToastSavedDl": "다운로드 폴더에 저장했습니다: {name}", "fileToastAutosaved": "자동 저장: {name}", "fileMsgNeedPw": "파일 비밀번호를 입력하세요.", "fileMsgWrongPw": "비밀번호가 올바르지 않습니다. 현재 데이터는 변경되지 않았습니다.", "fileMsgEncNeedPw": "암호화된 .deskplan 파일입니다. 비밀번호를 입력하고 [암호 풀기]를 누르거나 다시 [파일 열기]를 누르세요.", "fileMsgBadFile": "파일을 읽을 수 없습니다. DeskPlan .deskplan 또는 .json 파일이 아닙니다.", "fileMsgCorrupt": "파일이 손상되었거나 형식이 올바르지 않습니다.", "fileMsgOpenedOk": "{name} 파일을 불러왔습니다 (일정 {n}개).", "fileMsgSavedOk": "{name}에 저장했습니다.", "fileMsgPermission": "이 파일에 쓸 권한이 없습니다. 다시 열거나 다른 이름으로 저장하세요.", "fileMsgErr": "파일 처리 중 오류가 났습니다.", "fileFallbackHint": "이 브라우저(Safari·Firefox·모바일)는 직접 덮어쓰기를 지원하지 않아, 열기는 파일 선택, 저장은 다운로드 폴더로 저장됩니다.", "fileHintFsa": "Chrome/Edge PC에서는 연결된 파일에 Ctrl+S로 바로 덮어씁니다. .deskplan은 열 때와 같은 비밀번호가 필요합니다.", "fileBackupHeading": "JSON 백업 / 복원", "hSave": "연결된 파일에 저장 (Ctrl+S)", "gbImportBtnTitle": "Goal Bingo 목표 가져오기 (JSON/CSV)", "gbImportBtnSub": "목표 빙고에서 내보낸 파일을 할 일로 추가", "gbImportHint": "목표 빙고에서 내보낸 JSON 또는 CSV 파일을 고르면 기존 일정·할 일·메모는 그대로 두고 새 목표만 할 일에 추가합니다. 같은 파일을 다시 가져와도 중복으로 추가되지 않습니다.", "gbImportOk": "목표 빙고에서 {added}개 추가했어요! (중복 {skipped}개 건너뜀)", "gbErrEmpty": "파일이 비어 있습니다. 목표 빙고에서 내보낸 JSON 또는 CSV 파일을 골라 주세요.", "gbErrUnknown": "DeskPlan 백업 파일 또는 목표 빙고 내보내기(JSON/CSV) 파일이 아닙니다. 기존 데이터는 그대로입니다.", "gbErrBadJson": "파일을 읽을 수 없습니다. DeskPlan 백업 또는 목표 빙고 내보내기 파일이 아닙니다. 기존 데이터는 그대로입니다.", "gbErrNoTasks": "목표 빙고 파일에 가져올 목표가 없습니다. 빙고 칸에 목표를 적은 뒤 다시 내보내 주세요.", "gbErrBadCsv": "CSV 파일을 읽지 못했습니다. 목표 빙고에서 내보낸 CSV인지 확인해 주세요. 기존 데이터는 그대로입니다.", "gbCompletedOn": "{date} 완료", "gbCsvHeaders": ["제목", "카테고리", "기간", "완료여부", "완료일", "메모"], "gbCsvDone": "완료", "gbCsvNotDone": "미완료"}, "sample": {"events": [{"d": -1, "s": "14:00", "e": "15:00", "title": "주간 매출 회의", "color": "blue"}, {"d": -1, "s": "19:00", "e": "20:00", "title": "동네 한 바퀴 산책", "color": "green"}, {"d": 0, "s": "06:30", "e": "07:10", "title": "아침 러닝 5킬로", "color": "green"}, {"d": 0, "s": "07:30", "e": "08:00", "title": "아침 식사와 뉴스 정리", "color": "amber"}, {"d": 0, "s": "09:00", "e": "10:30", "title": "이번 주 업무 계획 정리", "color": "blue"}, {"d": 0, "s": "11:00", "e": "12:00", "title": "거래처 미팅 자료 준비", "color": "purple"}, {"d": 0, "s": "12:00", "e": "13:00", "title": "점심 약속 — 시청 앞", "color": "amber"}, {"d": 0, "s": "14:00", "e": "15:30", "title": "분기 보고서 초안 작성", "color": "green"}, {"d": 0, "s": "16:00", "e": "16:30", "title": "은행 업무 — 자동이체 확인", "color": "red"}, {"d": 0, "s": "18:30", "e": "19:30", "title": "저녁 운동 — 근력", "color": "blue"}, {"d": 0, "s": "20:00", "e": "21:00", "title": "독서 — 2027 목표 점검", "color": "purple"}, {"d": 0, "s": "21:30", "e": "22:00", "title": "내일 일정 점검", "color": "slate", "done": true}, {"d": 1, "s": "10:00", "e": "11:00", "title": "치과 정기검진", "color": "red"}, {"d": 1, "s": "15:00", "e": "16:00", "title": "팀 회의", "color": "blue"}, {"d": 2, "s": "09:30", "e": "11:00", "title": "보험 갱신 상담", "color": "amber"}, {"d": 3, "s": "18:00", "e": "19:30", "title": "가족 저녁 식사", "color": "green"}, {"d": 5, "s": "10:00", "e": "12:00", "title": "자동차 정기점검 입고", "color": "amber"}, {"d": 8, "s": "09:00", "e": "10:00", "title": "프로젝트 시작 회의", "color": "purple"}, {"d": 12, "s": "08:00", "e": "09:30", "title": "자격증 시험 접수 확인", "color": "red"}], "todos": [{"text": "분기 보고서 초안 마무리", "top": true, "done": false}, {"text": "거래처 미팅 자료 인쇄", "top": true, "done": false}, {"text": "보험 갱신 견적 비교", "top": true, "done": false}, {"text": "장보기 — 주말 식단 재료", "top": false, "done": false}, {"text": "자동차 정기점검 예약 확인", "top": false, "done": false}, {"text": "책상 서랍 정리", "top": false, "done": false}, {"text": "전기요금 자동이체 신청", "top": false, "done": true}, {"text": "친구 생일 축하 메시지 보내기", "top": false, "done": true}], "habits": [{"name": "아침 스트레칭", "color": "green", "days": [0, -1, -2, -3, -4, -5, -6]}, {"name": "물 2리터 마시기", "color": "blue", "days": [0, -1, -2, -4]}, {"name": "30분 독서", "color": "purple", "days": [-1, -2, -3]}, {"name": "11시 전에 잠들기", "color": "amber", "days": [0, -1, -3, -4, -5]}], "notes": [{"d": 0, "text": "오전에는 분기 보고서에 집중하기.\n오후 4시 반에 은행에 들러 자동이체 확인하기.\n저녁 독서는 30분 이상, 11시 전에 취침 준비."}, {"d": -1, "text": "주간 매출 회의 자료 백업 완료. 다음 주에 거래처 미팅 자료 인쇄하기."}], "scratch": "・제주 여행 숙소 후보 3곳 비교하기\n・보험 갱신 견적 2곳 받아 보기\n・주말에 창고 정리 도구 구입", "ddays": [{"title": "제주 가족여행 출발", "offset": 7, "alarms": [7, 3, 1, 0], "done": false}, {"title": "자격증 시험 접수 마감", "offset": 12, "alarms": [3, 1, 0], "done": false}, {"title": "보험 계약 만기", "offset": 30, "alarms": [7, 3, 1], "done": false}, {"title": "연말정산 서류 제출", "offset": 52, "alarms": [7, 1, 0], "done": false}, {"title": "자동차 보험 갱신", "offset": -5, "alarms": [7, 1, 0], "done": true}], "finance": [{"type": "income", "label": "급여", "amount": 3200000}, {"type": "income", "label": "부업 수입", "amount": 180000}, {"type": "expense", "label": "주거비", "amount": 520000}, {"type": "expense", "label": "식비", "amount": 412000}, {"type": "expense", "label": "교통비", "amount": 86000}, {"type": "expense", "label": "통신비", "amount": 71000}, {"type": "expense", "label": "문화·여가", "amount": 120000}], "subs": [{"name": "동영상 스트리밍", "amount": 13500, "cycle": "monthly"}, {"name": "음악 스트리밍", "amount": 8400, "cycle": "monthly"}, {"name": "클라우드 저장소", "amount": 39000, "cycle": "yearly"}, {"name": "헬스장 회원권", "amount": 55000, "cycle": "monthly"}], "pomodoro": {"focus": 25, "brk": 5, "completed": 2, "sound": true}}, "words": {"y": "년", "m": "월", "d": "일", "won": "원", "todayShort": "오늘"}, "authorLabel": "개발자", "tagline": "PC · 모바일 통합 플래너", "version": "2.2", "syncEnvelopeApp": "deskplan2027"};
 </script>
 <script>
 /* ============================================================
@@ -1470,7 +1558,14 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모
     if (Array.isArray(obj.todos)) {
       b.todos = obj.todos.map(function (t) {
         t = isObj(t) ? t : {};
-        return { id: String(t.id || uid()), text: String(t.text || '').trim(), top: !!t.top, done: !!t.done };
+        var o = { id: String(t.id || uid()), text: String(t.text || '').trim(), top: !!t.top, done: !!t.done };
+        if (t.externalId) o.externalId = String(t.externalId);
+        if (t.src) o.src = String(t.src);
+        if (typeof t.cat === 'string' && t.cat) o.cat = t.cat;
+        if (typeof t.period === 'string' && t.period) o.period = t.period;
+        if (typeof t.completedDate === 'string' && validYmd(t.completedDate)) o.completedDate = t.completedDate;
+        if (typeof t.memo === 'string' && t.memo) o.memo = t.memo;
+        return o;
       }).filter(function (t) { return t.text; });
     }
     if (Array.isArray(obj.habits)) {
@@ -1957,8 +2052,10 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모
       '    <label class="bk-btn" for="import-file"><span class="bk-ico">' + icon('upload') + '</span><span><b>' + esc(T.importTitle) + '</b><small>' + esc(T.importSub) + '</small></span></label>',
       '    <button type="button" class="bk-btn" id="btn-sample" data-action="sample-data"><span class="bk-ico">' + icon('reset') + '</span><span><b>' + esc(T.sampleTitle) + '</b><small>' + esc(T.sampleSub) + '</small></span></button>',
       '    <button type="button" class="bk-btn danger" id="btn-empty" data-action="empty-data"><span class="bk-ico">' + icon('trash') + '</span><span><b>' + esc(T.emptyTitle) + '</b><small>' + esc(T.emptySub) + '</small></span></button>',
+      '    <label class="bk-btn gb-import-btn" for="import-file" id="gb-import-btn"><span class="bk-ico">' + icon('target') + '</span><span><b>' + esc(T.gbImportBtnTitle) + '</b><small>' + esc(T.gbImportBtnSub) + '</small></span></label>',
       '  </div>',
-      '  <input type="file" id="import-file" accept=".json,application/json" hidden>',
+      '  <div class="bk-hint" id="gb-import-hint">' + esc(T.gbImportHint) + '</div>',
+      '  <input type="file" id="import-file" accept=".json,.csv,application/json,text/csv" hidden>',
       '  <input type="file" id="file-open-input" accept=".deskplan,.json,application/json,application/octet-stream" hidden>',
       '  <div class="bk-msg" id="bk-msg" hidden></div>',
       '  <div class="bk-storage" id="bk-storage"></div>',
@@ -2154,6 +2251,20 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모
     $('#view-dday').innerHTML = h;
   }
 
+  function taskMetaText(t) {
+    var parts = [];
+    if (t.cat) parts.push(t.cat);
+    if (t.period) parts.push(t.period);
+    if (t.completedDate) parts.push(fmt(T.gbCompletedOn, { date: t.completedDate }));
+    if (t.memo) parts.push(t.memo);
+    return parts.join(' \u00b7 ');
+  }
+  function taskBodyHTML(t) {
+    var meta = taskMetaText(t);
+    return '<div class="task-body"><div class="task-text">' + esc(t.text) + '</div>' +
+      (meta ? '<div class="task-meta">' + esc(meta) + '</div>' : '') + '</div>';
+  }
+
   /* ============================== render: today ============================== */
   function evChipHTML(e) {
     return '<div class="ev c-' + e.color + (e.done ? ' done' : '') + '" data-action="event-open" data-id="' + e.id + '" role="button" tabindex="0" title="' + esc(e.title + ' ' + fmtTimeRange(e.start, e.end)) + '">' +
@@ -2215,7 +2326,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모
     var listHtml = filtered.length ? filtered.map(function (t) {
       return '<div class="task-item ' + (t.done ? 'done' : '') + '" data-id="' + t.id + '">' +
         '<button type="button" class="chk ' + (t.done ? 'on' : '') + '" data-action="task-toggle" data-id="' + t.id + '" aria-label="' + esc(t.text) + '" aria-pressed="' + (t.done ? 'true' : 'false') + '">' + icon('check') + '</button>' +
-        '<div class="task-text">' + esc(t.text) + '</div>' +
+        taskBodyHTML(t) +
         '<button type="button" class="task-top ' + (t.top ? 'on' : '') + '" data-action="task-top" data-id="' + t.id + '" title="' + esc(T.taskTopTitle) + '" aria-pressed="' + (t.top ? 'true' : 'false') + '">TOP</button>' +
         '<button type="button" class="task-del" data-action="task-del" data-id="' + t.id + '" title="' + esc(T.taskDelTitle) + '" aria-label="' + esc(T.taskDelTitle) + '">' + icon('x') + '</button>' +
         '</div>';
@@ -2799,19 +2910,166 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모
     downloadText('DeskPlan-2027-backup-' + todayStr().replace(/-/g, '') + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
     setBackupMsg(T.exportOk, 'ok'); toast(T.exportOk);
   }
-  function processImport(text) {
-    var obj;
-    try { obj = JSON.parse(text); } catch (e) { setBackupMsg(T.errBadJson, 'err'); return false; }
-    if (!isObj(obj)) { setBackupMsg(T.errBadJson, 'err'); return false; }
-    if (obj.app !== 'DeskPlan2027') { setBackupMsg(T.errWrongApp, 'err'); return false; }
-    if (obj.lang !== CFG.backupLang) { setBackupMsg(T.errWrongLang, 'err'); return false; }
-    if (!validBackupData(obj.data)) { setBackupMsg(T.errBadSchema, 'err'); return false; }
-    var prevSettings = (HAS_REGIONS && state && state.settings) ? state.settings : null;
-    state = normalize(obj.data);
-    if (prevSettings && !isObj(obj.data.settings)) state.settings = prevSettings;
-    applyTheme(); persist(); syncMemoInputs(true); resetPomo(); renderAll();
-    setBackupMsg(fmt(T.importOk, { n: state.events.length }), 'ok');
+  /* ============================== Goal Bingo import (v2.2) ============================== */
+  var GB_SRC = 'goal-bingo';
+  function isGoalBingoPayload(obj) {
+    if (!isObj(obj)) return false;
+    var fmtv = typeof obj.format === 'string' ? obj.format : '';
+    var src = typeof obj.source === 'string' ? obj.source : '';
+    var looks = (fmtv === 'deskplan-import' || fmtv === 'deskplan-2027-import' || /^goal\s*bingo/i.test(src));
+    return looks && Array.isArray(obj.tasks);
+  }
+  function gbIsDone(v) {
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'number') return v !== 0;
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (!s) return false;
+    var doneTok = String(T.gbCsvDone || '').trim().toLowerCase();
+    if (doneTok && s === doneTok) return true;
+    var noTok = String(T.gbCsvNotDone || '').trim().toLowerCase();
+    if (noTok && s === noTok) return false;
+    return ['done', 'completed', 'true', 'yes', 'y', 'o', '1'].indexOf(s) >= 0;
+  }
+  function gbCleanDate(v) {
+    var s = String(v == null ? '' : v).trim();
+    return validYmd(s) ? s : '';
+  }
+  function goalBingoRowsFromJson(obj) {
+    var out = [];
+    (obj.tasks || []).forEach(function (t) {
+      if (!isObj(t)) return;
+      out.push({
+        title: String(t.title == null ? '' : t.title).trim(),
+        category: String(t.category == null ? '' : t.category).trim(),
+        period: String(t.period == null ? '' : t.period).trim(),
+        done: gbIsDone(t.done),
+        completedDate: gbCleanDate(t.completedDate),
+        memo: String(t.memo == null ? '' : t.memo).trim()
+      });
+    });
+    return out;
+  }
+  function gbParseCsv(text) {
+    /* RFC 4180: quoted fields, doubled quotes, commas and newlines inside quotes, CRLF/LF */
+    var rows = [], row = [], field = '', inQ = false, i = 0, n = text.length;
+    while (i < n) {
+      var ch = text.charAt(i);
+      if (inQ) {
+        if (ch === '"') {
+          if (text.charAt(i + 1) === '"') { field += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }
+        field += ch; i++; continue;
+      }
+      if (ch === '"') { inQ = true; i++; continue; }
+      if (ch === ',') { row.push(field); field = ''; i++; continue; }
+      if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && text.charAt(i + 1) === '\n') i++;
+        row.push(field); field = ''; rows.push(row); row = []; i++; continue;
+      }
+      field += ch; i++;
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    var cleaned = [];
+    rows.forEach(function (r) {
+      var allEmpty = r.every(function (c) { return String(c).trim() === ''; });
+      if (!allEmpty) cleaned.push(r);
+    });
+    return cleaned;
+  }
+  function gbHeaderMatches(cells, expected) {
+    if (!cells || !expected || cells.length < expected.length) return false;
+    for (var i = 0; i < expected.length; i++) {
+      var a = String(cells[i] == null ? '' : cells[i]).replace(/^\uFEFF/, '').trim().toLowerCase();
+      var b = String(expected[i] == null ? '' : expected[i]).trim().toLowerCase();
+      if (a !== b) return false;
+    }
     return true;
+  }
+  function goalBingoRowsFromCsv(text) {
+    var table = gbParseCsv(text);
+    if (!table.length) return null;
+    var head = table[0];
+    if (!gbHeaderMatches(head, T.gbCsvHeaders)) return null;
+    var out = [];
+    for (var r = 1; r < table.length; r++) {
+      var cols = table[r];
+      if (!cols || !cols.length) continue;
+      out.push({
+        title: String(cols[0] == null ? '' : cols[0]).trim(),
+        category: String(cols[1] == null ? '' : cols[1]).trim(),
+        period: String(cols[2] == null ? '' : cols[2]).trim(),
+        done: gbIsDone(cols[3]),
+        completedDate: gbCleanDate(cols[4]),
+        memo: String(cols[5] == null ? '' : cols[5]).trim()
+      });
+    }
+    return out;
+  }
+  function gbPeriodTag(period, category) {
+    var p = String(period || '').trim();
+    if (!p) return String(category || '').trim() || 'Goal';
+    var parts = p.split(/\s+/);
+    return parts[0] || p;
+  }
+  function gbExternalId(row) {
+    return 'goal-bingo|' + row.period + '|' + row.title + '|' + row.completedDate;
+  }
+  function importGoalBingoRows(rows) {
+    if (!rows || !rows.length) { setBackupMsg(T.gbErrNoTasks, 'err'); return false; }
+    var valid = rows.filter(function (r) { return r && r.title && r.title.trim(); });
+    if (!valid.length) { setBackupMsg(T.gbErrNoTasks, 'err'); return false; }
+    var seen = {};
+    state.todos.forEach(function (t) { if (t && t.externalId) seen[t.externalId] = true; });
+    var added = 0, skipped = 0;
+    valid.forEach(function (r) {
+      var eid = gbExternalId(r);
+      if (seen[eid]) { skipped++; return; }
+      seen[eid] = true;
+      var tag = gbPeriodTag(r.period, r.category);
+      state.todos.push({
+        id: uid(),
+        text: '[' + tag + '] ' + r.title,
+        top: false,
+        done: !!r.done,
+        externalId: eid,
+        src: GB_SRC,
+        cat: r.category,
+        period: r.period,
+        completedDate: r.completedDate,
+        memo: r.memo
+      });
+      added++;
+    });
+    if (added > 0) { persist(); renderAll(); }
+    var msg = fmt(T.gbImportOk, { added: added, skipped: skipped });
+    setBackupMsg(msg, 'ok');
+    if (typeof toast === 'function') toast(msg, 2600);
+    return true;
+  }
+  function processImport(text, fileName) {
+    var raw = String(text == null ? '' : text);
+    if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+    if (!raw.trim()) { setBackupMsg(T.gbErrEmpty, 'err'); return false; }
+    var trimmed = raw.replace(/^\s+/, '');
+    if (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[') {
+      var obj;
+      try { obj = JSON.parse(raw); } catch (e) { setBackupMsg(T.gbErrBadJson, 'err'); return false; }
+      if (!isObj(obj)) { setBackupMsg(T.gbErrUnknown, 'err'); return false; }
+      if (isGoalBingoPayload(obj)) return importGoalBingoRows(goalBingoRowsFromJson(obj));
+      if (obj.app !== 'DeskPlan2027') { setBackupMsg(T.gbErrUnknown, 'err'); return false; }
+      if (obj.lang !== CFG.backupLang) { setBackupMsg(T.errWrongLang, 'err'); return false; }
+      if (!validBackupData(obj.data)) { setBackupMsg(T.errBadSchema, 'err'); return false; }
+      var prevSettings = (HAS_REGIONS && state && state.settings) ? state.settings : null;
+      state = normalize(obj.data);
+      if (prevSettings && !isObj(obj.data.settings)) state.settings = prevSettings;
+      applyTheme(); persist(); syncMemoInputs(true); resetPomo(); renderAll();
+      setBackupMsg(fmt(T.importOk, { n: state.events.length }), 'ok');
+      return true;
+    }
+    var rows = goalBingoRowsFromCsv(raw);
+    if (rows === null) { setBackupMsg(T.gbErrBadCsv, 'err'); return false; }
+    return importGoalBingoRows(rows);
   }
   function doSampleRestore() {
     var th = state.theme, ws = state.weekStart, set = state.settings;
@@ -4200,7 +4458,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모
     $('#import-file').addEventListener('change', function () {
       var input = this; var f = input.files && input.files[0]; if (!f) return;
       var reader = new FileReader();
-      reader.onload = function () { processImport(String(reader.result || '')); input.value = ''; };
+      reader.onload = function () { processImport(String(reader.result || ''), f.name || ''); input.value = ''; };
       reader.onerror = function () { setBackupMsg(T.errBadJson, 'err'); input.value = ''; };
       reader.readAsText(f, 'utf-8');
     });
@@ -4240,7 +4498,7 @@ window.DP = {"lang": "ko", "htmlLang": "ko", "title": "DeskPlan 2027 — PC·모
 
 </script>
 <script>
-/* DeskPlan 2027 KR v2.1 — PWA: offline service worker + theme-color sync */
+/* DeskPlan 2027 KR v2.2 — PWA: offline service worker + theme-color sync */
 (function () {
   try {
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
