@@ -1492,14 +1492,23 @@
     if (!query) return;
     var seq = ++searchSeq;
 
-    /* 도로명·지번 주소(숫자 포함)는 내장 색인의 이름 맞추기보다 실제 주소 지오코딩을 먼저 */
+    /* 도로명·지번 주소(숫자 포함)는 내장 색인의 이름 맞추기보다 실제 주소 지오코딩을 먼저.
+       다만 '신도1리항'·'청진2리항'처럼 번호가 든 항구·선착장 이름은 내장 색인에서 먼저 찾습니다(v2.0.3). */
     if (isAddressQuery(query)) {
-      renderSuggest([], { query: query, searching: true, address: true });
+      var prompt = dedupeResults(localMatches(query).concat(indexMatches(query))).filter(function (r) {
+        return r.source === "index" && !r.approx;
+      });
+      prompt.forEach(function (r) {
+        r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon);
+      });
+      sortResults(prompt, query);
+      if (prompt.length) renderSuggest(prompt, { query: query });
+      else renderSuggest([], { query: query, searching: true, address: true });
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () {
         A.geocode(query).then(function (res) {
           if (seq !== searchSeq) return;
-          var hits = dedupeResults(res || []);
+          var hits = dedupeResults(prompt.concat(res || []));
           if (!hits.length) hits = dedupeResults(localMatches(query).concat(indexMatches(query)));
           hits.forEach(function (r) {
             r.dist = D.haversine(state.spot.lat, state.spot.lon, r.lat, r.lon);
