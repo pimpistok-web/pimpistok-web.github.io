@@ -42,6 +42,14 @@
    · 공식 유튜브 라이브 — 강원고성군 해변 라이브, KIOST 울릉도 해중전망대 수중 라이브
      https://www.youtube.com/@강원고성군/live · https://www.youtube.com/@kiost_ud_oceanresearchstation/live
      (2026-12-18 방송 중 확인. 채널의 /live 주소라 새 방송이 시작되면 그대로 이어집니다.)
+   · (v2.0.4, 2026-12-30) 지자체 교통정보센터 해안 도로·교량·항만 입구 CCTV 76곳 추가 (앱 안 HLS 재생)
+     부산 ITS(its.busan.go.kr) · 거제 ITS(its.geoje.go.kr) · 여수 ITS(its.yeosu.go.kr) · 경주 ITS(its.gyeongju.go.kr) ·
+     울산 ITS(its.ulsan.kr) · 창원 ITS(utis.changwon.go.kr) · 안산 ITS(its.ansan.go.kr) — 공개 목록에서 OSM 해안선 300m 이내 +
+     해수욕장·항구·방파제·해안 대교·해안 도로 이름이 확인되는 카메라만 골라, 브라우저에서 HLS 200+CORS 확인 후 연결.
+     ※ 각 시 교통정보센터 영상은 관제 목적용이라 30초~수 분 뒤 재연결이 필요할 수 있습니다.
+   · (v2.0.4) 부산 안전ON 해안 카메라 6곳 추가(영도 해양파출소·현대까멜리아 앞·동선방조제 상하·암남공원·노을정),
+     KBS 재난포털 울릉 저동항(9987) 추가, YouTube 해안 라이브 10곳 추가(울산 간절곶 등대 24시(울산지방해양수산청)·
+     강릉 강문해변·포항 호미곶광장·부산 광안대교·해운대·송정·속초바다·광안리·여수항).
    · 네이버 지도 · 카카오맵 · 국가교통정보센터(ITS) · YouTube 검색 (아래 '더 보기')
    ========================================================= */
 (function () {
@@ -132,7 +140,13 @@
     { n:"미포 방파제", sub:"해운대구 중동 · 방파제", lat:35.157897, lon:129.172177, cd:"00-800-0178", cnt:1, s:"(재난)미포방파제_고" },
     { n:"청사포 (회전형)", sub:"해운대구 중동 · 포구", lat:35.159717, lon:129.190121, cd:"00-800-0179", cnt:1, s:"해운대구_청사포4(회전형)" },
     { n:"청사포 테트라포트", sub:"해운대구 중동 · 해안", lat:35.160412, lon:129.192639, cd:"00-800-0180", cnt:1, s:"(재난)테트라포드_청사포1_회전" },
-    { n:"구덕포 방파제", sub:"해운대구 송정동 · 방파제", lat:35.169243, lon:129.19731, cd:"00-800-0181", cnt:1, s:"(재난)구덕포방파제_고2" }
+    { n:"구덕포 방파제", sub:"해운대구 송정동 · 방파제", lat:35.169243, lon:129.19731, cd:"00-800-0181", cnt:1, s:"(재난)구덕포방파제_고2" },
+    { n:"영도 해양파출소 옥상 (2면)", sub:"영도구 동삼동 · 해안", lat:35.069954, lon:129.0817, cd:"00-800-0153,00-800-0175", cnt:2, s:"영도구_영도해양파출소_옥상_고1,영도구_영도해양파출소_옥상" },
+    { n:"현대까멜리아 앞 (우동)", sub:"해운대구 우동 · 해안", lat:35.15719, lon:129.150487, cd:"00-800-0176", cnt:1, s:"(재난)현대까멜리아_앞(우동1445)_고" },
+    { n:"동선 방조제 (상)", sub:"강서구 동선동 · 방조제", lat:35.06219, lon:128.847965, cd:"00-800-0011", cnt:1, s:"강서구_동선방조제_상" },
+    { n:"동선 방조제 (하)", sub:"강서구 동선동 · 방조제", lat:35.054701, lon:128.847521, cd:"00-800-0012", cnt:1, s:"강서구_동선방조제_하" },
+    { n:"암남공원", sub:"서구 암남동 · 해안공원", lat:35.063056, lon:129.020265, cd:"00-800-0141", cnt:1, s:"서구_암남공원" },
+    { n:"노을정 휴게소 옆", sub:"사하구 다대동 · 해안", lat:35.049749, lon:128.96028, cd:"00-800-0116", cnt:1, s:"사하구_노을정_휴게소_옆" }
   ];
   var KMA = [
     { n:"송도항", lat:35.04321, lon:126.20373, stn:"44007", eqp:"0016", eng:"" },
@@ -278,6 +292,7 @@
     { n:"태안 신진항", lat:36.67788, lon:126.13653, id:"9980" },
     { n:"연평도", lat:37.66200, lon:125.69450, id:"9958" },
     { n:"인천 연안부두", lat:37.45414, lon:126.59862, id:"9981" },
+    { n:"울릉 저동항", lat:37.49132, lon:130.91219, id:"9987" }
   ];
 
   /* 국립해양조사원 해무종합정보 CCTV — 항만코드 + 바다누리 내부 관측소 코드(sf)
@@ -323,9 +338,104 @@
   /* 공식 유튜브 라이브 (채널 /live 주소) */
   var YT_LIVE = [
     { n: "고성 해변 라이브 (강원 고성군)", d: "강원 고성", lat: 38.4300, lon: 128.4700, url: "https://www.youtube.com/@%EA%B0%95%EC%9B%90%EA%B3%A0%EC%84%B1%EA%B5%B0/live" },
-    { n: "울릉도 해중전망대 수중 라이브", d: "경북 울릉 · KIOST", lat: 37.5500, lon: 130.9150, url: "https://www.youtube.com/@kiost_ud_oceanresearchstation/live" }
+    { n: "울릉도 해중전망대 수중 라이브", d: "경북 울릉 · KIOST", lat: 37.5500, lon: 130.9150, url: "https://www.youtube.com/@kiost_ud_oceanresearchstation/live" },
+    { n: "울산 간절곶 등대 24시", d: "울산 · 울산지방해양수산청", lat: 35.3596, lon: 129.3605, url: "https://www.youtube.com/watch?v=HX8EacYLYCg" },
+    { n: "강릉 강문해변 라이브", d: "강원 강릉 · GiGAeyes", lat: 37.7946, lon: 128.9173, url: "https://www.youtube.com/watch?v=YdIEGiAV9hU" },
+    { n: "포항 호미곶 광장 라이브", d: "경북 포항 · GiGAeyes", lat: 36.0765, lon: 129.5645, url: "https://www.youtube.com/watch?v=r06QHbh05qM" },
+    { n: "부산 광안대교 라이브 (GiGAeyes)", d: "부산 · GiGAeyes", lat: 35.1440, lon: 129.1270, url: "https://www.youtube.com/watch?v=UYUDqPD8uCM" },
+    { n: "부산 광안대교 라이브", d: "부산 · 광안대교 채널", lat: 35.1440, lon: 129.1270, url: "https://www.youtube.com/watch?v=m_EmGDe_P84" },
+    { n: "부산 해운대해수욕장 라이브", d: "부산 · Busan Haeundae Live", lat: 35.1587, lon: 129.1599, url: "https://www.youtube.com/watch?v=veNquzwc_TY" },
+    { n: "부산 송정해수욕장 라이브", d: "부산 · 올라호텔", lat: 35.1788, lon: 129.2006, url: "https://www.youtube.com/watch?v=NBZdNZYF1gI" },
+    { n: "속초 바다 라이브", d: "강원 속초 · 속초바다", lat: 38.2090, lon: 128.5960, url: "https://www.youtube.com/watch?v=fehpiqUmdl0" },
+    { n: "부산 광안리 라이브캠 4K", d: "부산 · Busan Live Cam", lat: 35.1537, lon: 129.1189, url: "https://www.youtube.com/watch?v=UmHlvx7Tspc" },
+    { n: "여수항 라이브캠", d: "전남 여수 · JAYRYU", lat: 34.7400, lon: 127.7450, url: "https://www.youtube.com/watch?v=rdTs1yQbVoc" }
   ];
 
+
+  /* 지자체 교통정보센터가 공개한 해안 도로·교량·항만 입구 실시간 HLS CCTV (2026-12-30 확인)
+     부산 ITS(its.busan.go.kr) · 거제 ITS(its.geoje.go.kr) · 여수 ITS(its.yeosu.go.kr) · 경주 ITS(its.gyeongju.go.kr) ·
+     울산 ITS(its.ulsan.kr) · 창원 ITS(utis.changwon.go.kr) · 안산 ITS(its.ansan.go.kr) — 각 시 홈페이지가 공개하는 목록을 그대로 읽어
+     OSM 해안선 300m 이내이면서 해수욕장·항구·방파제·해안 대교·해안 도로 이름이 확인되는 카메라만 남겼고,
+     브라우저(한국)에서 HLS(.m3u8) 200 응답 + CORS 허용을 모두 확인한 것만 넣었습니다. */
+  var ROAD = [
+    { n:"다대포해수욕장입구", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.04753, lon:128.96769, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_105.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안리해변", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.15425, lon:129.11935, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_119.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"우동항 삼거리", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.16269, lon:129.1342, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_309.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"달맞이 어울마당", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.16024, lon:129.18393, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_401.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"미포교차로", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.16103, lon:129.17206, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_402.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"남항_(1터널시작)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.09808, lon:129.056, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_519.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"남항_(3터널끝)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.09349, lon:129.0458, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_521.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"남항_2383m", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.08194, lon:129.03853, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_525.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"다대포강변로", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.06728, lon:128.95439, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_135.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"5부두", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.12686, lon:129.05489, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(상부 주탑2)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.14479, lon:129.1276, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_169.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(상부 앵커리지2)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.14624, lon:129.12913, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_170.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(상부 롯데아파트)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.1593, lon:129.1355, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_171.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(상부 벡스코합류)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.16152, lon:129.13406, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_176.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(상부 MP23)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.14188, lon:129.12467, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_181.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(상부 이기대분기)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.13607, lon:129.11343, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_182.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(상부 49호 진출)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.13653, lon:129.11498, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_183.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(하부 49호 진입)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.13547, lon:129.11219, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_187.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"송정해수욕장입구", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.18138, lon:129.20603, url:"https://its-stream2.busan.go.kr:8443/rtplive/2026-EC-03-014.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"부산진역 철도 CY(4부두)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.12477, lon:129.04914, url:"https://its-stream3.busan.go.kr:8443/rtplive/cctv_52.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광어골", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.18048, lon:129.19864, url:"https://its-stream3.busan.go.kr:8443/rtplive/cctv_68.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"해운대바다", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.15962, lon:129.16179, url:"https://its-stream3.busan.go.kr:8443/rtplive/cctv_86.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"부산항(사장교 중앙)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.10601, lon:129.06492, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_701.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"부산항(사장교 종점)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.10923, lon:129.06874, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_702.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"부산항(감만동 굴곡)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.11009, lon:129.07276, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_703.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"부산항(영도 접속교 시점)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.10059, lon:129.05894, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_704.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"부산항(영도 진입램프)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.10227, lon:129.0608, url:"https://its-stream5.busan.go.kr:8443/rtplive/cctv_705.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"북항", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.11073, lon:129.04332, url:"https://its-stream2.busan.go.kr:8443/rtplive/2026-EC-04-1300.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안대교(하부 광안리합류)", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.13628, lon:129.11592, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_190.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"동명부두입구", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.11054, lon:129.09282, url:"https://its-stream4.busan.go.kr:8443/rtplive/cctv_200.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"부산신항", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.08318, lon:128.83478, url:"https://its-stream2.busan.go.kr:8443/rtplive/2026-EC-04-151.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"광안리해수욕장교차로", sub:"부산 · 해안 도로·교량", city:"부산", lat:35.1551, lon:129.11804, url:"https://its-stream6.busan.go.kr:8443/rtplive/cctv_2022228.stream/playlist.m3u8", src:"busanits", region:"남해" },
+    { n:"신오1교-유로방면", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.89711, lon:128.62577, url:"https://637bef0325205.streamlock.net/live/webcam02.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"신오1교-한내방면", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.89693, lon:128.62565, url:"https://637bef0325205.streamlock.net/live/webcam03.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"신오1교-버스터미널방면", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.89725, lon:128.62568, url:"https://637bef0325205.streamlock.net/live/webcam01.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"남부면 도장포마을교차로", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.74025, lon:128.66076, url:"https://637bef0325205.streamlock.net/live/cctv29.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"남부면 함목삼거리", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.74165, lon:128.65072, url:"https://637bef0325205.streamlock.net/live/cctv42.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"동부면 학동삼거리", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.77465, lon:128.64095, url:"https://637bef0325205.streamlock.net/live/cctv48.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"동부면 학동삼거리1", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.77489, lon:128.64099, url:"https://637bef0325205.streamlock.net/live/cctv22.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"동부면 학동삼거리2", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.77509, lon:128.64121, url:"https://637bef0325205.streamlock.net/live/cctv23.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"사등면 구거제대교", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.8834, lon:128.47688, url:"https://637bef0325205.streamlock.net/live/cctv31.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"사등면 사곡램프", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.89797, lon:128.57049, url:"https://637bef0325205.streamlock.net/live/cctv34.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"사등면 신거제대교입구", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.88688, lon:128.48441, url:"https://637bef0325205.streamlock.net/live/cctv35.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"일운면 구조라해수욕장", sub:"경남 거제 · 해안 도로·교량", city:"경남 거제", lat:34.80931, lon:128.69105, url:"https://637bef0325205.streamlock.net/live/cctv26.stream/playlist.m3u8", src:"geoje", region:"남해" },
+    { n:"거북선대교", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.73094, lon:127.74739, url:"https://itsstream.yeosu.go.kr:443/live/camera46.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"낭만포차 입구", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.73676, lon:127.7492, url:"https://itsstream.yeosu.go.kr:443/live/camera60.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"돌산대교입구", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.73088, lon:127.73188, url:"https://itsstream.yeosu.go.kr:443/live/camera23.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"만성리 해수욕장", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.77459, lon:127.74511, url:"https://itsstream.yeosu.go.kr:443/live/camera32.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"선소대교입구", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.7488, lon:127.6574, url:"https://itsstream.yeosu.go.kr:443/live/camera76.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"소호소제마을 삼거리", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.7367, lon:127.64852, url:"https://itsstream.yeosu.go.kr:443/live/camera36.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"오동도입구", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.7413, lon:127.75337, url:"https://itsstream.yeosu.go.kr:443/live/camera31.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"장성 삼거리", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.7555, lon:127.65714, url:"https://itsstream.yeosu.go.kr:443/live/camera45.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"진모교차로-돌산(남)", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.70543, lon:127.7591, url:"https://its.yeosu.go.kr/stream/304.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"진모교차로-돌산대교(북)", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.70707, lon:127.75955, url:"https://its.yeosu.go.kr/stream/303.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"향일암주차장", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.59446, lon:127.80434, url:"https://itsstream.yeosu.go.kr:443/live/camera51.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"화양대교앞", sub:"전남 여수 · 해안 도로·교량", city:"전남 여수", lat:34.63674, lon:127.57531, url:"https://itsstream.yeosu.go.kr:443/live/camera56.stream/playlist.m3u8", src:"yeosu", region:"남해" },
+    { n:"나산초등삼거리신호대", sub:"경북 경주 · 해안 도로·교량", city:"경북 경주", lat:35.69866, lon:129.47124, url:"https://streamits.gyeongju.go.kr:1935/live/live52.stream/playlist.m3u8", src:"gyeongju", region:"남해" },
+    { n:"양남하서네거리", sub:"경북 경주 · 해안 도로·교량", city:"경북 경주", lat:35.67765, lon:129.46152, url:"https://streamits.gyeongju.go.kr:1935/live/live50.stream/playlist.m3u8", src:"gyeongju", region:"남해" },
+    { n:"읍천항 입구 삼거리", sub:"경북 경주 · 해안 도로·교량", city:"경북 경주", lat:35.68956, lon:129.47394, url:"https://streamits.gyeongju.go.kr:1935/live/live51.stream/playlist.m3u8", src:"gyeongju", region:"남해" },
+    { n:"진리마을삼거리", sub:"경북 경주 · 해안 도로·교량", city:"경북 경주", lat:35.68117, lon:129.46633, url:"https://streamits.gyeongju.go.kr:1935/live/live71.stream/playlist.m3u8", src:"gyeongju", region:"남해" },
+    { n:"일산해수욕장", sub:"울산 · 해안 도로·교량", city:"울산", lat:35.49699, lon:129.42784, url:"https://webcctv.its.ulsan.kr:7083/server1/live/A0007_01/visumy.m3u8", src:"ulsan", region:"남해" },
+    { n:"정자회전교차로", sub:"울산 · 해안 도로·교량", city:"울산", lat:35.61504, lon:129.4478, url:"https://webcctv.its.ulsan.kr:7083/server2/live/T2253-02/visumy.m3u8", src:"ulsan", region:"남해" },
+    { n:"처용암삼거리", sub:"울산 · 해안 도로·교량", city:"울산", lat:35.46841, lon:129.35131, url:"https://webcctv.its.ulsan.kr:7083/server2/live/T2163_02/visumy.m3u8", src:"ulsan", region:"남해" },
+    { n:"해안문", sub:"울산 · 해안 도로·교량", city:"울산", lat:35.52375, lon:129.39137, url:"https://webcctv.its.ulsan.kr:7083/server1/live/A0008_01/visumy.m3u8", src:"ulsan", region:"남해" },
+    { n:"해양개발(문현3)", sub:"울산 · 해안 도로·교량", city:"울산", lat:35.49675, lon:129.40732, url:"https://webcctv.its.ulsan.kr:7083/server2/live/T2187_02/visumy.m3u8", src:"ulsan", region:"남해" },
+    { n:"해양개발(성내3)", sub:"울산 · 해안 도로·교량", city:"울산", lat:35.49659, lon:129.40738, url:"https://webcctv.its.ulsan.kr:7083/server2/live/B0013_02/visumy.m3u8", src:"ulsan", region:"남해" },
+    { n:"마산세관삼거리", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.1878, lon:128.564, url:"https://utis.changwon.go.kr/live/video74.stream/playlist.m3u8", src:"changwon", region:"남해" },
+    { n:"마창대교마산측", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.15991, lon:128.58593, url:"https://utis.changwon.go.kr/live2/video101.stream/playlist.m3u8", src:"changwon", region:"남해" },
+    { n:"마창대교창원측", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.16582, lon:128.59907, url:"https://utis.changwon.go.kr/live2/video100.stream/playlist.m3u8", src:"changwon", region:"남해" },
+    { n:"반월사거리", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.1881, lon:128.56249, url:"https://utis.changwon.go.kr/live2/video147-hls.stream/playlist.m3u8", src:"changwon", region:"남해" },
+    { n:"수출정문사거리", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.2108, lon:128.586, url:"https://utis.changwon.go.kr/live/video78.stream/playlist.m3u8", src:"changwon", region:"남해" },
+    { n:"해안로동남주유소", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.2111, lon:128.6, url:"https://utis.changwon.go.kr/live/video82.stream/playlist.m3u8", src:"changwon", region:"남해" },
+    { n:"해운동삼거리", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.18171, lon:128.56515, url:"https://utis.changwon.go.kr/live/video129.stream/playlist.m3u8", src:"changwon", region:"남해" },
+    { n:"시화방조제", sub:"경기 안산 · 해안 도로·교량", city:"경기 안산", lat:37.3101, lon:126.60715, url:"https://its.ansan.go.kr:50004/live/1240_FHD.stream/playlist.m3u8", src:"ansan", region:"서해" },
+    { n:"방아머리", sub:"경기 안산 · 해안 도로·교량", city:"경기 안산", lat:37.29118, lon:126.57854, url:"https://its.ansan.go.kr:50004/live/1250_FHD.stream/playlist.m3u8", src:"ansan", region:"서해" },
+    { n:"탄도항", sub:"경기 안산 · 해안 도로·교량", city:"경기 안산", lat:37.1929, lon:126.64694, url:"https://its.ansan.go.kr:50004/live/1280_FHD.stream/playlist.m3u8", src:"ansan", region:"서해" }
+  ];
+  var ROAD_PORTAL = { busanits:"https://its.busan.go.kr/", geoje:"https://its.geoje.go.kr/", yeosu:"https://its.yeosu.go.kr/", gyeongju:"https://its.gyeongju.go.kr/", ulsan:"https://its.ulsan.kr/", changwon:"https://utis.changwon.go.kr/", ansan:"https://its.ansan.go.kr/" };
   var REGIONS = ["전체", "동해", "남해", "서해", "제주"];
   /* 해변목록을 지역 순서대로 묶어 보여 줄 때 쓰는 시·군 순서 (북 → 남) */
   var CITY_ORDER = [
@@ -364,7 +474,8 @@
     kbs: { label: "KBS 재난포털", icon: "📺", mode: "실시간 영상" },
     knps: { label: "국립공원", icon: "🌲", mode: "실시간 영상" },
     jeju: { label: "제주 재난CCTV", icon: "🏝", mode: "목록에서 선택" },
-    yt: { label: "유튜브 라이브", icon: "▶", mode: "라이브" }
+    yt: { label: "유튜브 라이브", icon: "▶", mode: "라이브" },
+    road: { label: "지자체 교통CCTV", icon: "🚗", mode: "실시간 영상" }
   };
 
   /* 연안포털 연안침식모니터링 카메라 직접 이미지 주소
@@ -384,6 +495,7 @@
     { key: "knps", label: "🌲 국립공원", n: function () { return KNPS.length; } },
     { key: "jeju", label: "🏝 제주", n: function () { return JEJU.length; } },
     { key: "coast", label: "🏖 연안포털", n: function () { return BEACHES.length; } },
+    { key: "road", label: "🚗 해안도로·교량", n: function () { return ROAD.length; } },
     { key: "yt", label: "▶ 유튜브", n: function () { return YT_LIVE.length; } }
   ];
 
@@ -613,6 +725,10 @@
       var yt = YT_LIVE[i];
       add({ src: "yt", name: yt.n, sub: yt.d, lat: yt.lat, lon: yt.lon, url: yt.url });
     }
+    for (i = 0; i < ROAD.length; i++) {
+      var rd = ROAD[i];
+      add({ src: "road", name: rd.n, sub: rd.sub, lat: rd.lat, lon: rd.lon, url: rd.url, road: rd, region: rd.region });
+    }
     return out;
   }
 
@@ -625,17 +741,18 @@
   }
 
   /* ---------------- sheet 렌더 ---------------- */
-  var ui = { tab: "near", coastRegion: "", limit: 0, query: "" };
+  var ui = { tab: "near", coastRegion: "", roadRegion: "", roadCity: "", limit: 0, query: "" };
 
   function rowHtml(it) {
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
     var dist = it.km == null ? "" : (it.acc ? "~" : "") + fmtKm(it.km);
     var sub = [meta.label, it.sub, meta.mode].filter(Boolean).join(" · ");
-    var go = (it.src === "coast" || it.src === "kma" || it.src === "khoa" || it.src === "kbs") ? "바로보기 ›" : "열기 ›";
+    var go = (it.src === "coast" || it.src === "kma" || it.src === "khoa" || it.src === "kbs" || it.src === "road") ? "바로보기 ›" : "열기 ›";
     return '<a class="cctv-row" data-src="' + esc(it.src) + '"' +
       (it.kma ? ' data-kmastn="' + esc(it.kma.stn) + '"' : '') +
       (it.kh ? ' data-khsf="' + esc(it.kh.sf) + '"' : '') +
       (it.kb ? ' data-kbsid="' + esc(it.kb.id) + '"' : '') +
+      (it.road ? ' data-road="' + esc(it.road.url) + '" data-roadcity="' + esc(it.road.city) + '"' : '') +
       (it.jejuName ? ' data-jeju="' + esc(it.jejuName) + '"' : '') +
       (it.beach ? ' data-beach="' + esc(it.beach.name) + '" data-coast="' + it.beach.code + '"' : '') +
       (it.listOnly ? ' data-listonly="1"' : '') +
@@ -703,6 +820,40 @@
     "</section>";
   }
 
+  function roadBlockHtml(spot) {
+    var region = ui.roadRegion || "전체";
+    if (REGIONS.indexOf(region) === -1) region = "전체";
+    var all = allItems(spot).filter(function (it) { return it.src === "road"; });
+    function inRegion(it, r) { return r === "전체" || regionOf(it) === r; }
+    var regionChips = REGIONS.map(function (r) {
+      var n = all.filter(function (it) { return inRegion(it, r); }).length;
+      return '<button type="button" class="chip' + (r === region ? " is-active" : "") + '" data-roadregion="' + r + '"' +
+        (r === region ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">" + r + " " + n + "</button>";
+    }).join("");
+    var cities = [];
+    var byCity = {};
+    all.forEach(function (it) {
+      if (!inRegion(it, region)) return;
+      var c = it.road.city;
+      if (!byCity[c]) { byCity[c] = []; cities.push(c); }
+      byCity[c].push(it);
+    });
+    var selCity = ui.roadCity && byCity[ui.roadCity] ? ui.roadCity : "";
+    var cityOrder = ["경북 경주", "울산", "부산", "경남 창원", "경남 거제", "전남 여수", "경기 안산"];
+    cities.sort(function (a, b) { return cityOrder.indexOf(a) - cityOrder.indexOf(b); });
+    var cityChips = '<button type="button" class="chip' + (!selCity ? " is-active" : "") + '" data-roadcity=""' + (!selCity ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">전체 " + (cities.reduce(function (s, c) { return s + byCity[c].length; }, 0)) + "</button>" +
+      cities.map(function (c) {
+        var on = selCity === c;
+        return '<button type="button" class="chip' + (on ? " is-active" : "") + '" data-roadcity="' + esc(c) + '"' + (on ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">" + esc(c) + " " + byCity[c].length + "</button>";
+      }).join("");
+    var items = [];
+    cities.forEach(function (c) { if (!selCity || selCity === c) items = items.concat(byCity[c]); });
+    items.sort(function (a, b) { return (a.road.city < b.road.city ? -1 : a.road.city > b.road.city ? 1 : 0) || a.name.localeCompare(b.name); });
+    return '<div class="chips cctv-regions" id="cctvRoadRegions" role="group" aria-label="권역 선택">' + regionChips + "</div>" +
+      '<div class="chips cctv-providers" id="cctvRoadCities" role="group" aria-label="지역 선택">' + cityChips + "</div>" +
+      listHtml(items, { limit: 60, step: 30 });
+  }
+
   function noteFor(tab) {
     switch (tab) {
       case "near": return "거리순으로 모든 제공처의 바다·방파제·항구 CCTV를 모았습니다. 연안포털 해변은 앱 안에서 4초마다 자동 갱신되는 실시간 사진으로 바로 보고, 나머지는 누르면 실시간 영상이 열립니다.";
@@ -713,6 +864,7 @@
       case "knps": return "국립공원공단 실시간 영상(해안)입니다. 현장 통신 사정에 따라 잠시 멈출 수 있습니다.";
       case "jeju": return "제주특별자치도 재난안전대책본부 재난 CCTV입니다. 이 제공처는 한 페이지 안의 목록에서 골라야 해서, 지점을 누른 뒤 열린 페이지의 목록에서 같은 이름을 한 번 더 선택하세요.";
       case "coast": return "해양수산부 연안침식모니터링입니다. 해변을 누르면 앱 안에서 실시간 사진이 바로 열리고 4초마다 자동 갱신됩니다.";
+      case "road": return "부산·울산·창원·거제·여수·경주·안산 교통정보센터가 공개한 해안 도로·대교·항만 입구 실시간 CCTV입니다. 해수욕장·항구·방파제·해안 대교 인근 카메라만 골랐고, 누르면 앱 안에서 실시간 영상(HLS)이 바로 재생됩니다.";
       case "yt": return "기관 공식 유튜브 라이브입니다. 채널의 /live 주소라 방송 중일 때 바로 이어집니다.";
       default: return "";
     }
@@ -748,6 +900,9 @@
     if (ui.tab === "coast") {
       head = '<div class="cctv-sec-head"><b>🏖 연안포털 해변·해수욕장 CCTV</b><span>전국 ' + BEACHES.length + "곳</span></div>";
       body = coastBlockHtml(spot);
+    } else if (ui.tab === "road") {
+      head = '<div class="cctv-sec-head"><b>🚗 해안 도로·교량·항만 입구 CCTV</b><span>전국 ' + ROAD.length + "곳</span></div>";
+      body = roadBlockHtml(spot);
     } else if (ui.tab === "near") {
       head = '<div class="cctv-sec-head"><b>📍 ' + esc(String(spot && spot.name || "이 지점")) +
         " 가까운 CCTV</b><span>전체 " + items.length + "곳</span></div>" +
@@ -844,6 +999,31 @@
         ui.limit = (ui.limit || 0) + step;
         renderBody(spot);
       };
+    });
+    $$("#cctvBody #cctvRoadRegions [data-roadregion]").forEach(function (b) {
+      b.onclick = function () {
+        ui.roadRegion = b.getAttribute("data-roadregion");
+        ui.roadCity = "";
+        ui.limit = 0;
+        renderBody(spot);
+      };
+    });
+    $$("#cctvBody #cctvRoadCities [data-roadcity]").forEach(function (b) {
+      b.onclick = function () {
+        ui.roadCity = b.getAttribute("data-roadcity");
+        ui.limit = 0;
+        renderBody(spot);
+      };
+    });
+    $$("#cctvBody .cctv-row[data-src='road']").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+        e.preventDefault();
+        var u = a.getAttribute("data-road");
+        var rd = null;
+        for (var i = 0; i < ROAD.length; i++) { if (ROAD[i].url === u) { rd = ROAD[i]; break; } }
+        if (rd) openRoadViewer(rd);
+      });
     });
     $$("#cctvBody #cctvRegions [data-region]").forEach(function (b) {
       b.onclick = function () {
@@ -958,7 +1138,7 @@
   }
 
   /* ---------------- 앱 안 뷰어 (연안포털 사진 · 기상청 사진 · 해양조사원 HLS · KBS 영상) ---------------- */
-  var viewer = { kind: null, code: null, cam: 0, timer: null, fallback: false, token: 0, kma: null, khoa: null, kbs: null, hls: null };
+  var viewer = { kind: null, code: null, cam: 0, timer: null, fallback: false, token: 0, kma: null, khoa: null, kbs: null, road: null, hls: null };
 
   function beachByCode(code) {
     for (var i = 0; i < BEACHES.length; i++) if (BEACHES[i].code === Number(code)) return BEACHES[i];
@@ -974,6 +1154,7 @@
 
   /* 뷰어 안의 사진·영상·KBS iframe 을 모두 초기 상태로 되돌립니다(다른 제공처를 열 때 섞임 방지). */
   function resetViewerMedia() {
+    viewer.road = null;
     var st = $("#cctvViewerStage");
     if (st) st.classList.remove("is-video", "is-kbs");
     var img = $("#cctvViewerImg");
@@ -1232,6 +1413,75 @@
     }
   }
 
+  /* ---- 지자체 교통정보센터 해안 도로·교량 CCTV: 공개 HLS(.m3u8)를 앱 안 뷰어에서 바로 재생 ---- */
+  function openRoadViewer(rd) {
+    var v = $("#cctvViewer");
+    if (!v || !rd) return;
+    if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    resetViewerMedia();
+    viewer.kind = "road";
+    viewer.road = rd;
+    viewer.khoa = null; viewer.kma = null; viewer.kbs = null;
+    viewer.code = null; viewer.fallback = false;
+
+    var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub");
+    if (title) title.textContent = "🚗 " + rd.n;
+    if (sub) sub.textContent = rd.city + " · 해안 도로·교량 CCTV · 지자체 교통정보센터 실시간 영상";
+    var camsBox = $("#cctvViewerCams");
+    if (camsBox) { camsBox.innerHTML = ""; camsBox.hidden = true; }
+    var portal = $("#cctvViewerPortal");
+    if (portal) { portal.href = ROAD_PORTAL[rd.src] || "#"; portal.textContent = "교통정보센터에서 열기 ›"; }
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.add("is-video");
+    viewerMsg("실시간 영상 연결 중…");
+
+    v.hidden = false;
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvViewer", function (fromPop) { closeCoastViewer(fromPop); });
+    loadRoadStream(rd);
+  }
+
+  function loadRoadStream(rd) {
+    var token = ++viewer.token;
+    var video = $("#cctvViewerVideo");
+    if (!video) return;
+    if (viewer.hls) { try { viewer.hls.destroy(); } catch (e) {} viewer.hls = null; }
+    video.onplaying = null; video.onerror = null;
+    try { video.pause(); } catch (e) {}
+    video.removeAttribute("src"); video.hidden = true;
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.add("is-video");
+    viewerMsg("실시간 영상 연결 중…");
+
+    video.hidden = false;
+    video.muted = true;
+    video.playsInline = true;
+    var failMsg = "실시간 영상을 재생하지 못했어요.\n잠시 뒤 ‘새로고침’을 누르거나 ‘교통정보센터에서 열기’로 확인해 주세요.";
+    video.onplaying = function () { if (token === viewer.token && viewer.kind === "road") viewerMsg(""); };
+    video.onerror = function () { if (token === viewer.token && viewer.kind === "road") viewerMsg(failMsg); };
+    if (window.Hls && Hls.isSupported()) {
+      var hls = new Hls({ liveSyncDurationCount: 2, manifestLoadingTimeOut: 12000, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 3 });
+      viewer.hls = hls;
+      var failed = function () { if (token === viewer.token && viewer.kind === "road") viewerMsg(failMsg); };
+      hls.on(Hls.Events.MANIFEST_PARSED, function () {
+        if (token !== viewer.token || viewer.kind !== "road") return;
+        try { video.play().catch(function () {}); } catch (e) {}
+      });
+      hls.on(Hls.Events.ERROR, function (evt, data) {
+        if (token !== viewer.token || !data || !data.fatal) return;
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) { try { hls.recoverMediaError(); } catch (e) { failed(); } }
+        else failed();
+      });
+      hls.loadSource(rd.url);
+      hls.attachMedia(video);
+    } else if (video.canPlayType && video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = rd.url;
+      try { video.play().catch(function () {}); } catch (e) {}
+    } else {
+      video.hidden = true;
+      viewerMsg("이 브라우저에서는 실시간 HLS 영상을 재생할 수 없어요.\n‘교통정보센터에서 열기’를 눌러 주세요.");
+    }
+  }
+
   /* ---- KBS 재난포털: 공유 페이지(PC 1280px 기준)를 iframe 으로 불러와 영상 상자만 잘라 크게 보여 줌 ----
      KBS m3u8 은 Referer 가 d.kbs.co.kr 일 때만 열려 앱에서 직접 재생할 수 없습니다.
      1280px 레이아웃에서 #cctvPop 의 재생 상자는 왼쪽 위 (490,477) 462x364 입니다(16곳 모두 동일).
@@ -1391,7 +1641,7 @@
     if (sheet) { sheet.hidden = true; sheet.classList.remove("kb-open"); }
     document.body.style.overflow = "";
     current = null;
-    ui.tab = "near"; ui.coastRegion = ""; ui.limit = 0; ui.query = "";
+    ui.tab = "near"; ui.coastRegion = ""; ui.roadRegion = ""; ui.roadCity = ""; ui.limit = 0; ui.query = "";
     if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvSheet");
   }
 
@@ -1509,8 +1759,8 @@
     openSheet: openSheet, close: closeSheet, links: links, queryFor: queryFor,
     matchBeach: matchBeach, beaches: BEACHES, regionOf: regionOf,
     openCoast: openCoastViewer, closeCoast: closeCoastViewer, coastImgUrl: coastImgUrl,
-    openKhoa: openKhoaViewer, openKbs: openKbsViewer,
-    sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, yt: YT_LIVE },
+    openKhoa: openKhoaViewer, openKbs: openKbsViewer, openRoad: openRoadViewer,
+    sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, yt: YT_LIVE, road: ROAD },
     urlFor: { busan: busanUrl, kma: kmaDetailUrl, khoa: function (c) { return khoaUrl(c); }, kbs: kbsUrl, knps: knpsUrl }
   };
 
