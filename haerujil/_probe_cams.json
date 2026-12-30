@@ -1,0 +1,762 @@
+[
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "다대포해수욕장입구",
+  "lat": 35.04753,
+  "lon": 128.96769,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_105.stream/playlist.m3u8",
+  "id": "CTV0000105",
+  "coast_m": 234.1
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안리해변",
+  "lat": 35.15425,
+  "lon": 129.11935,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_119.stream/playlist.m3u8",
+  "id": "CTV0000119",
+  "coast_m": 103.3
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "우동항 삼거리",
+  "lat": 35.16269,
+  "lon": 129.1342,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_309.stream/playlist.m3u8",
+  "id": "CTV0000309",
+  "coast_m": 30.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "달맞이 어울마당",
+  "lat": 35.16024,
+  "lon": 129.18393,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_401.stream/playlist.m3u8",
+  "id": "CTV0000401",
+  "coast_m": 240.7
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "미포교차로",
+  "lat": 35.16103,
+  "lon": 129.17206,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_402.stream/playlist.m3u8",
+  "id": "CTV0000402",
+  "coast_m": 292.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "남항_(1터널시작)",
+  "lat": 35.09808,
+  "lon": 129.056,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_519.stream/playlist.m3u8",
+  "id": "CTV0000519",
+  "coast_m": 83.3
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "남항_(3터널끝)",
+  "lat": 35.09349,
+  "lon": 129.0458,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_521.stream/playlist.m3u8",
+  "id": "CTV0000521",
+  "coast_m": 289.0
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "남항_2383m",
+  "lat": 35.08194,
+  "lon": 129.03853,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_525.stream/playlist.m3u8",
+  "id": "CTV0000525",
+  "coast_m": 29.2
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "다대포강변로",
+  "lat": 35.06728,
+  "lon": 128.95439,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_135.stream/playlist.m3u8",
+  "id": "CTV0000135",
+  "coast_m": 40.6
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "5부두",
+  "lat": 35.12686,
+  "lon": 129.05489,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8",
+  "id": "CTV0000138",
+  "coast_m": 118.5
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(상부 주탑2)",
+  "lat": 35.14479,
+  "lon": 129.1276,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_169.stream/playlist.m3u8",
+  "id": "CTV0000169",
+  "coast_m": 105.6
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(상부 앵커리지2)",
+  "lat": 35.14624,
+  "lon": 129.12913,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_170.stream/playlist.m3u8",
+  "id": "CTV0000170",
+  "coast_m": 135.6
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(상부 롯데아파트)",
+  "lat": 35.1593,
+  "lon": 129.1355,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_171.stream/playlist.m3u8",
+  "id": "CTV0000171",
+  "coast_m": 163.2
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(상부 벡스코합류)",
+  "lat": 35.16152,
+  "lon": 129.13406,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_176.stream/playlist.m3u8",
+  "id": "CTV0000176",
+  "coast_m": 64.2
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(상부 MP23)",
+  "lat": 35.14188,
+  "lon": 129.12467,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_181.stream/playlist.m3u8",
+  "id": "CTV0000181",
+  "coast_m": 40.5
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(상부 이기대분기)",
+  "lat": 35.13607,
+  "lon": 129.11343,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_182.stream/playlist.m3u8",
+  "id": "CTV0000182",
+  "coast_m": 33.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(상부 49호 진출)",
+  "lat": 35.13653,
+  "lon": 129.11498,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_183.stream/playlist.m3u8",
+  "id": "CTV0000183",
+  "coast_m": 54.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(하부 49호 진입)",
+  "lat": 35.13547,
+  "lon": 129.11219,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_187.stream/playlist.m3u8",
+  "id": "CTV0000187",
+  "coast_m": 9.1
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "송정해수욕장입구",
+  "lat": 35.18138,
+  "lon": 129.20603,
+  "url": "https://its-stream2.busan.go.kr:8443/rtplive/2026-EC-03-014.stream/playlist.m3u8",
+  "id": "CTV0000227",
+  "coast_m": 26.8
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "부산진역 철도 CY(4부두)",
+  "lat": 35.12477,
+  "lon": 129.04914,
+  "url": "https://its-stream3.busan.go.kr:8443/rtplive/cctv_52.stream/playlist.m3u8",
+  "id": "CTV0000052",
+  "coast_m": 156.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광어골",
+  "lat": 35.18048,
+  "lon": 129.19864,
+  "url": "https://its-stream3.busan.go.kr:8443/rtplive/cctv_68.stream/playlist.m3u8",
+  "id": "CTV0000068",
+  "coast_m": 220.9
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "해운대바다",
+  "lat": 35.15962,
+  "lon": 129.16179,
+  "url": "https://its-stream3.busan.go.kr:8443/rtplive/cctv_86.stream/playlist.m3u8",
+  "id": "CTV0000086",
+  "coast_m": 147.7
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "부산항(사장교 중앙)",
+  "lat": 35.10601,
+  "lon": 129.06492,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_701.stream/playlist.m3u8",
+  "id": "CTV0000701",
+  "coast_m": 213.6
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "부산항(사장교 종점)",
+  "lat": 35.10923,
+  "lon": 129.06874,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_702.stream/playlist.m3u8",
+  "id": "CTV0000702",
+  "coast_m": 46.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "부산항(감만동 굴곡)",
+  "lat": 35.11009,
+  "lon": 129.07276,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_703.stream/playlist.m3u8",
+  "id": "CTV0000703",
+  "coast_m": 294.7
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "부산항(영도 접속교 시점)",
+  "lat": 35.10059,
+  "lon": 129.05894,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_704.stream/playlist.m3u8",
+  "id": "CTV0000704",
+  "coast_m": 14.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "부산항(영도 진입램프)",
+  "lat": 35.10227,
+  "lon": 129.0608,
+  "url": "https://its-stream5.busan.go.kr:8443/rtplive/cctv_705.stream/playlist.m3u8",
+  "id": "CTV0000705",
+  "coast_m": 3.9
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "북항",
+  "lat": 35.11073,
+  "lon": 129.04332,
+  "url": "https://its-stream2.busan.go.kr:8443/rtplive/2026-EC-04-1300.stream/playlist.m3u8",
+  "id": "CTV2026130",
+  "coast_m": 283.0
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안대교(하부 광안리합류)",
+  "lat": 35.13628,
+  "lon": 129.11592,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_190.stream/playlist.m3u8",
+  "id": "CTV0000190",
+  "coast_m": 132.6
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "동명부두입구",
+  "lat": 35.11054,
+  "lon": 129.09282,
+  "url": "https://its-stream4.busan.go.kr:8443/rtplive/cctv_200.stream/playlist.m3u8",
+  "id": "CTV0000200",
+  "coast_m": 140.4
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "부산신항",
+  "lat": 35.08318,
+  "lon": 128.83478,
+  "url": "https://its-stream2.busan.go.kr:8443/rtplive/2026-EC-04-151.stream/playlist.m3u8",
+  "id": "CTV0001043",
+  "coast_m": 66.3
+ },
+ {
+  "src": "busanits",
+  "city": "부산",
+  "name": "광안리해수욕장교차로",
+  "lat": 35.1551,
+  "lon": 129.11804,
+  "url": "https://its-stream6.busan.go.kr:8443/rtplive/cctv_2022228.stream/playlist.m3u8",
+  "id": "CTV0001302",
+  "coast_m": 249.8
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "신오1교-유로방면",
+  "lat": 34.89711,
+  "lon": 128.62577,
+  "url": "https://637bef0325205.streamlock.net/live/webcam02.stream/playlist.m3u8",
+  "id": "CTV-204",
+  "coast_m": 11.0
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "신오1교-한내방면",
+  "lat": 34.89693,
+  "lon": 128.62565,
+  "url": "https://637bef0325205.streamlock.net/live/webcam03.stream/playlist.m3u8",
+  "id": "CTV-205",
+  "coast_m": 32.2
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "신오1교-버스터미널방면",
+  "lat": 34.89725,
+  "lon": 128.62568,
+  "url": "https://637bef0325205.streamlock.net/live/webcam01.stream/playlist.m3u8",
+  "id": "CTV-206",
+  "coast_m": 1.8
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "남부면 도장포마을교차로",
+  "lat": 34.74025,
+  "lon": 128.66076,
+  "url": "https://637bef0325205.streamlock.net/live/cctv29.stream/playlist.m3u8",
+  "id": "CTV-040",
+  "coast_m": 162.0
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "남부면 함목삼거리",
+  "lat": 34.74165,
+  "lon": 128.65072,
+  "url": "https://637bef0325205.streamlock.net/live/cctv42.stream/playlist.m3u8",
+  "id": "CTV-020",
+  "coast_m": 123.0
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "동부면 학동삼거리",
+  "lat": 34.77465,
+  "lon": 128.64095,
+  "url": "https://637bef0325205.streamlock.net/live/cctv48.stream/playlist.m3u8",
+  "id": "CTV-011",
+  "coast_m": 54.3
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "동부면 학동삼거리1",
+  "lat": 34.77489,
+  "lon": 128.64099,
+  "url": "https://637bef0325205.streamlock.net/live/cctv22.stream/playlist.m3u8",
+  "id": "CTV-032",
+  "coast_m": 64.2
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "동부면 학동삼거리2",
+  "lat": 34.77509,
+  "lon": 128.64121,
+  "url": "https://637bef0325205.streamlock.net/live/cctv23.stream/playlist.m3u8",
+  "id": "CTV-033",
+  "coast_m": 57.3
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "사등면 구거제대교",
+  "lat": 34.8834,
+  "lon": 128.47688,
+  "url": "https://637bef0325205.streamlock.net/live/cctv31.stream/playlist.m3u8",
+  "id": "CTV-046",
+  "coast_m": 60.5
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "사등면 사곡램프",
+  "lat": 34.89797,
+  "lon": 128.57049,
+  "url": "https://637bef0325205.streamlock.net/live/cctv34.stream/playlist.m3u8",
+  "id": "CTV-005",
+  "coast_m": 115.2
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "사등면 신거제대교입구",
+  "lat": 34.88688,
+  "lon": 128.48441,
+  "url": "https://637bef0325205.streamlock.net/live/cctv35.stream/playlist.m3u8",
+  "id": "CTV-006",
+  "coast_m": 121.8
+ },
+ {
+  "src": "geoje",
+  "city": "경남 거제",
+  "name": "일운면 구조라해수욕장",
+  "lat": 34.80931,
+  "lon": 128.69105,
+  "url": "https://637bef0325205.streamlock.net/live/cctv26.stream/playlist.m3u8",
+  "id": "CTV-036",
+  "coast_m": 94.9
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "거북선대교",
+  "lat": 34.73094,
+  "lon": 127.74739,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera46.stream/playlist.m3u8",
+  "id": "46",
+  "coast_m": 256.5
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "낭만포차 입구",
+  "lat": 34.73676,
+  "lon": 127.7492,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera60.stream/playlist.m3u8",
+  "id": "60",
+  "coast_m": 55.5
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "돌산대교입구",
+  "lat": 34.73088,
+  "lon": 127.73188,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera23.stream/playlist.m3u8",
+  "id": "23",
+  "coast_m": 75.7
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "만성리 해수욕장",
+  "lat": 34.77459,
+  "lon": 127.74511,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera32.stream/playlist.m3u8",
+  "id": "32",
+  "coast_m": 13.4
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "선소대교입구",
+  "lat": 34.7488,
+  "lon": 127.6574,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera76.stream/playlist.m3u8",
+  "id": "88",
+  "coast_m": 29.9
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "소호소제마을 삼거리",
+  "lat": 34.7367,
+  "lon": 127.64852,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera36.stream/playlist.m3u8",
+  "id": "36",
+  "coast_m": 0.3
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "오동도입구",
+  "lat": 34.7413,
+  "lon": 127.75337,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera31.stream/playlist.m3u8",
+  "id": "31",
+  "coast_m": 162.8
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "장성 삼거리",
+  "lat": 34.7555,
+  "lon": 127.65714,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera45.stream/playlist.m3u8",
+  "id": "45",
+  "coast_m": 25.2
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "진모교차로-돌산(남)",
+  "lat": 34.70543,
+  "lon": 127.7591,
+  "url": "https://its.yeosu.go.kr/stream/304.stream/playlist.m3u8",
+  "id": "116",
+  "coast_m": 54.2
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "진모교차로-돌산대교(북)",
+  "lat": 34.70707,
+  "lon": 127.75955,
+  "url": "https://its.yeosu.go.kr/stream/303.stream/playlist.m3u8",
+  "id": "115",
+  "coast_m": 123.4
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "향일암주차장",
+  "lat": 34.59446,
+  "lon": 127.80434,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera51.stream/playlist.m3u8",
+  "id": "51",
+  "coast_m": 112.6
+ },
+ {
+  "src": "yeosu",
+  "city": "전남 여수",
+  "name": "화양대교앞",
+  "lat": 34.63674,
+  "lon": 127.57531,
+  "url": "https://itsstream.yeosu.go.kr:443/live/camera56.stream/playlist.m3u8",
+  "id": "56",
+  "coast_m": 70.9
+ },
+ {
+  "src": "gyeongju",
+  "city": "경북 경주",
+  "name": "나산초등삼거리신호대",
+  "lat": 35.69866,
+  "lon": 129.47124,
+  "url": "https://streamits.gyeongju.go.kr:1935/live/live52.stream/playlist.m3u8",
+  "id": "91",
+  "coast_m": 251.3
+ },
+ {
+  "src": "gyeongju",
+  "city": "경북 경주",
+  "name": "양남하서네거리",
+  "lat": 35.67765,
+  "lon": 129.46152,
+  "url": "https://streamits.gyeongju.go.kr:1935/live/live50.stream/playlist.m3u8",
+  "id": "89",
+  "coast_m": 291.7
+ },
+ {
+  "src": "gyeongju",
+  "city": "경북 경주",
+  "name": "읍천항 입구 삼거리",
+  "lat": 35.68956,
+  "lon": 129.47394,
+  "url": "https://streamits.gyeongju.go.kr:1935/live/live51.stream/playlist.m3u8",
+  "id": "90",
+  "coast_m": 93.0
+ },
+ {
+  "src": "gyeongju",
+  "city": "경북 경주",
+  "name": "진리마을삼거리",
+  "lat": 35.68117,
+  "lon": 129.46633,
+  "url": "https://streamits.gyeongju.go.kr:1935/live/live71.stream/playlist.m3u8",
+  "id": "110",
+  "coast_m": 264.9
+ },
+ {
+  "src": "ulsan",
+  "city": "울산",
+  "name": "일산해수욕장",
+  "lat": 35.49699,
+  "lon": 129.42784,
+  "url": "https://webcctv.its.ulsan.kr:7083/server1/live/A0007_01/visumy.m3u8",
+  "id": "160",
+  "coast_m": 292.4
+ },
+ {
+  "src": "ulsan",
+  "city": "울산",
+  "name": "정자회전교차로",
+  "lat": 35.61504,
+  "lon": 129.4478,
+  "url": "https://webcctv.its.ulsan.kr:7083/server2/live/T2253-02/visumy.m3u8",
+  "id": "1101",
+  "coast_m": 197.1
+ },
+ {
+  "src": "ulsan",
+  "city": "울산",
+  "name": "처용암삼거리",
+  "lat": 35.46841,
+  "lon": 129.35131,
+  "url": "https://webcctv.its.ulsan.kr:7083/server2/live/T2163_02/visumy.m3u8",
+  "id": "328",
+  "coast_m": 86.9
+ },
+ {
+  "src": "ulsan",
+  "city": "울산",
+  "name": "해안문",
+  "lat": 35.52375,
+  "lon": 129.39137,
+  "url": "https://webcctv.its.ulsan.kr:7083/server1/live/A0008_01/visumy.m3u8",
+  "id": "286",
+  "coast_m": 107.2
+ },
+ {
+  "src": "ulsan",
+  "city": "울산",
+  "name": "해양개발(문현3)",
+  "lat": 35.49675,
+  "lon": 129.40732,
+  "url": "https://webcctv.its.ulsan.kr:7083/server2/live/T2187_02/visumy.m3u8",
+  "id": "282",
+  "coast_m": 113.4
+ },
+ {
+  "src": "ulsan",
+  "city": "울산",
+  "name": "해양개발(성내3)",
+  "lat": 35.49659,
+  "lon": 129.40738,
+  "url": "https://webcctv.its.ulsan.kr:7083/server2/live/B0013_02/visumy.m3u8",
+  "id": "274",
+  "coast_m": 107.4
+ },
+ {
+  "src": "changwon",
+  "city": "경남 창원",
+  "name": "마산세관삼거리",
+  "lat": 35.1878,
+  "lon": 128.564,
+  "url": "https://utis.changwon.go.kr/live/video74.stream/playlist.m3u8",
+  "id": "",
+  "coast_m": 107.8
+ },
+ {
+  "src": "changwon",
+  "city": "경남 창원",
+  "name": "마창대교마산측",
+  "lat": 35.15991,
+  "lon": 128.58593,
+  "url": "https://utis.changwon.go.kr/live2/video101.stream/playlist.m3u8",
+  "id": "",
+  "coast_m": 64.4
+ },
+ {
+  "src": "changwon",
+  "city": "경남 창원",
+  "name": "마창대교창원측",
+  "lat": 35.16582,
+  "lon": 128.59907,
+  "url": "https://utis.changwon.go.kr/live2/video100.stream/playlist.m3u8",
+  "id": "",
+  "coast_m": 3.2
+ },
+ {
+  "src": "changwon",
+  "city": "경남 창원",
+  "name": "반월사거리",
+  "lat": 35.1881,
+  "lon": 128.56249,
+  "url": "https://utis.changwon.go.kr/live2/video147-hls.stream/playlist.m3u8",
+  "id": "",
+  "coast_m": 237.3
+ },
+ {
+  "src": "changwon",
+  "city": "경남 창원",
+  "name": "수출정문사거리",
+  "lat": 35.2108,
+  "lon": 128.586,
+  "url": "https://utis.changwon.go.kr/live/video78.stream/playlist.m3u8",
+  "id": "",
+  "coast_m": 43.4
+ },
+ {
+  "src": "changwon",
+  "city": "경남 창원",
+  "name": "해안로동남주유소",
+  "lat": 35.2111,
+  "lon": 128.6,
+  "url": "https://utis.changwon.go.kr/live/video82.stream/playlist.m3u8",
+  "id": "",
+  "coast_m": 28.3
+ },
+ {
+  "src": "changwon",
+  "city": "경남 창원",
+  "name": "해운동삼거리",
+  "lat": 35.18171,
+  "lon": 128.56515,
+  "url": "https://utis.changwon.go.kr/live/video129.stream/playlist.m3u8",
+  "id": "",
+  "coast_m": 85.9
+ },
+ {
+  "src": "ansan",
+  "city": "경기 안산",
+  "name": "시화방조제",
+  "lat": 37.3101,
+  "lon": 126.60715,
+  "url": "https://its.ansan.go.kr:50004/live/1240_FHD.stream/playlist.m3u8",
+  "id": "CC0020000",
+  "coast_m": 135.2
+ },
+ {
+  "src": "ansan",
+  "city": "경기 안산",
+  "name": "방아머리",
+  "lat": 37.29118,
+  "lon": 126.57854,
+  "url": "https://its.ansan.go.kr:50004/live/1250_FHD.stream/playlist.m3u8",
+  "id": "CC0021000",
+  "coast_m": 119.5
+ },
+ {
+  "src": "ansan",
+  "city": "경기 안산",
+  "name": "탄도항",
+  "lat": 37.1929,
+  "lon": 126.64694,
+  "url": "https://its.ansan.go.kr:50004/live/1280_FHD.stream/playlist.m3u8",
+  "id": "CC0024000",
+  "coast_m": 90.5
+ }
+]
