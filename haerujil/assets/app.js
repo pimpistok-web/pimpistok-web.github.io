@@ -319,12 +319,14 @@
   /* ---------------- render: gauge ---------------- */
   function gaugeSvg(safety) {
     var r = 50, len = Math.PI * r;
+    var incomplete = !!safety.incomplete;
     var frac = Math.max(0.02, Math.min(1, safety.score / 100));
-    var color = { good: "var(--good)", fair: "var(--fair)", caution: "var(--caution)", danger: "var(--danger)" }[safety.cls];
+    var color = { good: "var(--good)", fair: "var(--fair)", caution: "var(--caution)", danger: "var(--danger)" }[safety.cls] || "var(--muted)";
     return '<svg viewBox="0 0 120 70" aria-hidden="true">' +
       '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="var(--surface-3)" stroke-width="11" stroke-linecap="round"/>' +
-      '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="' + color + '" stroke-width="11" stroke-linecap="round" ' +
-      'stroke-dasharray="' + len.toFixed(1) + '" stroke-dashoffset="' + (len * (1 - frac)).toFixed(1) + '"/>' +
+      (incomplete ? "" :
+        '<path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="' + color + '" stroke-width="11" stroke-linecap="round" ' +
+        'stroke-dasharray="' + len.toFixed(1) + '" stroke-dashoffset="' + (len * (1 - frac)).toFixed(1) + '"/>') +
       "</svg>";
   }
 
@@ -332,7 +334,13 @@
   function tideSvg(model) {
     var tide = model.tide;
     if (!tide || tide.points.length < 4) {
-      return '<div class="status">조위 데이터가 없습니다. 예보 범위(약 7일)를 벗어난 날짜일 수 있어요.</div>';
+      var td = model.dataStatus || {};
+      var tmsg = td.marine === "range"
+        ? "📅 이 날짜는 해양 예보(조위) 제공 범위 밖이에요. Open-Meteo 해양 예보는 오늘부터 약 9일 앞까지만 제공돼 조위 곡선을 그릴 수 없어요."
+        : td.marine === "fail"
+          ? "해양 예보를 불러오지 못해 조위 곡선을 표시할 수 없어요. 잠시 후 다시 시도해 주세요."
+          : "이 날짜의 조위(물때) 자료가 없어요.";
+      return '<div class="status tide-missing" id="tideMissing">' + tmsg + "</div>";
     }
     var host = $("#seaContent");
     var W = Math.max(300, Math.min(960, Math.round((host ? host.clientWidth : 360) - 36)));
@@ -516,10 +524,22 @@
     return '<span class="bm"><em>' + esc(label) + "</em> " + esc(value) + "</span>";
   }
 
+  /* 풍향 표시: 오늘은 현재 시각 풍향(16방위), 다른 날은 시간별 카드와 같은 우세 풍향(8방위) */
+  function windDirLabel(m, deg) {
+    if (deg === null || deg === undefined || !isFinite(deg)) return "-";
+    return (m && m.now ? A.windDirName(deg) : A.windDir8(deg)) + "풍";
+  }
+
   function biteTimeHtml(m) {
     var wins = biteWindows(m);
     if (!wins.length) {
-      return '<article class="card"><div class="status">이 날짜의 조위 정보를 계산할 수 없어 입질 타임을 표시할 수 없습니다.</div></article>';
+      var bd = m.dataStatus || {};
+      var bmsg = bd.marine === "range"
+        ? "📅 " + esc(A.fmtDayLabel(m.date)) + " 날짜는 해양 예보(조위) 제공 범위 밖이에요. 해양 예보는 오늘부터 약 9일 앞까지만 제공돼 입질 타임을 계산할 수 없어요."
+        : bd.marine === "fail"
+          ? "해양 예보를 불러오지 못해 입질 타임을 계산할 수 없어요. 잠시 후 다시 시도해 주세요."
+          : "이 날짜의 조위 정보를 계산할 수 없어 입질 타임을 표시할 수 없습니다.";
+      return '<article class="card" id="biteCard"><div class="status">' + bmsg + "</div></article>";
     }
     var now = fishingPhaseNow(m);
     var nowM = now ? now.nowM : null;
@@ -575,7 +595,7 @@
       '<div class="sec-title" style="margin-top:12px"><span>🌊 들물 · 날물 흐름</span><span class="mono small">초 · 중 · 끝</span></div>' +
       '<div class="chips phase-chips" id="phaseChips">' + phaseChips + "</div>" +
       '<div class="bite-meta">' +
-        metricLine("💨 바람", num(wind, 1) + "m/s" + (s.windDir !== null && s.windDir !== undefined ? " " + A.windDirName(s.windDir) + "풍" : "") +
+        metricLine("💨 바람", num(wind, 1) + "m/s" + (s.windDir !== null && s.windDir !== undefined ? " " + windDirLabel(m, s.windDir) : "") +
           " · 최대 " + num(s.windMax, 1) + "m/s") +
         metricLine("〰 파고", num(wave, 1) + "m") +
         metricLine("⏱ 기압", baro) +
@@ -681,8 +701,14 @@
     var head = '<div class="sec-title"><span>🌬️ 시간대별 바람</span><span class="mono small">' +
       esc(A.fmtDayLabel(m.date)) + " · 00~23시 · m/s</span></div>";
     if (!hourly.length) {
+      var wds = m.dataStatus || {};
+      var wmsg = wds.forecast === "fail"
+        ? "기상 예보를 불러오지 못해 시간대별 바람을 표시할 수 없어요. 잠시 후 다시 시도해 주세요."
+        : wds.forecast === "range"
+          ? "이 날짜는 기상 예보 제공 범위 밖이라 시간대별 바람 자료가 없어요."
+          : "이 날짜의 시간대별 바람 자료가 없습니다.";
       return '<article class="card" id="windCard">' + head +
-        '<div class="status">이 날짜의 시간대별 바람 자료가 없습니다.</div></article>';
+        '<div class="status">' + wmsg + "</div></article>";
     }
 
     var winds = hourly.map(function (h) { return h.wind; });
@@ -691,14 +717,17 @@
     var gusts = hourly.map(function (h) { return h.gust; })
       .filter(function (v) { return v !== null && v !== undefined && isFinite(v); });
     var maxGust = gusts.length ? Math.max.apply(null, gusts) : null;
-    /* 우세 풍향: 시간별 풍향을 벡터 평균 (바람이 불어오는 방향) */
-    var sx = 0, sy = 0, cnt = 0;
-    hourly.forEach(function (h) {
-      if (h.wdir === null || h.wdir === undefined || !isFinite(h.wdir)) return;
-      var r = h.wdir * Math.PI / 180;
-      sx += Math.sin(r); sy += Math.cos(r); cnt++;
-    });
-    var domDeg = cnt ? (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360 : null;
+    /* 우세 풍향: 시간별 풍향을 벡터 평균 (바람이 불어오는 방향) — api.js의 summary.windDirDominant와 같은 값 */
+    var domDeg = (m.summary && m.summary.windDirDominant !== undefined) ? m.summary.windDirDominant : null;
+    if (domDeg === null || domDeg === undefined) {
+      var sx = 0, sy = 0, cnt = 0;
+      hourly.forEach(function (h) {
+        if (h.wdir === null || h.wdir === undefined || !isFinite(h.wdir)) return;
+        var r = h.wdir * Math.PI / 180;
+        sx += Math.sin(r); sy += Math.cos(r); cnt++;
+      });
+      domDeg = cnt ? (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360 : null;
+    }
     var domName = domDeg === null ? "-" : A.windDir8(domDeg) + "풍";
 
     var scaleMax = Math.max(8, Math.ceil(max));
@@ -766,6 +795,31 @@
       "</article>";
   }
 
+  /* ---------------- 자료 부족 경고 문구 (v2.0.6) ---------------- */
+  /* 기상·해양 중 한쪽이라도 빠졌거나 해양 예보 범위 밖 날짜면 숨기지 않고 경고를 보여 줍니다. */
+  function dataWarnings(m) {
+    var ds = m.dataStatus || {};
+    var out = [];
+    var dateLabel = A.fmtDayLabel(m.date);
+    if (ds.forecast === "fail") {
+      out.push({ icon: "⛅", text: "기상 예보를 불러오지 못했어요" +
+        (ds.forecastError === "TIMEOUT" ? " (12초 응답 시간 초과)" : "") +
+        ". 기온·바람·강수·일출 정보가 빠져 안전 점수를 판단할 수 없어 '판단 보류'로 표시했어요." });
+    } else if (ds.forecast === "range") {
+      out.push({ icon: "📅", text: dateLabel + " 날짜는 기상 예보 제공 범위 밖이에요. 오늘부터 최대 13일 앞까지 볼 수 있어요." });
+    }
+    if (ds.marine === "fail") {
+      out.push({ icon: "🌊", text: "해양 예보를 불러오지 못했어요" +
+        (ds.marineError === "TIMEOUT" ? " (12초 응답 시간 초과)" : "") +
+        ". 파고·수온·조위 정보가 빠져 안전 점수를 판단할 수 없어 '판단 보류'로 표시했어요." });
+    } else if (ds.marine === "range") {
+      out.push({ icon: "🌊", text: dateLabel + " 날짜는 해양 예보(파고·수온·조위) 제공 범위 밖이에요. Open-Meteo 해양 예보는 오늘부터 약 9일 앞까지만 제공돼요. 기상(기온·바람) 정보만 참고로 보여 드려요." });
+    } else if (ds.marine === "ok" && !m.tide) {
+      out.push({ icon: "🌊", text: "이 날짜의 조위(물때) 자료가 없어 간조·골든타임을 계산할 수 없어요." });
+    }
+    return out;
+  }
+
   /* ---------------- render: sea ---------------- */
   function renderSea() {
     var m = state.model;
@@ -779,6 +833,19 @@
     var near = D.nearestSpot(state.spot.lat, state.spot.lon);
     var regionLabel = near.km < 3 ? near.spot.region : "";
     var dateLabel = state.date === A.todayISO() ? "오늘" : A.fmtDayLabel(state.date) + " (" + A.weekdayKR(state.date) + ")";
+    var ds = m.dataStatus || {};
+    var incomplete = !!m.safety.incomplete;
+    var warns = dataWarnings(m);
+    var warnHtml = warns.length
+      ? '<div class="data-warn" id="dataWarn" role="alert">' +
+          warns.map(function (w) {
+            return '<div class="dw-row"><span class="dw-ico" aria-hidden="true">' + w.icon + "</span><span>" + esc(w.text) + "</span></div>";
+          }).join("") +
+          ((ds.forecast === "fail" || ds.marine === "fail")
+            ? '<button class="btn btn-ghost btn-sm" type="button" id="partialRetryBtn">🔄 다시 시도</button>' : "") +
+        "</div>"
+      : "";
+    var tideHasData = tc.label && tc.rangeCm !== null && tc.rangeCm !== undefined;
 
     var heroHtml =
       '<article class="card hero">' +
@@ -792,18 +859,25 @@
               esc(m.marineRef.name) + "</b> 기준 (" + m.marineRef.km.toFixed(1) + "km)</div>" : "") +
           "</div>" +
           '<div class="hero-badges">' +
-            '<span class="badge ' + m.safety.cls + '">' + esc(m.safety.label) + " " + m.safety.score + "점</span>" +
-            (tc.label ? '<span class="badge tide">🌊 ' + esc(tc.label) + (tc.rangeCm ? " · 조차 " + tc.rangeCm + "cm" : "") + "</span>" : "") +
+            (incomplete
+              ? '<span class="badge caution" id="safetyBadge">⚠ 판단 보류 · 자료 부족</span>'
+              : '<span class="badge ' + m.safety.cls + '" id="safetyBadge">' + esc(m.safety.label) + " " + m.safety.score + "점</span>") +
+            (tideHasData ? '<span class="badge tide">🌊 ' + esc(tc.label) + (tc.rangeCm ? " · 조차 " + tc.rangeCm + "cm" : "") + "</span>" : "") +
           "</div>" +
         "</div>" +
 
+        warnHtml +
+
         '<div class="gauge-row">' +
-          '<div class="gauge">' + gaugeSvg(m.safety) + '<div class="gauge-val">' + m.safety.score + '<small>/100</small></div></div>' +
+          '<div class="gauge">' + gaugeSvg(m.safety) +
+            '<div class="gauge-val">' + (incomplete ? "—<small>자료 부족</small>" : m.safety.score + "<small>/100</small>") + "</div></div>" +
           '<div class="gauge-info">' +
             '<div class="gauge-title">' + info.emoji + " " + esc(info.label) + " · " +
               (s.tmin !== null && s.tmin !== undefined ? Math.round(s.tmin) + "°" : "-") + " / " +
               (s.tmax !== null && s.tmax !== undefined ? Math.round(s.tmax) + "°" : "-") + "</div>" +
-            '<div class="gauge-reasons">' + esc(m.safety.reasons.slice(0, 3).join(" · ")) + "</div>" +
+            '<div class="gauge-reasons">' + esc(incomplete
+              ? "일부 자료가 없어 안전 점수를 계산하지 않았어요 (판단 보류)"
+              : m.safety.reasons.slice(0, 3).join(" · ")) + "</div>" +
           "</div>" +
         "</div>" +
 
@@ -819,6 +893,11 @@
       "</article>";
 
     /* 골든타임 (해루질) / 입질 타임 (바다낚시) */
+    var noTideMsg = ds.marine === "range"
+      ? "📅 " + esc(dateLabel) + " 날짜는 해양 예보(조위) 제공 범위 밖이에요. Open-Meteo 해양 예보는 오늘부터 약 9일 앞까지만 제공돼 간조·골든타임을 계산할 수 없어요."
+      : ds.marine === "fail"
+        ? "해양 예보를 불러오지 못해 간조·골든타임을 계산할 수 없어요. 잠시 후 다시 시도해 주세요."
+        : "이 날짜의 간조 정보를 계산할 수 없습니다.";
     var goldenHtml = windows.length
       ? '<article class="card">' +
           '<div class="sec-title"><span>⏰ 해루질 골든타임 (간조 전후 90분)</span><span class="mono">' +
@@ -831,12 +910,12 @@
               '<span class="win-ico">' + (w.isNight ? "🔦" : "🪣") + "</span></div>";
           }).join("") + "</div>" +
         "</article>"
-      : '<article class="card"><div class="status">이 날짜의 간조 정보를 계산할 수 없습니다.</div></article>';
+      : '<article class="card" id="goldenCard"><div class="status">' + noTideMsg + "</div></article>";
     var winHtml = fishing ? biteTimeHtml(m) : goldenHtml;
 
     /* 조위 */
     var tideHtml = '<article class="card">' +
-      '<div class="sec-title"><span>' + (fishing ? "🌓 조위 곡선 · 입질 피크" : "🌓 조위 곡선 · 고·저조") + '</span><span class="mono">' + esc(tc.label || "") + "</span></div>" +
+      '<div class="sec-title"><span>' + (fishing ? "🌓 조위 곡선 · 입질 피크" : "🌓 조위 곡선 · 고·저조") + '</span><span class="mono">' + (m.tide ? esc(tc.label || "") : "") + "</span></div>" +
       tideSvg(m) +
       '<div class="tide-legend"><span><i class="dot high"></i>만조</span><span><i class="dot low"></i>간조</span>' +
       '<span class="lg-gold">' + (fishing ? "▮ 입질 피크(±2시간)" : "▮ 골든타임") + "</span>" +
@@ -845,17 +924,19 @@
         '<div class="tide-col low"><h4>▼ 간조</h4>' +
           (m.tide && m.tide.lows.length ? m.tide.lows.map(function (e) {
             return '<div class="tide-item"><b>' + e.hhmm + "</b><span><b>" + e.cm + "</b>cm</span></div>";
-          }).join("") : '<div class="tide-item">정보 없음</div>') + "</div>" +
+          }).join("") : '<div class="tide-item">자료 없음</div>') + "</div>" +
         '<div class="tide-col high"><h4>▲ 만조</h4>' +
           (m.tide && m.tide.highs.length ? m.tide.highs.map(function (e) {
             return '<div class="tide-item"><b>' + e.hhmm + "</b><span><b>" + e.cm + "</b>cm</span></div>";
-          }).join("") : '<div class="tide-item">정보 없음</div>') + "</div>" +
+          }).join("") : '<div class="tide-item">자료 없음</div>') + "</div>" +
       "</div>" +
       '<p class="muted small" style="margin-top:9px">조위는 Open-Meteo 해수면 모델 값입니다. 국립해양조사원 물때표와 수십 cm 차이가 날 수 있으니, 간조 30분 전에는 반드시 철수하세요.</p>' +
     "</article>";
 
     /* 핵심 지표 */
     var windDeg = s.windDir;
+    var waveDirDeg = s.waveDir;
+    var waveDirTxt = (waveDirDeg === null || waveDirDeg === undefined) ? "-" : A.windDirName(waveDirDeg);
     var metrics = '<article class="card">' +
       '<div class="sec-title"><span>🧭 바다 · 기상 지표</span><span class="mono">' + (m.now ? "지금" : esc(dateLabel)) + "</span></div>" +
       '<div class="metric-grid">' +
@@ -865,16 +946,16 @@
           m.now ? "습도 " + num(m.now.hum, 0) + "%" : "일 평균 기준", "🥶") +
         metric("수온", num(s.sst, 1) + "<small>°C</small>", s.sst !== null && s.sst <= 10 ? "저체온 주의" : "표층 수온", "🌊") +
         metric(m.now ? "바람 (현재)" : "바람 (일 평균)", num(m.now && m.now.wind !== null ? m.now.wind : s.windAvg, 1) + "<small>m/s</small>",
-          compassMini(windDeg) + " " + esc(A.windDirName(windDeg)) + "풍 · 최대 " + num(s.windMax, 1) + "m/s", "💨") +
+          compassMini(windDeg) + " " + esc(windDirLabel(m, windDeg)) + " · 최대 " + num(s.windMax, 1) + "m/s", "💨") +
         metric("돌풍", num(m.now && m.now.gust !== null ? m.now.gust : s.gustMax, 1) + "<small>m/s</small>",
           "최대 " + num(s.gustMax, 1) + "m/s" + ((s.gustMax || 0) >= 15 ? " · 주의" : " · 안정"), "🌪") +
         metric("파고", num(m.now && m.now.wave !== null ? m.now.wave : s.waveMax, 1) + "<small>m</small>",
-          "파주기 " + num(s.period, 0) + "s · 파향 " + esc(A.windDirName(s.waveDir)), "〰") +
+          "파주기 " + num(s.period, 0) + "s · 파향 " + esc(waveDirTxt), "〰") +
         metric("기압", num(s.press, 0) + "<small>hPa</small>",
           s.pressTrend === null ? "추세 없음" : (s.pressTrend > 1 ? "↗ 상승 " + s.pressTrend.toFixed(1) :
             s.pressTrend < -1 ? "↘ 하강 " + s.pressTrend.toFixed(1) : "→ 유지"), "⏱") +
         metric("강수", num(s.pop, 0) + "<small>%</small>", "예상 " + num(s.rainSum, 1) + "mm", "☔") +
-        metric("일출 · 일몰", (m.sun.sunrise || "-") + "<small>·</small>" + (m.sun.sunset || "-"), "구름 " + num(s.cloud, 0) + "% · UV " + num(s.uv, 1), "🌅") +
+        metric("일출 · 일몰", (m.sun.sunrise || "-") + '<small class="sep">·</small>' + (m.sun.sunset || "-"), "구름 " + num(s.cloud, 0) + "% · UV " + num(s.uv, 1), "🌅") +
       "</div>" +
     "</article>";
 
@@ -914,7 +995,9 @@
           '<div class="d-safety ' + d.safety + '"></div>' +
         "</button>";
       }).join("") +
-      "</div></article>";
+      "</div>" +
+      (m.days.length ? "" : '<div class="status">7일 전망 자료가 없어요.</div>') +
+      "</article>";
 
     /* 준비물 체크리스트(모드별 프리셋) + 알리익스프레스 장비 최저가 + 장비 검색 */
     var gearState = getGearState();
@@ -1127,6 +1210,10 @@
     bindGearChecks();
     bindGearMode();
 
+    /* 부분 실패 경고 배너의 다시 시도 */
+    var prb = $("#partialRetryBtn");
+    if (prb) prb.onclick = function () { load(true); };
+
     /* 금어기·금지체장 카드: 어종 검색 + 상태 칩 */
     var banInput = $("#banSearchInput");
     if (banInput) {
@@ -1232,8 +1319,12 @@
 
   function shareCurrent() {
     var m = state.model;
-    var text = state.spot.name + " · " + A.fmtDayLabel(state.date) +
-      (m ? " · " + m.tideClass.label + " · " + m.safety.label + " " + m.safety.score + "점" : "");
+    var parts = [state.spot.name, A.fmtDayLabel(state.date)];
+    if (m) {
+      if (m.tideClass && m.tideClass.rangeCm !== null && m.tideClass.rangeCm !== undefined) parts.push(m.tideClass.label);
+      parts.push(m.safety.incomplete ? "판단 보류(자료 부족)" : m.safety.label + " " + m.safety.score + "점");
+    }
+    var text = parts.join(" · ");
     var url = location.href.split("#")[0] + "?lat=" + state.spot.lat.toFixed(4) + "&lon=" + state.spot.lon.toFixed(4) +
       "&name=" + encodeURIComponent(state.spot.name) + "&date=" + state.date;
     if (navigator.share) {

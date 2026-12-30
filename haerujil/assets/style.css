@@ -366,6 +366,7 @@ html[data-theme="light"] .card { background: var(--surface); }
 .metric-label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 .metric-value { font-family: var(--mono); font-weight: 800; font-size: 17px; margin-top: 3px; letter-spacing: -.02em; }
 .metric-value small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.metric-value small.sep { display: inline-block; margin: 0 4px; font-size: 12px; color: var(--muted); }
 .metric-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
 /* wind compass */
@@ -499,6 +500,7 @@ html[data-theme="light"] .w-hour.is-gold.is-now .w-time { color: #fff; }
 .d-safety.fair { background: var(--fair); }
 .d-safety.caution { background: var(--caution); }
 .d-safety.danger { background: var(--danger); }
+.d-safety.na { background: var(--border); }
 
 /* ---------------- gear ---------------- */
 .gear-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1167,6 +1169,22 @@ html[data-mode="fishing"] .brand-mark { background: linear-gradient(135deg, #0f7
 .gear-mode-bar .seg.three { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .gear-mode-bar .seg.three::-webkit-scrollbar { display: none; }
 .gear-mode-bar .seg.three button { padding: 9px 11px; font-size: 12.5px; }
+/* 320px처럼 아주 좁은 화면에서는 3개 프리셋(원투·루어·에깅·찌낚시)이 잘리지 않게 여백을 줄임 */
+@media (max-width: 360px) {
+  .gear-mode-bar .seg.three button { padding: 9px 8px; font-size: 12px; }
+}
+
+/* 자료 부족(부분 실패·예보 범위 밖) 경고 배너 (v2.0.6) */
+.data-warn {
+  margin-top: 8px; padding: 10px 11px; border-radius: 12px;
+  background: var(--caution-soft); border: 1px solid rgba(251, 191, 36, .45);
+  color: var(--caution); font-size: 12px; font-weight: 650; line-height: 1.5;
+  display: flex; flex-direction: column; gap: 5px; word-break: keep-all;
+}
+.data-warn .dw-row { display: flex; gap: 7px; align-items: flex-start; }
+.data-warn .dw-ico { flex: 0 0 auto; }
+.data-warn .btn { align-self: flex-start; margin-top: 2px; }
+html[data-theme="light"] .data-warn { color: var(--caution); }
 
 /* 제휴(어필리에이트) 고지 */
 .aff-note {

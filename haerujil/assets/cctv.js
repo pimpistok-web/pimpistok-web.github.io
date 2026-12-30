@@ -741,7 +741,7 @@
   }
 
   /* ---------------- sheet 렌더 ---------------- */
-  var ui = { tab: "near", coastRegion: "", roadRegion: "", roadCity: "", limit: 0, query: "" };
+  var ui = { tab: "near", coastRegion: "", roadRegion: "", roadCity: "", limit: 0, shown: 0, query: "" };
 
   function rowHtml(it) {
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
@@ -872,9 +872,12 @@
 
   function listHtml(items, opts) {
     opts = opts || {};
-    if (!items.length) return '<p class="cctv-note muted small">표시할 CCTV가 없습니다.</p>';
+    if (!items.length) { ui.shown = 0; return '<p class="cctv-note muted small">표시할 CCTV가 없습니다.</p>'; }
     var limit = ui.limit || opts.limit || 12;
     var view = items.slice(0, limit);
+    /* 지금 실제로 그린 개수를 기억해 둡니다. '더 보기'는 0이 아니라 이 값에 step을 더해야
+       첫 클릭부터(기본 60개 탭에서도, 12개 탭에서도) 목록이 반드시 늘어납니다. */
+    ui.shown = view.length;
     var html = '<div class="cctv-rows">' + view.map(rowHtml).join("") + "</div>";
     if (items.length > view.length) {
       html += '<button type="button" class="btn btn-ghost btn-sm cctv-more-btn" data-more="' + (opts.step || 12) + '">' +
@@ -996,7 +999,7 @@
     $$("#cctvBody [data-more]").forEach(function (b) {
       b.onclick = function () {
         var step = Number(b.getAttribute("data-more")) || 12;
-        ui.limit = (ui.limit || 0) + step;
+        ui.limit = (ui.shown || 0) + step;
         renderBody(spot);
       };
     });

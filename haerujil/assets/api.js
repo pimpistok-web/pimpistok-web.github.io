@@ -28,6 +28,15 @@ window.HJ_API = (function () {
     return isoOf(d);
   }
 
+  /* Open-Meteo는 요청의 end_date를 UTC 오늘 +15일까지만 허용합니다(한국 시간으로는 +14~+15일).
+     달력에서 +10~+13일을 고르면 date+6이 허용 범위를 넘어 HTTP 400이 났으므로,
+     요청 범위의 끝을 이 상한에 맞춰 자릅니다. */
+  var API_MAX_DAYS_AHEAD = 15;
+  function utcDatePlus(n) {
+    var d = new Date(Date.now() + n * 86400000);
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
+  }
+
   function weekdayKR(iso) {
     var p = iso.split("-");
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
@@ -284,15 +293,28 @@ window.HJ_API = (function () {
         return r.json();
       });
     }
-    /* 오래 걸리는 검색 API는 끊고 다음 방법으로 넘어갑니다 */
+    /* 오래 걸리는 검색 API·날씨 API는 정해진 시간 안에 끊고 다음 처리로 넘어갑니다.
+       시간 초과로 끊은 경우에는 code="TIMEOUT"인 오류로 구분합니다. */
     var Ctlr = window.AbortController;
     var ctrl = Ctlr ? new Ctlr() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs);
+    var timedOut = false;
+    var timer = setTimeout(function () { timedOut = true; if (ctrl) ctrl.abort(); }, timeoutMs);
     return fetch(u, { mode: "cors", signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
       clearTimeout(timer);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
-    }).catch(function (e) { clearTimeout(timer); throw e; });
+    }).catch(function (e) {
+      clearTimeout(timer);
+      if (timedOut) { var te = new Error("TIMEOUT"); te.code = "TIMEOUT"; throw te; }
+      throw e;
+    });
+  }
+
+  function errText(e) {
+    if (!e) return null;
+    if (e.code === "TIMEOUT" || e.message === "TIMEOUT" || e.name === "AbortError") return "TIMEOUT";
+    if (e.message && /^HTTP \d+/.test(e.message)) return e.message;
+    return "NETWORK";
   }
 
   function hasValues(arr) {
@@ -311,14 +333,20 @@ window.HJ_API = (function () {
     return hasValues(m.hourly.sea_level_height_msl) || hasValues(m.hourly.sea_surface_temperature);
   }
 
+  var LOAD_TIMEOUT_MS = 12000;   /* 날씨·해양 예보 요청 제한 시간 (무응답 시 무한 스피너 방지) */
+
   /**
    * 선택 날짜 기준 -3일 ~ +6일 데이터를 한 번에 받아 모델을 만든다.
+   * 선택 날짜가 +10~+13일이면 끝 날짜를 Open-Meteo 허용 상한(UTC 오늘+15일)에 맞춰 자릅니다.
    * 내륙(동네) 좌표라 바다 수치가 없으면 가장 가까운 바다 포인트 기준으로 다시 받아
    * "인근 바다 기준"으로 보여 줍니다.
    */
   function load(lat, lon, dateISO) {
     var start = addDays(dateISO, -3);
     var end = addDays(dateISO, 6);
+    var maxEnd = utcDatePlus(API_MAX_DAYS_AHEAD);
+    if (end > maxEnd) end = maxEnd;
+    if (start > end) start = end;
 
     var fUrl = url("https://api.open-meteo.com/v1/forecast", {
       latitude: lat, longitude: lon,
@@ -338,15 +366,31 @@ window.HJ_API = (function () {
       });
     }
 
+    function wrap(p) {
+      return p.then(function (data) { return { data: data, error: null }; },
+        function (e) { return { data: null, error: errText(e) }; });
+    }
+
     return Promise.all([
-      getJSON(fUrl).catch(function () { return null; }),
-      getJSON(marineUrl(lat, lon)).catch(function () { return null; })
+      wrap(getJSON(fUrl, LOAD_TIMEOUT_MS)),
+      wrap(getJSON(marineUrl(lat, lon), LOAD_TIMEOUT_MS))
     ]).then(function (res) {
-      var forecast = res[0], marine = res[1];
+      var forecast = res[0].data, fErr = res[0].error;
+      var marine = res[1].data, mErr = res[1].error;
+      var status = { forecastError: fErr, marineError: mErr };
+
       if (hasMarine(marine)) {
-        var m0 = buildModel(forecast, marine, lat, lon, dateISO);
+        var m0 = buildModel(forecast, marine, lat, lon, dateISO, status);
         m0.marineRef = null;
         return m0;
+      }
+
+      /* 해양 요청 자체가 실패(네트워크·시간 초과)했으면 주변 바다를 더 조회해도 소용없으므로
+         바로 모델을 만듭니다(부분 실패 안내·타임아웃 오류 카드로 이어짐). */
+      if (mErr) {
+        var mf = buildModel(forecast, marine, lat, lon, dateISO, status);
+        mf.marineRef = null;
+        return mf;
       }
 
       /* 이 좌표의 파고 자료가 비었으면 가까운 바다 포인트를 가까운 순으로 3곳까지
@@ -364,21 +408,23 @@ window.HJ_API = (function () {
         if (near && near.spot && isFinite(near.km)) cands = [near];
       }
       if (!cands.length) {
-        var m1 = buildModel(forecast, marine, lat, lon, dateISO);
+        var m1 = buildModel(forecast, marine, lat, lon, dateISO, status);
         m1.marineRef = null;
         return m1;
       }
 
       function tryCandidate(i) {
         if (i >= cands.length) {
-          var m2 = buildModel(forecast, marine, lat, lon, dateISO);
+          var m2 = buildModel(forecast, marine, lat, lon, dateISO,
+            { forecastError: fErr, marineError: mErr || "NO_DATA" });
           m2.marineRef = null;
           return m2;
         }
         var c = cands[i];
-        return getJSON(marineUrl(c.spot.lat, c.spot.lon)).catch(function () { return null; }).then(function (alt) {
-          if (hasMarine(alt)) {
-            var model = buildModel(forecast, alt, lat, lon, dateISO);
+        return wrap(getJSON(marineUrl(c.spot.lat, c.spot.lon), LOAD_TIMEOUT_MS)).then(function (r) {
+          if (hasMarine(r.data)) {
+            var model = buildModel(forecast, r.data, lat, lon, dateISO,
+              { forecastError: fErr, marineError: null });
             model.marineRef = { name: c.spot.name, area: c.spot.area, km: c.km };
             return model;
           }
@@ -395,9 +441,15 @@ window.HJ_API = (function () {
     return out;
   }
 
-  function buildModel(forecast, marine, lat, lon, dateISO) {
+  function buildModel(forecast, marine, lat, lon, dateISO, status) {
+    status = status || {};
     if (!forecast && !marine) {
-      throw new Error("예보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      var cause = status.forecastError || status.marineError || "";
+      var why = cause === "TIMEOUT"
+        ? " 서버가 12초 안에 응답하지 않았어요."
+        : (cause === "NETWORK" ? " 인터넷 연결을 확인해 주세요."
+          : (/^HTTP/.test(cause) ? " 예보 서버가 일시적으로 응답하지 않아요(" + cause + ")." : ""));
+      throw new Error("예보를 불러오지 못했습니다." + why + " 잠시 후 다시 시도해 주세요.");
     }
 
     var times = (forecast && forecast.hourly && forecast.hourly.time) ||
@@ -464,6 +516,29 @@ window.HJ_API = (function () {
     var clouds = pick(hourly.map(function (x) { return x.cloud; }));
     var uvs = pick(hourly.map(function (x) { return x.uv; }));
 
+    /* ---- 자료 상태 (v2.0.6): 한쪽 예보만 실패하거나 해양 예보 범위 밖인 날을 숨기지 않고
+       경고 배너·판단 보류로 드러냅니다. ---- */
+    var forecastHasBody = !!(forecast && forecast.hourly && forecast.hourly.time && forecast.hourly.time.length);
+    var dayHasForecast = hourly.some(function (x) {
+      return x.temp !== null || x.wind !== null || x.code !== null;
+    });
+    var forecastStatus = !forecastHasBody ? "fail" : (dayHasForecast ? "ok" : "range");
+    var waveOk = waves.length > 0;
+    var marineResponded = !!(marine && marine.hourly && marine.hourly.time && marine.hourly.time.length);
+    var marineStatus;
+    if (waveOk) marineStatus = "ok";
+    else if (marineResponded) marineStatus = "range";   /* 응답은 왔지만 선택 날짜 파고·조위가 비어 있음(해양 예보 범위 밖 등) */
+    else marineStatus = "fail";                           /* 요청 실패·시간 초과·응답 없음 */
+    var dataStatus = {
+      forecast: forecastStatus,
+      marine: marineStatus,
+      forecastError: status.forecastError || null,
+      marineError: status.marineError || null,
+      waveOk: waveOk,
+      tideOk: !!tide,
+      incomplete: (forecastStatus !== "ok" || marineStatus !== "ok")
+    };
+
     var onlyNight = windows.length > 0 && windows.every(function (w) { return w.isNight; });
 
     var safety = safetyOf({
@@ -476,6 +551,19 @@ window.HJ_API = (function () {
       minVis: vis.length ? Math.min.apply(null, vis) : null,
       onlyNight: onlyNight
     });
+
+    /* 자료가 일부라도 빠지면 그럴듯한 점수(입수 좋음 86점 등)를 보여 주지 않고 '판단 보류'로 표시합니다. */
+    if (dataStatus.incomplete) {
+      var missing = [];
+      if (forecastStatus !== "ok") missing.push("기상(기온·바람·강수)");
+      if (marineStatus !== "ok") missing.push("해양(파고·수온)");
+      safety.incomplete = true;
+      safety.missing = missing;
+      safety.partialScore = safety.score;
+      safety.label = "판단 보류";
+      safety.grade = "자료 부족";
+      safety.cls = "caution";
+    }
 
     /* 현재 시각 지표 (선택일이 오늘일 때) */
     var nowHour = kstNow().getHours();
@@ -525,10 +613,24 @@ window.HJ_API = (function () {
         pop: daily.precipitation_probability_max ? daily.precipitation_probability_max[di] : null,
         wave: maxOrNull(dWave),
         wind: maxOrNull(dWind),
-        safety: dSafety.cls,
+        /* 파고나 바람이 없는 날(해양·기상 범위 밖)은 좋음 색 대신 회색 "na" */
+        safety: (dWave.length && dWind.length) ? dSafety.cls : "na",
         tide: dtide ? { minCm: dtide.minCm, maxCm: dtide.maxCm, rangeCm: dtide.rangeCm } : null
       });
     }
+
+    /* 비오늘 날짜 지표 카드의 풍향·파향: 현재 시각과 같은 시(hour) 값이 아니라
+       그 날 시간별 값의 우세 방향(벡터 평균)을 씁니다. */
+    var isTodaySel = dateISO === todayISO();
+    var domWindDeg = dominantDir(hourly, "wdir");
+    var domWaveDeg = dominantDir(hourly, "wavedir");
+    var curHourIdx = hourly.length ? Math.min(nowHour, hourly.length - 1) : -1;
+    var windDirOut = isTodaySel
+      ? (curHourIdx >= 0 ? hourly[curHourIdx].wdir : null)
+      : domWindDeg;
+    var waveDirOut = isTodaySel
+      ? (curHourIdx >= 0 ? hourly[curHourIdx].wavedir : null)
+      : domWaveDeg;
 
     return {
       lat: lat,
@@ -542,6 +644,7 @@ window.HJ_API = (function () {
       tideClass: tclass,
       windows: windows,
       safety: safety,
+      dataStatus: dataStatus,
       sun: { sunrise: sunrise, sunset: sunset },
       summary: {
         tmax: daily.temperature_2m_max ? daily.temperature_2m_max[dIdx] : null,
@@ -560,11 +663,26 @@ window.HJ_API = (function () {
         cloud: avgOrNull(clouds),
         uv: maxOrNull(uvs),
         vis: vis.length ? Math.min.apply(null, vis) : null,
-        windDir: hourly.length ? hourly[Math.min(nowHour, hourly.length - 1)].wdir : (hourly.length ? hourly[0].wdir : null),
-        waveDir: hourly.length ? hourly[Math.min(nowHour, hourly.length - 1)].wavedir : (hourly.length ? hourly[0].wavedir : null),
+        windDir: windDirOut,
+        windDirDominant: domWindDeg,
+        waveDir: waveDirOut,
+        waveDirDominant: domWaveDeg,
         code: daily.weather_code ? daily.weather_code[dIdx] : (hourly.length ? hourly[0].code : null)
       }
     };
+  }
+
+  /* 시간별 풍향(또는 파향)의 우세 방향: 바람·파도가 불어오는 쪽 벡터를 평균내 0~360도 */
+  function dominantDir(list, key) {
+    var sx = 0, sy = 0, c = 0;
+    (list || []).forEach(function (x) {
+      var v = x && x[key];
+      if (v === null || v === undefined || !isFinite(v)) return;
+      var r = v * Math.PI / 180;
+      sx += Math.sin(r); sy += Math.cos(r); c++;
+    });
+    if (!c) return null;
+    return (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360;
   }
 
   function val(arr, i) {
