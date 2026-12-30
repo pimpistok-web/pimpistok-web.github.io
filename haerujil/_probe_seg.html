@@ -1,0 +1,41 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>segment probe</title></head><body>
+<h3>segment fetch probe</h3><pre id="out">loading…</pre>
+<script>
+(async function(){
+  const out=document.getElementById('out');
+  const cams=[
+   {city:'부산', name:'5부두', url:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8'},
+   {city:'부산', name:'광안대교 MP23', url:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_181.stream/playlist.m3u8'},
+   {city:'부산', name:'해운대바다', url:'https://its-stream3.busan.go.kr:8443/rtplive/cctv_86.stream/playlist.m3u8'},
+   {city:'여수', name:'만성리', url:'https://itsstream.yeosu.go.kr:443/live/camera32.stream/playlist.m3u8'},
+   {city:'여수', name:'오동도입구', url:'https://itsstream.yeosu.go.kr:443/live/camera31.stream/playlist.m3u8'}
+  ];
+  const lines=[];
+  function abs(base, rel){ return new URL(rel, base).href; }
+  async function probe(c){
+    const t0=performance.now();
+    try{
+      const r=await fetch(c.url+'?ts='+Date.now(),{cache:'no-store'});
+      const txt=await r.text();
+      const t1=performance.now()-t0;
+      let lines2=txt.split('\n').map(s=>s.trim()).filter(s=>s && !s.startsWith('#'));
+      let variant=lines2[0];
+      let segUrl;
+      if(/\.m3u8/.test(variant)){
+        const v=await fetch(abs(c.url, variant)+'?ts='+Date.now(),{cache:'no-store'});
+        const vt=await v.text();
+        const vl=vt.split('\n').map(s=>s.trim()).filter(s=>s && !s.startsWith('#'));
+        segUrl=abs(abs(c.url,variant), vl[0]);
+      } else segUrl=abs(c.url, variant);
+      const t2=performance.now();
+      const sr=await fetch(segUrl+'?ts='+Date.now(),{cache:'no-store'});
+      const buf=await sr.arrayBuffer();
+      const t3=performance.now()-t2;
+      lines.push('OK '+c.city+' | '+c.name+' | playlist '+Math.round(t1)+'ms | seg '+sr.status+' '+Math.round(t3)+'ms bytes='+buf.byteLength+' | '+segUrl.slice(0,110));
+    }catch(e){ lines.push('ERR '+c.city+' | '+c.name+' | '+e.name+': '+e.message); }
+    out.textContent=lines.join('\n');
+  }
+  for(const c of cams) await probe(c);
+  out.textContent='DONE\n'+lines.join('\n');
+})();
+</script></body></html>
