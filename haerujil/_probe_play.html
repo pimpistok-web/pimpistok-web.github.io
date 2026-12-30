@@ -1,0 +1,39 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>hls play probe</title></head><body>
+<h3>hls.js play probe</h3><pre id="out">loading…</pre>
+<script src="assets/vendor/hls/hls.min.js"></script>
+<script>
+(async function(){
+  const out=document.getElementById('out');
+  const cams=[
+   {city:'부산', name:'5부두', url:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8'},
+   {city:'거제', name:'구조라해수욕장', url:'https://637bef0325205.streamlock.net/live/cctv26.stream/playlist.m3u8'},
+   {city:'여수', name:'만성리 해수욕장', url:'https://itsstream.yeosu.go.kr:443/live/camera32.stream/playlist.m3u8'},
+   {city:'경주', name:'읍천항 입구', url:'https://streamits.gyeongju.go.kr:1935/live/live51.stream/playlist.m3u8'},
+   {city:'울산', name:'일산해수욕장', url:'https://webcctv.its.ulsan.kr:7083/server1/live/A0007_01/visumy.m3u8'},
+   {city:'창원', name:'마창대교창원측', url:'https://utis.changwon.go.kr/live2/video100.stream/playlist.m3u8'},
+   {city:'안산', name:'탄도항', url:'https://its.ansan.go.kr:50004/live/1280_FHD.stream/playlist.m3u8'}
+  ];
+  const lines=[];
+  function test(c){
+    return new Promise(resolve=>{
+      const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.style.width='320px'; v.style.height='180px'; v.style.background='#000';
+      document.body.appendChild(v);
+      const hls=new Hls({liveSyncDurationCount:2, manifestLoadingTimeOut:12000, manifestLoadingMaxRetry:2});
+      const res={city:c.city,name:c.name,manifest:false,frag:false,playing:false,err:''};
+      const done=()=>{ try{hls.destroy();}catch(e){} resolve(res); };
+      hls.on(Hls.Events.MANIFEST_PARSED,(e,d)=>{ res.manifest=true; try{ v.play().catch(()=>{}); }catch(err){} });
+      hls.on(Hls.Events.FRAG_LOADED,()=>{ res.frag=true; if(res.playing) return; });
+      v.onplaying=()=>{ if(res.playing) return; res.playing=true; setTimeout(done, 800); };
+      hls.on(Hls.Events.ERROR,(e,d)=>{ if(d && d.fatal){ res.err=d.type+':'+d.details; done(); } });
+      hls.loadSource(c.url); hls.attachMedia(v);
+      setTimeout(()=>{ if(!res.playing) res.err=res.err||'timeout'; done(); }, 20000);
+    });
+  }
+  for(const c of cams){
+    const r=await test(c);
+    lines.push((r.playing?'PLAY ':r.manifest?'MANIFEST ':'FAIL ')+r.city+' | '+r.name+' | manifest='+r.manifest+' frag='+r.frag+' playing='+r.playing+' '+r.err);
+    out.textContent=lines.join('\n');
+  }
+  out.textContent='DONE\n'+lines.join('\n');
+})();
+</script></body></html>
