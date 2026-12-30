@@ -1,0 +1,41 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>hls play probe 2</title></head><body>
+<h3>hls.js play probe 2 (4 cams detail)</h3><pre id="out">loading…</pre>
+<script src="assets/vendor/hls/hls.min.js"></script>
+<script>
+(async function(){
+  const out=document.getElementById('out');
+  const cams=[
+   {city:'부산', name:'5부두', url:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8', cred:false},
+   {city:'부산', name:'5부두(cred)', url:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8', cred:true},
+   {city:'거제', name:'구조라해수욕장', url:'https://637bef0325205.streamlock.net/live/cctv26.stream/playlist.m3u8', cred:false},
+   {city:'여수', name:'만성리 해수욕장', url:'https://itsstream.yeosu.go.kr:443/live/camera32.stream/playlist.m3u8', cred:false},
+   {city:'창원', name:'마창대교창원측', url:'https://utis.changwon.go.kr/live2/video100.stream/playlist.m3u8', cred:false},
+   {city:'창원', name:'마창대교창원측(cred)', url:'https://utis.changwon.go.kr/live2/video100.stream/playlist.m3u8', cred:true}
+  ];
+  const lines=[];
+  function test(c){
+    return new Promise(resolve=>{
+      const t0=performance.now();
+      const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.style.width='320px'; v.style.height='180px'; v.style.background='#000';
+      document.body.appendChild(v);
+      const cfg={liveSyncDurationCount:2, manifestLoadingTimeOut:15000, manifestLoadingMaxRetry:2};
+      if(c.cred) cfg.xhrSetup=function(xhr){ xhr.withCredentials=true; };
+      const hls=new Hls(cfg);
+      const ev=[];
+      let done=false;
+      const finish=(tag)=>{ if(done) return; done=true; try{hls.destroy();}catch(e){}
+        lines.push(tag+' '+c.city+' | '+c.name+' | '+Math.round(performance.now()-t0)+'ms | '+ev.join(' ; '));
+        out.textContent=lines.join('\n'); resolve(); };
+      hls.on(Hls.Events.MANIFEST_PARSED,(e,d)=>{ ev.push('manifest levels='+(d.levels?d.levels.length:'?')); try{ v.play().catch(()=>{}); }catch(err){} });
+      hls.on(Hls.Events.FRAG_LOADING,()=>ev.push('fragLoading'));
+      hls.on(Hls.Events.FRAG_LOADED,(e,d)=>ev.push('fragLoaded '+(d&&d.frag?Math.round(d.frag.duration*10)/10+'s':'?')));
+      hls.on(Hls.Events.ERROR,(e,d)=>{ ev.push('ERR '+(d?d.type+'/'+d.details+(d.response?(' http'+d.response.code):''):'')); if(d&&d.fatal) finish('FAIL'); });
+      v.onplaying=()=>finish('PLAY');
+      hls.loadSource(c.url); hls.attachMedia(v);
+      setTimeout(()=>finish(ev.some(x=>x.startsWith('fragLoaded'))?'NOPLAY':'TIMEOUT'), 35000);
+    });
+  }
+  for(const c of cams){ await test(c); }
+  out.textContent='DONE\n'+lines.join('\n');
+})();
+</script></body></html>
