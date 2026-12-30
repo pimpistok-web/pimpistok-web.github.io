@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><h3>hls long test</h3><pre id="o">…</pre><script src="assets/vendor/hls/hls.min.js"></script><script>
 (async()=>{const o=document.getElementById('o');const lines=[];
-const cams=[{n:'부산 MP23',u:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_181.stream/playlist.m3u8'},{n:'여수 오동도입구',u:'https://itsstream.yeosu.go.kr:443/live/camera31.stream/playlist.m3u8'},{n:'부산 5부두',u:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8'}];
+const cams=[{n:'부산 MP23 sync3',u:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_181.stream/playlist.m3u8'},{n:'부산 5부두 sync3',u:'https://its-stream4.busan.go.kr:8443/rtplive/cctv_138.stream/playlist.m3u8'}];
 for(const c of cams){ await new Promise(res=>{
  const t0=performance.now(); const ev=[]; let fin=false;
  const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.style.width='320px'; v.style.height='180px'; v.style.background='#000'; document.body.appendChild(v);
- const hls=new Hls({liveSyncDurationCount:1, manifestLoadingTimeOut:20000, manifestLoadingMaxRetry:3, levelLoadingTimeOut:20000, levelLoadingMaxRetry:4, fragLoadingTimeOut:60000, fragLoadingMaxRetry:3});
+ const hls=new Hls({liveSyncDurationCount:3, manifestLoadingTimeOut:20000, manifestLoadingMaxRetry:3, levelLoadingTimeOut:20000, levelLoadingMaxRetry:4, fragLoadingTimeOut:60000, fragLoadingMaxRetry:3});
  const f=(tag)=>{ if(fin) return; fin=true; try{hls.destroy()}catch(e){} lines.push(tag+' '+c.n+' '+Math.round(performance.now()-t0)+'ms | '+ev.join(';')); o.textContent=lines.join('\n'); res(); };
  hls.on(Hls.Events.MANIFEST_PARSED,()=>{ev.push('manifest'); try{v.play().catch(()=>{})}catch(e){}});
  hls.on(Hls.Events.FRAG_LOADING,()=>ev.push('fragLoading'));
