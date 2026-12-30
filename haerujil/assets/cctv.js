@@ -1459,7 +1459,7 @@
     video.onplaying = function () { if (token === viewer.token && viewer.kind === "road") viewerMsg(""); };
     video.onerror = function () { if (token === viewer.token && viewer.kind === "road") viewerMsg(failMsg); };
     if (window.Hls && Hls.isSupported()) {
-      var hls = new Hls({ liveSyncDurationCount: 2, manifestLoadingTimeOut: 20000, manifestLoadingMaxRetry: 3, levelLoadingTimeOut: 20000, levelLoadingMaxRetry: 4, fragLoadingTimeOut: 30000, fragLoadingMaxRetry: 4 });
+      var hls = new Hls({ liveSyncDurationCount: 3, manifestLoadingTimeOut: 20000, manifestLoadingMaxRetry: 3, levelLoadingTimeOut: 20000, levelLoadingMaxRetry: 4, fragLoadingTimeOut: 30000, fragLoadingMaxRetry: 4 });
       viewer.hls = hls;
       var failed = function () { if (token === viewer.token && viewer.kind === "road") viewerMsg(failMsg); };
       hls.on(Hls.Events.MANIFEST_PARSED, function () {
