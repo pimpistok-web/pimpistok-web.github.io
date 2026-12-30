@@ -575,7 +575,8 @@
       '<div class="sec-title" style="margin-top:12px"><span>🌊 들물 · 날물 흐름</span><span class="mono small">초 · 중 · 끝</span></div>' +
       '<div class="chips phase-chips" id="phaseChips">' + phaseChips + "</div>" +
       '<div class="bite-meta">' +
-        metricLine("💨 바람", num(wind, 1) + "m/s" + (s.windDir !== null && s.windDir !== undefined ? " " + A.windDirName(s.windDir) + "풍" : "")) +
+        metricLine("💨 바람", num(wind, 1) + "m/s" + (s.windDir !== null && s.windDir !== undefined ? " " + A.windDirName(s.windDir) + "풍" : "") +
+          " · 최대 " + num(s.windMax, 1) + "m/s") +
         metricLine("〰 파고", num(wave, 1) + "m") +
         metricLine("⏱ 기압", baro) +
       "</div>" +
@@ -649,6 +650,120 @@
       '<div class="ban-list" id="banList">' + banItemsHtml() + "</div>" +
       '<p class="muted small" style="margin-top:9px">‘이하’는 그 길이와 같은 경우도 금지입니다. 어류는 전장(주둥이~꼬리지느러미 끝) 기준, 갈치는 항문장, 대문어는 체중(600g) 기준입니다. 금지 크기 이하는 즉시 방생하세요.</p>' +
     "</article>";
+  }
+
+  /* ---------------- 시간대별 바람 카드 (v2.0.5) ---------------- */
+  /* 풍속 세기: 잔잔(<3.4) · 보통(<7) · 강함(<10) · 주의(>=10) — 안전 점수 감점 기준(7·10·14)과 같은 결 */
+  function windLevelOf(v) {
+    if (v === null || v === undefined || !isFinite(v)) return { cls: "na", label: "-" };
+    if (v >= 10) return { cls: "alert", label: "주의" };
+    if (v >= 7) return { cls: "strong", label: "강함" };
+    if (v >= 3.4) return { cls: "mod", label: "보통" };
+    return { cls: "calm", label: "잔잔" };
+  }
+
+  /* 골든타임(해루질: 간조 전후 90분) · 입질 타임(바다낚시: 만조·간조 전후 120분)의 분 단위 구간 */
+  function windSpotRanges(m, fishing) {
+    var half = fishing ? 120 : 90;
+    var bands = fishing
+      ? ((m.tide && m.tide.extremes) || [])
+      : (m.windows || []);
+    return bands.map(function (b) {
+      return { s: Math.max(0, b.t - half), e: Math.min(1440, b.t + half) };
+    });
+  }
+
+  function windCardHtml(m) {
+    var fishing = getMode() === "fishing";
+    var hourly = (m.hourly || []).filter(function (h) {
+      return h.wind !== null && h.wind !== undefined && isFinite(h.wind);
+    });
+    var head = '<div class="sec-title"><span>🌬️ 시간대별 바람</span><span class="mono small">' +
+      esc(A.fmtDayLabel(m.date)) + " · 00~23시 · m/s</span></div>";
+    if (!hourly.length) {
+      return '<article class="card" id="windCard">' + head +
+        '<div class="status">이 날짜의 시간대별 바람 자료가 없습니다.</div></article>';
+    }
+
+    var winds = hourly.map(function (h) { return h.wind; });
+    var avg = winds.reduce(function (a, b) { return a + b; }, 0) / winds.length;
+    var max = Math.max.apply(null, winds);
+    var gusts = hourly.map(function (h) { return h.gust; })
+      .filter(function (v) { return v !== null && v !== undefined && isFinite(v); });
+    var maxGust = gusts.length ? Math.max.apply(null, gusts) : null;
+    /* 우세 풍향: 시간별 풍향을 벡터 평균 (바람이 불어오는 방향) */
+    var sx = 0, sy = 0, cnt = 0;
+    hourly.forEach(function (h) {
+      if (h.wdir === null || h.wdir === undefined || !isFinite(h.wdir)) return;
+      var r = h.wdir * Math.PI / 180;
+      sx += Math.sin(r); sy += Math.cos(r); cnt++;
+    });
+    var domDeg = cnt ? (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360 : null;
+    var domName = domDeg === null ? "-" : A.windDir8(domDeg) + "풍";
+
+    var scaleMax = Math.max(8, Math.ceil(max));
+    var golds = windSpotRanges(m, fishing);
+    var nowHour = A.kstNow().getHours();
+    var isToday = m.date === A.todayISO();
+
+    var sum = '<div class="wind-sum">' +
+      '<div class="ws"><span>평균 풍속</span><b>' + num(avg, 1) + "<small>m/s</small></b></div>" +
+      '<div class="ws"><span>최대 풍속</span><b>' + num(max, 1) + "<small>m/s</small></b></div>" +
+      '<div class="ws"><span>최대 돌풍</span><b>' + num(maxGust, 1) + "<small>m/s</small></b></div>" +
+      '<div class="ws"><span>우세 풍향</span><b class="ws-dir">' + esc(domName) + "</b></div>" +
+      "</div>";
+
+    var legend = '<div class="wind-legend">' +
+      '<span><i class="wl calm"></i>잔잔</span>' +
+      '<span><i class="wl mod"></i>보통</span>' +
+      '<span><i class="wl strong"></i>강함</span>' +
+      '<span><i class="wl alert"></i>주의</span>' +
+      '<span class="wl-gold"><i></i>' + (fishing ? "입질 타임" : "골든타임") + "</span>" +
+      "</div>" +
+      '<p class="wind-how muted small">막대 높이·굵은 숫자 = 풍속(눈금 최대 ' + scaleMax + "m/s) · 맨 아래 = 돌풍 · 화살표는 바람이 가는 쪽, 방향 이름은 바람이 불어오는 쪽</p>";
+
+    var cells = "";
+    for (var hh = 0; hh < 24; hh++) {
+      var item = null;
+      for (var i = 0; i < hourly.length; i++) {
+        if (Number(String(hourly[i].time).slice(0, 2)) === hh) { item = hourly[i]; break; }
+      }
+      var hhTxt = (hh < 10 ? "0" : "") + hh + "시";
+      if (!item) {
+        cells += '<div class="w-hour wind-na"><div class="w-time">' + hhTxt + "</div>" +
+          '<div class="w-bar-wrap"></div><div class="w-speed">-</div><div class="w-dir">-</div>' +
+          '<div class="w-gust">-</div></div>';
+        continue;
+      }
+      var lv = windLevelOf(item.wind);
+      var hStart = hh * 60, hEnd = hStart + 60;
+      var gold = golds.some(function (r) { return r.s < hEnd && r.e > hStart; });
+      var isNow = isToday && hh === nowHour;
+      var pct = Math.max(5, Math.min(100, item.wind / scaleMax * 100));
+      var deg = (item.wdir === null || item.wdir === undefined || !isFinite(item.wdir)) ? null : item.wdir;
+      var arrow = deg === null ? "" :
+        '<span class="w-arrow"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(' + A.windArrow(deg) + 'deg)">' +
+        '<path d="M12 3 L16 18 L12 15 L8 18 Z"/></svg></span>';
+      var dirName = deg === null ? "-" : A.windDir8(deg);
+      var gv = (item.gust === null || item.gust === undefined || !isFinite(item.gust)) ? null : item.gust;
+      var gCls = gv === null ? "" : (gv >= 18 ? " is-alert" : (gv >= 14 ? " is-strong" : ""));
+      var cls = "w-hour wind-" + lv.cls + (gold ? " is-gold" : "") + (isNow ? " is-now" : "");
+      var aria = hhTxt + " 풍속 " + num(item.wind, 1) + "m/s " + dirName + "풍" +
+        (gv !== null ? " 돌풍 " + num(gv, 1) + "m/s" : "") +
+        (gold ? (fishing ? " 입질 타임" : " 골든타임") : "");
+      cells += '<div class="' + cls + '" data-h="' + hh + '" aria-label="' + esc(aria) + '">' +
+        '<div class="w-time">' + hhTxt + "</div>" +
+        '<div class="w-bar-wrap"><div class="w-bar" style="height:' + pct.toFixed(1) + '%"></div></div>' +
+        '<div class="w-speed">' + num(item.wind, 1) + "</div>" +
+        '<div class="w-dir">' + arrow + "<span>" + esc(dirName) + "</span></div>" +
+        '<div class="w-gust' + gCls + '">돌풍 ' + num(gv, 1) + "</div>" +
+      "</div>";
+    }
+
+    return '<article class="card" id="windCard">' + head + sum + legend +
+      '<div class="wind-scroll" id="windScroll">' + cells + "</div>" +
+      '<p class="muted small wind-note">Open-Meteo 모델 기준 · 실제 해안 돌풍은 더 강할 수 있음</p>' +
+      "</article>";
   }
 
   /* ---------------- render: sea ---------------- */
@@ -749,10 +864,10 @@
         metric("체감", num(m.now && m.now.feels, 0) + "<small>°C</small>",
           m.now ? "습도 " + num(m.now.hum, 0) + "%" : "일 평균 기준", "🥶") +
         metric("수온", num(s.sst, 1) + "<small>°C</small>", s.sst !== null && s.sst <= 10 ? "저체온 주의" : "표층 수온", "🌊") +
-        metric("바람", num(m.now && m.now.wind !== null ? m.now.wind : s.windAvg, 1) + "<small>m/s</small>",
+        metric(m.now ? "바람 (현재)" : "바람 (일 평균)", num(m.now && m.now.wind !== null ? m.now.wind : s.windAvg, 1) + "<small>m/s</small>",
           compassMini(windDeg) + " " + esc(A.windDirName(windDeg)) + "풍 · 최대 " + num(s.windMax, 1) + "m/s", "💨") +
         metric("돌풍", num(m.now && m.now.gust !== null ? m.now.gust : s.gustMax, 1) + "<small>m/s</small>",
-          (s.gustMax || 0) >= 15 ? "돌풍 주의" : "안정", "🌪") +
+          "최대 " + num(s.gustMax, 1) + "m/s" + ((s.gustMax || 0) >= 15 ? " · 주의" : " · 안정"), "🌪") +
         metric("파고", num(m.now && m.now.wave !== null ? m.now.wave : s.waveMax, 1) + "<small>m</small>",
           "파주기 " + num(s.period, 0) + "s · 파향 " + esc(A.windDirName(s.waveDir)), "〰") +
         metric("기압", num(s.press, 0) + "<small>hPa</small>",
@@ -883,7 +998,8 @@
     var adBottom = adSlotHtml("sea-bottom", D.ADSENSE && D.ADSENSE.bottomSlot);
 
     var banHtml = fishing ? banCardHtml() : "";
-    $("#seaContent").innerHTML = heroHtml + winHtml + tideHtml + banHtml + metrics + hourlyHtml + adTop +
+    var windHtml = windCardHtml(m);
+    $("#seaContent").innerHTML = heroHtml + winHtml + tideHtml + banHtml + metrics + windHtml + hourlyHtml + adTop +
       daysHtml + gearHtml + adBottom + rulesHtml + guideHtml + faqHtml;
 
     if (adTop || adBottom) {
@@ -1039,6 +1155,16 @@
         if (list) list.innerHTML = banItemsHtml();
       };
     });
+
+    /* 시간대별 바람: 오늘이면 현재 시각이 가운데 근처에 보이도록 가로 스크롤을 맞춤 */
+    var windScroll = $("#windScroll");
+    if (windScroll) {
+      var windNow = windScroll.querySelector(".w-hour.is-now");
+      if (windNow) {
+        var wr = windScroll.getBoundingClientRect(), cr = windNow.getBoundingClientRect();
+        windScroll.scrollLeft += (cr.left - wr.left) - (windScroll.clientWidth - windNow.offsetWidth) / 2;
+      }
+    }
 
     /* 들물·날물 칩: 지금 구간이 보이도록 가로 스크롤을 맞춤 */
     var phaseBox = $("#phaseChips");

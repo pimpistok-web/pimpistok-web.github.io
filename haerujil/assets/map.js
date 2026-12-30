@@ -671,7 +671,7 @@
             mpMetric("기온", fnum(s.tmax, 0) + "°") +
             mpMetric("수온", fnum(s.sst, 1) + "°") +
             mpMetric("파고", fnum(s.waveMax, 1) + "m") +
-            mpMetric("풍속", fnum(s.windAvg, 1) + "m/s") +
+            mpMetric("평균 풍속", fnum(s.windAvg, 1) + "m/s") +
             mpMetric("파주기", fnum(s.period, 0) + "s") +
             mpMetric("기압", fnum(s.press, 0)) +
           "</div>" +

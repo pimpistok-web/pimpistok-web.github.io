@@ -69,6 +69,15 @@ window.HJ_API = (function () {
     return DIR16[i];
   }
 
+  var DIR8 = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+
+  /* 시간대별 바람 카드용 8방위 (풍향 = 바람이 불어오는 방향) */
+  function windDir8(deg) {
+    if (deg === null || deg === undefined || !isFinite(deg)) return "-";
+    var i = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+    return DIR8[i];
+  }
+
   /* 바람이 '불어오는' 방향 화살표: 화살표는 진행 방향(불어가는 쪽)을 가리킴 */
   function windArrow(deg) {
     if (deg === null || deg === undefined) return 0;
@@ -223,12 +232,14 @@ window.HJ_API = (function () {
       else if (maxWave >= 0.7) { score -= 9; reasons.push("파고 " + maxWave.toFixed(1) + "m — 약한 너울"); }
     }
     if (maxWind !== null && maxWind !== undefined) {
-      if (maxWind >= 14) { score -= 40; reasons.push("풍속 " + maxWind.toFixed(1) + "m/s — 강풍"); }
-      else if (maxWind >= 10) { score -= 26; reasons.push("풍속 " + maxWind.toFixed(1) + "m/s — 바람 강함"); }
-      else if (maxWind >= 7) { score -= 11; reasons.push("풍속 " + maxWind.toFixed(1) + "m/s — 바람 있음"); }
+      /* 안전 점수는 하루 중 가장 센 바람(시간별 최대)으로 계산하므로,
+         '지금' 카드의 현재 풍속과 헷갈리지 않게 '최대 풍속'임을 밝힙니다. */
+      if (maxWind >= 14) { score -= 40; reasons.push("최대 풍속 " + maxWind.toFixed(1) + "m/s — 강풍"); }
+      else if (maxWind >= 10) { score -= 26; reasons.push("최대 풍속 " + maxWind.toFixed(1) + "m/s — 바람 강함"); }
+      else if (maxWind >= 7) { score -= 11; reasons.push("최대 풍속 " + maxWind.toFixed(1) + "m/s — 바람 있음"); }
     }
     if (maxGust !== null && maxGust !== undefined && maxGust >= 18) {
-      score -= 12; reasons.push("돌풍 " + maxGust.toFixed(1) + "m/s");
+      score -= 12; reasons.push("최대 돌풍 " + maxGust.toFixed(1) + "m/s");
     }
     if (pop !== null && pop !== undefined) {
       if (pop >= 80) { score -= 12; reasons.push("강수확률 " + pop + "%"); }
@@ -1125,6 +1136,7 @@ window.HJ_API = (function () {
     fmtDayLabel: fmtDayLabel,
     weatherInfo: weatherInfo,
     windDirName: windDirName,
+    windDir8: windDir8,
     windArrow: windArrow,
     tideForDay: tideForDay,
     tideClass: tideClass,
