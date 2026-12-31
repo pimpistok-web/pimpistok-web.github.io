@@ -964,29 +964,42 @@ select {
 .cctv-providers { padding: 0; gap: 6px; flex-wrap: nowrap; overflow-x: auto; margin: 0; }
 .cctv-providers .chip { white-space: nowrap; font-size: 12px; padding: 6px 11px; }
 .cctv-providers .chip.is-dim { opacity: .5; }
-/* v2.0.9 — 인근 CCTV '🎥 실시간 동영상만' 필터 칩 (켜면 청록 강조) */
-.cctv-liveonly-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 0 1px; }
-.cctv-liveonly-chip {
-  border-color: color-mix(in srgb, var(--cyan) 42%, var(--border));
-  background: var(--surface-3); color: var(--text-2);
-  font-size: 12.5px; font-weight: 750; padding: 7px 12px; gap: 5px;
+/* v2.1.0 — 인근 CCTV 3단 필터 (📋 전체 / 🎥 실시간 / 📷 사진): 320px에서도 3버튼이 한 줄에 들어가도록 3등분 그리드 */
+.cctv-filter-row { display: flex; flex-direction: column; gap: 5px; padding: 0 0 1px; }
+.cctv-filter-seg {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  width: 100%; box-sizing: border-box; padding: 3px; border-radius: 14px;
+  background: var(--surface-3); border: 1px solid color-mix(in srgb, var(--cyan) 32%, var(--border));
+}
+.cctv-filter-btn {
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0; width: 100%; height: 34px; margin: 0; padding: 0 3px;
+  border: 1px solid transparent; border-radius: 11px; background: transparent;
+  color: var(--text-2); font: inherit; font-size: 12px; font-weight: 750; line-height: 1;
+  white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
   transition: background .15s, border-color .15s, color .15s;
 }
-.cctv-liveonly-chip .cctv-lo-ico { font-size: 13.5px; line-height: 1; }
-.cctv-liveonly-chip .cctv-lo-n {
-  font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+.cctv-filter-btn .cctv-fl-ico { font-size: 12.5px; line-height: 1; flex: none; }
+.cctv-filter-btn .cctv-fl-txt { flex: none; }
+.cctv-filter-btn .cctv-lo-n {
+  flex: none; font-size: 10px; font-weight: 800; padding: 1px 4px; border-radius: 999px;
   background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan);
 }
-.cctv-liveonly-chip.is-active {
+.cctv-filter-btn.is-active {
   background: var(--teal); border-color: var(--teal); color: #04202a; font-weight: 800;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 55%, transparent);
 }
-.cctv-liveonly-chip.is-active .cctv-lo-n { background: rgba(4, 32, 42, .16); color: inherit; }
-html[data-theme="light"] .cctv-liveonly-chip.is-active { background: #0f766e; border-color: #0f766e; color: #fff; }
-html[data-theme="light"] .cctv-liveonly-chip.is-active .cctv-lo-n { background: rgba(255, 255, 255, .22); color: #fff; }
+.cctv-filter-btn.is-active .cctv-lo-n { background: rgba(4, 32, 42, .16); color: inherit; }
+html[data-theme="light"] .cctv-filter-btn.is-active { background: #0f766e; border-color: #0f766e; color: #fff; }
+html[data-theme="light"] .cctv-filter-btn.is-active .cctv-lo-n { background: rgba(255, 255, 255, .22); color: #fff; }
+@media (max-width: 359px) {
+  .cctv-filter-seg { gap: 3px; padding: 2px; }
+  .cctv-filter-btn { font-size: 11px; gap: 2px; padding: 0 1px; height: 33px; }
+  .cctv-filter-btn .cctv-fl-ico { font-size: 11.5px; }
+  .cctv-filter-btn .cctv-lo-n { font-size: 9.5px; padding: 1px 3px; }
+}
 .cctv-lo-hint { font-size: 11px; font-weight: 650; color: var(--muted); line-height: 1.3; }
-.cctv-liveonly-chip.is-active ~ .cctv-lo-hint { color: var(--teal); font-weight: 750; }
-html[data-theme="light"] .cctv-liveonly-chip.is-active ~ .cctv-lo-hint { color: #0f766e; }
+.cctv-filter-empty-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cctv-liveonly-empty {
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
   padding: 12px 12px; border-radius: 14px;

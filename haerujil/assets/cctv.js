@@ -58,6 +58,12 @@
    · (v2.0.4) 부산 안전ON 해안 카메라 6곳 추가(영도 해양파출소·현대까멜리아 앞·동선방조제 상하·암남공원·노을정),
      KBS 재난포털 울릉 저동항(9987) 추가, YouTube 해안 라이브 10곳 추가(울산 간절곶 등대 24시(울산지방해양수산청)·
      강릉 강문해변·포항 호미곶광장·부산 광안대교·해운대·송정·속초바다·광안리·여수항).
+   · (v2.1.0, 2027-01-01) 지자체 교통정보센터 해안 도로·교량 CCTV 41곳 추가 → 117곳 (전체 CCTV 421곳 · 실시간 동영상 260곳)
+     포항 ITS(its.pohang.go.kr, 16곳 · wowza.pohang.go.kr/live/<번호>.stream) ·
+     광양 ITS(its.gwangyang.go.kr, 11곳 · gy_wowza/site<번호>.stream) ·
+     군산시 도시통합센터(smartmv.gunsan.go.kr, 14곳 · 파일명에 한글이 있어 요청 때 encodeURI로 처리).
+     세 곳 모두 HTTPS HLS 200 + Access-Control-Allow-Origin: * + #EXTM3U 확인(2026-12-31~2027-01-01).
+     포항 ITS는 포항시 「안전CCTV」(해변·항구 6곳)와 다른 교통 CCTV라 목록에서 ‘포항 ITS’로 구분해 표시합니다.
    · 네이버 지도 · 카카오맵 · 국가교통정보센터(ITS) · YouTube 검색 (아래 '더 보기')
    ========================================================= */
 (function () {
@@ -495,9 +501,61 @@
     { n:"해운동삼거리", sub:"경남 창원 · 해안 도로·교량", city:"경남 창원", lat:35.18171, lon:128.56515, url:"https://utis.changwon.go.kr/live/video129.stream/playlist.m3u8", src:"changwon", region:"남해" },
     { n:"시화방조제", sub:"경기 안산 · 해안 도로·교량", city:"경기 안산", lat:37.3101, lon:126.60715, url:"https://its.ansan.go.kr:50004/live/1240_FHD.stream/playlist.m3u8", src:"ansan", region:"서해" },
     { n:"방아머리", sub:"경기 안산 · 해안 도로·교량", city:"경기 안산", lat:37.29118, lon:126.57854, url:"https://its.ansan.go.kr:50004/live/1250_FHD.stream/playlist.m3u8", src:"ansan", region:"서해" },
-    { n:"탄도항", sub:"경기 안산 · 해안 도로·교량", city:"경기 안산", lat:37.1929, lon:126.64694, url:"https://its.ansan.go.kr:50004/live/1280_FHD.stream/playlist.m3u8", src:"ansan", region:"서해" }
+    { n:"탄도항", sub:"경기 안산 · 해안 도로·교량", city:"경기 안산", lat:37.1929, lon:126.64694, url:"https://its.ansan.go.kr:50004/live/1280_FHD.stream/playlist.m3u8", src:"ansan", region:"서해" },
+    { n:"구룡포수협교차로", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:35.9899, lon:129.5552, url:"https://wowza.pohang.go.kr/live/109.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"송도해변삼거리2", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.04037, lon:129.37763, url:"https://wowza.pohang.go.kr/live/143.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"송도해변삼거리1", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.04007, lon:129.37773, url:"https://wowza.pohang.go.kr/live/44.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"송도해수욕장", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.03184, lon:129.38262, url:"https://wowza.pohang.go.kr/live/45.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"구룡포일본인가옥거리", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:35.9905, lon:129.5604, url:"https://wowza.pohang.go.kr/live/110.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"영일전망대삼거리1", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.063, lon:129.38172, url:"https://wowza.pohang.go.kr/live/67.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"포항여객선터미널1", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.0524, lon:129.37743, url:"https://wowza.pohang.go.kr/live/23.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"포항여객선터미널2", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.0527, lon:129.3775, url:"https://wowza.pohang.go.kr/live/144.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"구룡포해수욕장", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:35.99757, lon:129.56523, url:"https://wowza.pohang.go.kr/live/83.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"송도수협사거리", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.04585, lon:129.37596, url:"https://wowza.pohang.go.kr/live/505.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"영일전망대삼거리2", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.06304, lon:129.38122, url:"https://wowza.pohang.go.kr/live/8.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"두호동롯데아파트", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.05811, lon:129.37758, url:"https://wowza.pohang.go.kr/live/61.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"대보1교차로", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.06494, lon:129.57008, url:"https://wowza.pohang.go.kr/live/50.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"영일대교차로2", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.05348, lon:129.37592, url:"https://wowza.pohang.go.kr/live/150.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"영일대교차로1", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:36.05353, lon:129.37565, url:"https://wowza.pohang.go.kr/live/149.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"약전교차로", sub:"경북 포항 · 해안 도로·교량", city:"경북 포항", lat:35.9901, lon:129.45348, url:"https://wowza.pohang.go.kr/live/116.stream/playlist.m3u8", src:"pohangits", region:"동해" },
+    { n:"광영동 부영1차 앞 삼거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.96203, lon:127.72898, url:"https://its.gwangyang.go.kr/gy_wowza/site035.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"광영동 부영2차 앞 삼거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.95976, lon:127.72963, url:"https://its.gwangyang.go.kr/gy_wowza/site034.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"시추대 삼거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.93172, lon:127.73806, url:"https://its.gwangyang.go.kr/gy_wowza/site033.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"중마교 앞 사거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.92401, lon:127.68935, url:"https://its.gwangyang.go.kr/gy_wowza/site015.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"중마교 앞 사거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.9241, lon:127.68944, url:"https://its.gwangyang.go.kr/gy_wowza/site031.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"제철 삼거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.93147, lon:127.73746, url:"https://its.gwangyang.go.kr/gy_wowza/site059.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"금호교차로", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.94875, lon:127.72235, url:"https://its.gwangyang.go.kr/gy_wowza/site021.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"길호 먹거리 타운 앞 사거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.9286, lon:127.69845, url:"https://its.gwangyang.go.kr/gy_wowza/site063.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"태인동 1664-1번지 앞 사거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.9348, lon:127.74705, url:"https://its.gwangyang.go.kr/gy_wowza/site060.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"도이마을 앞 삼거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.93274, lon:127.67179, url:"https://its.gwangyang.go.kr/gy_wowza/site018.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"도이마을 앞 삼거리", sub:"전남 광양 · 해안 도로·교량", city:"전남 광양", lat:34.93276, lon:127.67184, url:"https://its.gwangyang.go.kr/gy_wowza/site041.stream/playlist.m3u8", src:"gwangyang", region:"남해" },
+    { n:"무녀1교차로", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.80718, lon:126.43812, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0411무녀1교차로.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"월명터널입구", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.98816, lon:126.69675, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0031월명터널삼거리.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"신시3교차로", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.81765, lon:126.45369, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0421신시3교차로.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"신역사진입로삼거리", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.99784, lon:126.75206, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0501신역사진입로삼거리.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"장자회전교차로", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.81115, lon:126.3974, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0371장자회전교차로.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"신시2교차로", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.82343, lon:126.46136, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0431신시2교차로.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"외고삼거리", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.98254, lon:126.68315, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0351외고삼거리.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"선유1교차로", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.80909, lon:126.41406, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0391선유1교차로.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"선유2교차로", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.81041, lon:126.40784, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0381선유2교차로.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"내항사거리", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.98951, lon:126.71339, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0041내항사거리.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"무녀2교차로", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.803, lon:126.42563, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0401무녀2교차로.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"하구둑사거리", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:36.00974, lon:126.7591, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0511하구둑사거리.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"경암사거리", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.98155, lon:126.72397, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0061경암사거리.stream/playlist.m3u8", src:"gunsan", region:"서해" },
+    { n:"자유무역삼거리", sub:"전북 군산 · 해안 도로·교량", city:"전북 군산", lat:35.97213, lon:126.56679, url:"https://smartmv.gunsan.go.kr/live/_definst_/A0641자유무역삼거리.stream/playlist.m3u8", src:"gunsan", region:"서해" }
   ];
-  var ROAD_PORTAL = { busanits:"https://its.busan.go.kr/", geoje:"https://its.geoje.go.kr/", yeosu:"https://its.yeosu.go.kr/", gyeongju:"https://its.gyeongju.go.kr/", ulsan:"https://its.ulsan.kr/", changwon:"https://utis.changwon.go.kr/", ansan:"https://its.ansan.go.kr/" };
+  var ROAD_PORTAL = { busanits:"https://its.busan.go.kr/", geoje:"https://its.geoje.go.kr/", yeosu:"https://its.yeosu.go.kr/", gyeongju:"https://its.gyeongju.go.kr/", ulsan:"https://its.ulsan.kr/", changwon:"https://utis.changwon.go.kr/", ansan:"https://its.ansan.go.kr/", pohangits:"https://its.pohang.go.kr/trafficMap/cctvMap", gwangyang:"https://its.gwangyang.go.kr/cctv-info", gunsan:"https://its.gunsan.go.kr/" };
+  /* v2.1.0 — 새로 붙인 3개 제공처 표시명(목록 행·뷰어 부제·포털 버튼에 사용).
+     포항 ITS는 포항시 「안전CCTV」(해변·항구 6곳)와 다른 시스템이라 ‘포항 ITS’로 구분해 보여 줍니다. */
+  var ROAD_LABEL = { pohangits:"포항 ITS", gwangyang:"광양 ITS", gunsan:"군산 도시통합센터" };
+  /* 군산 도시통합센터는 스트림 파일명에 한글(예: A0411무녀1교차로.stream)이 있어
+     HLS 요청·링크 href에 넣기 전에 encodeURI로 퍼센트 인코딩합니다. 이미 ASCII인 주소는 그대로 둡니다. */
+  function roadUrl(u) {
+    u = String(u == null ? "" : u);
+    if (!/[^\x00-\x7F]/.test(u)) return u;
+    try { return encodeURI(u); } catch (e) { return u; }
+  }
+  function roadLabelOf(rd) { return rd && ROAD_LABEL[rd.src] ? ROAD_LABEL[rd.src] : ""; }
   var REGIONS = ["전체", "동해", "남해", "서해", "제주"];
   /* 해변목록을 지역 순서대로 묶어 보여 줄 때 쓰는 시·군 순서 (북 → 남) */
   var CITY_ORDER = [
@@ -567,14 +625,32 @@
     { key: "yt", label: "▶ 유튜브", n: function () { return YT_LIVE.length; } }
   ];
 
-  /* v2.0.9 — '🎥 실시간 동영상만' 필터
-     사진형(기상청 최근 사진·연안포털 실시간 사진)은 숨기고 실시간 동영상(HLS·라이브·공식 페이지 영상)만 남깁니다.
-     기본은 꺼짐(전체 380곳 = 사진형 161 + 동영상 219). 시트를 닫으면 다시 꺼짐으로 돌아가므로
-     다음에 열었을 때 사진형이 갑자기 사라져 헷갈리지 않습니다(같은 시트 안에서는 검색·탭 전환에도 유지). */
+  /* v2.1.0 — 3단 세그먼트 필터 (v2.0.9의 1버튼 '🎥 실시간 동영상만' 토글을 확장)
+     · 전체   : 모든 CCTV 421곳 = 사진형 161(기상청 최근 사진 125 + 연안포털 실시간 사진 36) + 실시간 동영상 260
+     · 실시간 : 사진형 161곳을 숨기고 실시간 동영상(HLS·라이브·공식 페이지 영상) 260곳만
+     · 사진   : 실시간 동영상 260곳을 숨기고 사진형(기상청·연안포털) 161곳만
+     기본은 '전체'. 시트를 닫으면 다시 '전체'로 돌아가므로 다음에 열었을 때 일부가 갑자기 사라져 헷갈리지 않습니다
+     (같은 시트 안에서는 검색·탭 전환에도 유지). */
   var PHOTO_SRC = { kma: 1, coast: 1 };
   function isPhotoSrc(src) { return !!PHOTO_SRC[src]; }
   function photoCount() { return BEACHES.length + KMA.length; }
   function liveCount() { return BUSAN.length + KHOA.length + KBS.length + KNPS.length + JEJU.length + SEOGWIPO.length + POHANG.length + YT_LIVE.length + ROAD.length; }
+  function allCount() { return liveCount() + photoCount(); }
+  var FILTERS = [
+    { key: "all", ico: "📋", label: "전체", w: "전체" },
+    { key: "live", ico: "🎥", label: "실시간", w: "실시간 동영상" },
+    { key: "photo", ico: "📷", label: "사진", w: "사진" }
+  ];
+  function filterMeta(k) { for (var i = 0; i < FILTERS.length; i++) { if (FILTERS[i].key === k) return FILTERS[i]; } return FILTERS[0]; }
+  function filterCount(k) { return k === "live" ? liveCount() : k === "photo" ? photoCount() : allCount(); }
+  function matchFilter(it) { return ui.filter === "all" || (ui.filter === "photo" ? isPhotoSrc(it.src) : !isPhotoSrc(it.src)); }
+  /* 탭이 지금 필터에서 숨겨지는지: 실시간 필터에서는 사진형 탭(기상청·연안포털),
+     사진 필터에서는 실시간 탭(가까운 곳·부산 안전ON·해양조사원·KBS·국립공원·제주·서귀포·도로·포항·유튜브)이 0곳으로 흐려집니다. */
+  function isTabDim(key) {
+    if (ui.filter === "live") return isPhotoSrc(key);
+    if (ui.filter === "photo") return key !== "near" && !isPhotoSrc(key);
+    return false;
+  }
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -826,12 +902,18 @@
   }
 
   /* ---------------- sheet 렌더 ---------------- */
-  var ui = { tab: "near", coastRegion: "", roadRegion: "", roadCity: "", limit: 0, shown: 0, query: "", liveOnly: false };
+  var ui = { tab: "near", coastRegion: "", roadRegion: "", roadCity: "", limit: 0, shown: 0, query: "", filter: "all" };
+
+  /* 행에 보여 줄 제공처 이름: 도로 CCTV 중 새로 붙인 3개 제공처는 전용 표시명을 씁니다 */
+  function srcLabelOf(it) {
+    if (it && it.src === "road" && it.road && ROAD_LABEL[it.road.src]) return ROAD_LABEL[it.road.src];
+    return (SRC[it.src] && SRC[it.src].label) || "";
+  }
 
   function rowHtml(it) {
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
     var dist = it.km == null ? "" : (it.acc ? "~" : "") + fmtKm(it.km);
-    var sub = [meta.label, it.sub, meta.mode].filter(Boolean).join(" · ");
+    var sub = [srcLabelOf(it), it.sub, meta.mode].filter(Boolean).join(" · ");
     var go = (it.src === "coast" || it.src === "kma" || it.src === "khoa" || it.src === "kbs" || it.src === "road" || it.src === "pohang") ? "바로보기 ›" : "열기 ›";
     return '<a class="cctv-row" data-src="' + esc(it.src) + '"' +
       (it.kma ? ' data-kmastn="' + esc(it.kma.stn) + '"' : '') +
@@ -842,7 +924,7 @@
       (it.jejuName ? ' data-jeju="' + esc(it.jejuName) + '" data-listpage="' + esc(it.jejuPage || "jeju") + '"' : '') +
       (it.beach ? ' data-beach="' + esc(it.beach.name) + '" data-coast="' + it.beach.code + '"' : '') +
       (it.listOnly ? ' data-listonly="1"' : '') +
-      ' href="' + esc(it.url || "#") + '" target="_blank" rel="noopener noreferrer">' +
+      ' href="' + esc((it.src === "road" ? roadUrl(it.url) : it.url) || "#") + '" target="_blank" rel="noopener noreferrer">' +
       '<span class="cctv-ico" aria-hidden="true">' + meta.icon + '</span>' +
       '<span class="cctv-txt"><b>' + esc(it.name) + (dist ? '<em class="cctv-dist">' + esc(dist) + '</em>' : '') +
       (it.listOnly ? '<em class="cctv-tag">공식 페이지</em>' : '') +
@@ -925,7 +1007,7 @@
       byCity[c].push(it);
     });
     var selCity = ui.roadCity && byCity[ui.roadCity] ? ui.roadCity : "";
-    var cityOrder = ["경북 경주", "울산", "부산", "경남 창원", "경남 거제", "전남 여수", "경기 안산"];
+    var cityOrder = ["경북 포항", "경북 경주", "울산", "부산", "경남 창원", "경남 거제", "전남 광양", "전남 여수", "전북 군산", "경기 안산"];
     cities.sort(function (a, b) { return cityOrder.indexOf(a) - cityOrder.indexOf(b); });
     var cityChips = '<button type="button" class="chip' + (!selCity ? " is-active" : "") + '" data-roadcity=""' + (!selCity ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">전체 " + (cities.reduce(function (s, c) { return s + byCity[c].length; }, 0)) + "</button>" +
       cities.map(function (c) {
@@ -952,7 +1034,7 @@
       case "seogwipo": return "서귀포시 재난안전 CCTV 해변·포구 27곳입니다. 서귀포시 영상은 보안 연결(HTTPS)을 지원하지 않아 앱 안에서는 재생하지 않고, 누르면 서귀포시 공식 페이지가 새 탭으로 열립니다. 그 페이지 카드에서 같은 이름을 한 번 더 누르면 영상이 나옵니다.";
       case "pohang": return "포항시 ‘안전CCTV’ 해변·항구 6곳입니다. 누르면 앱 안 뷰어에서 실시간 영상(HLS)이 바로 재생됩니다.";
       case "coast": return "해양수산부 연안침식모니터링입니다. 해변을 누르면 앱 안에서 실시간 사진이 바로 열리고 4초마다 자동 갱신됩니다.";
-      case "road": return "부산·울산·창원·거제·여수·경주·안산 교통정보센터가 공개한 해안 도로·대교·항만 입구 실시간 CCTV입니다. 해수욕장·항구·방파제·해안 대교 인근 카메라만 골랐고, 누르면 앱 안에서 실시간 영상(HLS)이 바로 재생됩니다.";
+      case "road": return "부산·울산·창원·거제·여수·경주·안산·포항·광양·군산 교통정보센터가 공개한 해안 도로·대교·항만 입구 실시간 CCTV " + ROAD.length + "곳입니다. 해수욕장·항구·방파제·해안 대교 인근 카메라만 골랐고, 누르면 앱 안에서 실시간 영상(HLS)이 바로 재생됩니다.";
       case "yt": return "기관 공식 유튜브 라이브입니다. 채널의 /live 주소라 방송 중일 때 바로 이어집니다.";
       default: return "";
     }
@@ -974,42 +1056,61 @@
     return html;
   }
 
-  /* 실시간 동영상만 보기 중 비었을 때의 친절한 안내 + 끄기 버튼 */
-  function liveOnlyEmptyHtml(extra) {
+  /* 필터 때문에 결과가 비었을 때의 친절한 안내 + 전체 보기 복귀 버튼 (+ 반대편 필터로 바로 가는 버튼) */
+  function filterEmptyHtml(extra) {
+    var f = ui.filter;
+    var msg = f === "live"
+      ? "🎥 <b>실시간 동영상만</b> 보기 중이라 사진형(기상청·연안포털 " + photoCount() + "곳)은 숨겨졌어요."
+      : "📷 <b>사진만</b> 보기 중이라 실시간 동영상 " + liveCount() + "곳은 숨겨졌어요.";
+    var jump = f === "live"
+      ? '<button type="button" class="btn btn-ghost btn-sm cctv-filter-jump" data-setfilter="photo" data-settab="kma">📷 사진 CCTV 보기</button>'
+      : '<button type="button" class="btn btn-ghost btn-sm cctv-filter-jump" data-setfilter="live" data-settab="near">🎥 실시간 CCTV 보기</button>';
     return '<div class="cctv-liveonly-empty">' +
-      '<p class="cctv-liveonly-msg">🎥 <b>실시간 동영상만 보기</b> 중이라 사진형(기상청·연안포털 ' + photoCount() + '곳)은 숨겨졌어요.' +
+      '<p class="cctv-liveonly-msg">' + msg +
       (extra ? ' <span class="cctv-liveonly-sub">' + extra + "</span>" : "") + "</p>" +
-      '<button type="button" class="btn btn-ghost btn-sm cctv-liveonly-off" data-liveonly="0">끄고 사진형까지 보기</button>' +
+      '<div class="cctv-filter-empty-btns">' +
+        '<button type="button" class="btn btn-primary btn-sm cctv-liveonly-off" data-setfilter="all">전체 보기로 돌아가기</button>' +
+        jump +
+      "</div>" +
     "</div>";
   }
 
   function bodyHtml(spot) {
     var all = allItems(spot);
-    var items = ui.liveOnly ? all.filter(function (it) { return !isPhotoSrc(it.src); }) : all;
+    var items = all.filter(matchFilter);
     var q = String(ui.query || "").trim().toLowerCase();
 
     if (q) {
       function matchQ(it) {
-        return (it.name + " " + it.sub + " " + (SRC[it.src] ? SRC[it.src].label : "")).toLowerCase().indexOf(q) !== -1;
+        return (it.name + " " + it.sub + " " + srcLabelOf(it)).toLowerCase().indexOf(q) !== -1;
       }
       var allHit = all.filter(matchQ);
       var hit = items.filter(matchQ).sort(byDistance);
       var hiddenHit = allHit.length - hit.length;
       var headQ = '<div class="cctv-sec-head"><b>🔎 ‘' + esc(q) + "’ 검색 결과</b><span>" + hit.length + "곳</span></div>";
-      if (!hit.length && ui.liveOnly) {
-        return headQ + liveOnlyEmptyHtml(hiddenHit > 0 ? "검색어 ‘" + esc(q) + "’에 맞는 사진형 " + hiddenHit + "곳도 숨겨져 있어요." : "");
+      if (!hit.length && ui.filter !== "all") {
+        var hidWhat = ui.filter === "live" ? "사진형 " : "실시간 동영상 ";
+        return headQ + filterEmptyHtml(hiddenHit > 0 ? "검색어 ‘" + esc(q) + "’에 맞는 " + hidWhat + hiddenHit + "곳도 숨겨져 있어요." : "");
       }
-      return headQ +
-        (ui.liveOnly && hiddenHit > 0 ? '<p class="cctv-note muted small cctv-liveonly-state">🎥 실시간 동영상만 보기 중이라 사진형 ' + hiddenHit + "곳은 숨겼어요.</p>" : "") +
-        listHtml(hit, { limit: 40, step: 40 });
+      var hidNote = "";
+      if (ui.filter !== "all" && hiddenHit > 0) {
+        hidNote = ui.filter === "live"
+          ? '<p class="cctv-note muted small cctv-liveonly-state">🎥 실시간 동영상만 보기 중이라 사진형 ' + hiddenHit + "곳은 숨겼어요.</p>"
+          : '<p class="cctv-note muted small cctv-liveonly-state">📷 사진만 보기 중이라 실시간 동영상 ' + hiddenHit + "곳은 숨겼어요.</p>";
+      }
+      return headQ + hidNote + listHtml(hit, { limit: 40, step: 40 });
     }
 
     var meta = null;
     var head, body;
-    if (ui.liveOnly && isPhotoSrc(ui.tab)) {
-      var photoTab = TABS.filter(function (t) { return t.key === ui.tab; })[0];
-      head = '<div class="cctv-sec-head"><b>' + esc(photoTab ? photoTab.label : "") + "</b><span>0곳</span></div>";
-      body = liveOnlyEmptyHtml("‘" + (ui.tab === "kma" ? "기상청" : "연안포털") + "’은 모두 사진형이라 지금은 숨겨져 있어요.");
+    if (isTabDim(ui.tab)) {
+      var dimTab = TABS.filter(function (t) { return t.key === ui.tab; })[0];
+      head = '<div class="cctv-sec-head"><b>' + esc(dimTab ? dimTab.label : "") + "</b><span>0곳</span></div>";
+      if (ui.filter === "live") {
+        body = filterEmptyHtml("‘" + (ui.tab === "kma" ? "기상청" : "연안포털") + "’은 모두 사진형이라 지금은 숨겨져 있어요.");
+      } else {
+        body = filterEmptyHtml("‘" + (dimTab ? dimTab.label.replace(/^[^가-힣A-Za-z0-9]+\s*/, "") : "") + "’은 실시간 동영상이라 사진만 보기에서는 숨겨져 있어요.");
+      }
       return head + body;
     }
     if (ui.tab === "coast") {
@@ -1019,11 +1120,13 @@
       head = '<div class="cctv-sec-head"><b>🚗 해안 도로·교량·항만 입구 CCTV</b><span>전국 ' + ROAD.length + "곳</span></div>";
       body = roadBlockHtml(spot);
     } else if (ui.tab === "near") {
-      var nearNote = ui.liveOnly
+      var nearNote = ui.filter === "live"
         ? "실시간 동영상만 보기 중입니다. 사진형(기상청·연안포털) " + photoCount() + "곳은 숨기고, 실시간 동영상 " + items.length + "곳만 거리순으로 보여 줍니다. 누르면 실시간 영상이 열리거나 공식 페이지로 연결됩니다."
-        : noteFor("near");
+        : ui.filter === "photo"
+          ? "사진만 보기 중입니다. 실시간 동영상 " + liveCount() + "곳은 숨기고, 기상청 최근 사진·연안포털 실시간 사진 " + items.length + "곳만 거리순으로 보여 줍니다. 누르면 앱 안 뷰어에서 사진이 열립니다."
+          : noteFor("near");
       head = '<div class="cctv-sec-head"><b>📍 ' + esc(String(spot && spot.name || "이 지점")) +
-        " 가까운 CCTV</b><span>" + (ui.liveOnly ? "실시간 동영상 " : "전체 ") + items.length + "곳</span></div>" +
+        " 가까운 CCTV</b><span>" + (ui.filter === "live" ? "실시간 동영상 " : ui.filter === "photo" ? "사진 " : "전체 ") + items.length + "곳</span></div>" +
         '<p class="cctv-note muted small">' + esc(nearNote) + "</p>";
       body = listHtml(items.slice().sort(byDistance), { limit: 12, step: 12 });
     } else {
@@ -1041,26 +1144,35 @@
 
   function tabCount(t) {
     if (!t.n) return null;
-    if (ui.liveOnly && isPhotoSrc(t.key)) return 0;
+    if (isTabDim(t.key)) return 0;
     return t.n();
+  }
+
+  function filterHintText() {
+    if (ui.filter === "live") return "실시간 " + liveCount() + "곳만 보기 중 · 사진형 " + photoCount() + "곳 숨김";
+    if (ui.filter === "photo") return "사진 " + photoCount() + "곳만 보기 중 · 실시간 " + liveCount() + "곳 숨김";
+    return "전체 " + allCount() + "곳 표시 중 · 사진형 " + photoCount() + "곳 포함";
   }
 
   function toolsHtml() {
     var chips = TABS.map(function (t) {
       var n = t.n ? " " + tabCount(t) : "";
-      var dim = !!ui.liveOnly && isPhotoSrc(t.key);
+      var dim = isTabDim(t.key);
       return '<button type="button" class="chip cctv-prov-chip' + (ui.tab === t.key ? " is-active" : "") + (dim ? " is-dim" : "") + '" data-tab="' + t.key + '"' +
         (ui.tab === t.key ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">" + t.label + n + "</button>";
+    }).join("");
+    var segs = FILTERS.map(function (f) {
+      var on = ui.filter === f.key;
+      return '<button type="button" class="cctv-filter-btn' + (on ? " is-active" : "") + '" data-filter="' + f.key + '" role="tab" aria-selected="' + (on ? "true" : "false") + '" aria-label="' + f.w + " " + filterCount(f.key) + '곳 보기">' +
+        '<span class="cctv-fl-ico" aria-hidden="true">' + f.ico + '</span><span class="cctv-fl-txt">' + f.label + '</span><span class="cctv-lo-n">' + filterCount(f.key) + "</span></button>";
     }).join("");
     return '<div class="cctv-search">' +
         '<span class="cctv-search-ico" aria-hidden="true">🔎</span>' +
         '<input id="cctvSearch" type="search" inputmode="search" autocomplete="off" placeholder="CCTV 이름 검색 (예: 송정, 감천항)" value="' + esc(ui.query) + '" aria-label="CCTV 이름 검색">' +
       "</div>" +
-      '<div class="cctv-liveonly-row">' +
-        '<button type="button" class="chip cctv-liveonly-chip' + (ui.liveOnly ? " is-active" : "") + '" id="cctvLiveOnly" role="switch" aria-checked="' + (ui.liveOnly ? "true" : "false") + '" aria-label="실시간 동영상만 보기">' +
-          '<span class="cctv-lo-ico" aria-hidden="true">🎥</span><span class="cctv-lo-txt">실시간 동영상만</span><span class="cctv-lo-n">' + liveCount() + "</span>" +
-        "</button>" +
-        '<span class="cctv-lo-hint" id="cctvLiveOnlyHint">' + (ui.liveOnly ? "사진형 " + photoCount() + "곳 숨기는 중" : "사진형 " + photoCount() + "곳 숨김") + "</span>" +
+      '<div class="cctv-filter-row">' +
+        '<div class="cctv-filter-seg" id="cctvFilterSeg" role="tablist" aria-label="CCTV 종류 필터 (전체 · 실시간 동영상 · 사진)">' + segs + "</div>" +
+        '<span class="cctv-lo-hint" id="cctvFilterHint">' + filterHintText() + "</span>" +
       "</div>" +
       '<div class="chips cctv-providers" id="cctvProviders" role="group" aria-label="제공처 선택">' + chips + "</div>";
   }
@@ -1081,20 +1193,20 @@
     $$("#cctvProviders .cctv-prov-chip").forEach(function (b) {
       var key = b.getAttribute("data-tab");
       var on = key === ui.tab;
-      var dim = !!ui.liveOnly && isPhotoSrc(key);
+      var dim = isTabDim(key);
       b.classList.toggle("is-active", on);
       b.classList.toggle("is-dim", dim);
       b.setAttribute("aria-pressed", on ? "true" : "false");
       var t = TABS.filter(function (x) { return x.key === key; })[0];
       if (t && t.n) b.textContent = t.label + " " + (dim ? 0 : t.n());
     });
-    var lo = $("#cctvLiveOnly");
-    if (lo) {
-      lo.classList.toggle("is-active", !!ui.liveOnly);
-      lo.setAttribute("aria-checked", ui.liveOnly ? "true" : "false");
-    }
-    var hint = $("#cctvLiveOnlyHint");
-    if (hint) hint.textContent = ui.liveOnly ? "사진형 " + photoCount() + "곳 숨기는 중" : "사진형 " + photoCount() + "곳 숨김";
+    $$("#cctvFilterSeg .cctv-filter-btn").forEach(function (b) {
+      var on = b.getAttribute("data-filter") === ui.filter;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    var hint = $("#cctvFilterHint");
+    if (hint) hint.textContent = filterHintText();
   }
 
   function renderBody(spot) {
@@ -1132,25 +1244,30 @@
         renderBody(spot);
       };
     });
-    var lo = $("#cctvLiveOnly");
-    if (lo) {
-      lo.onclick = function () {
-        ui.liveOnly = !ui.liveOnly;
+    $$("#cctvFilterSeg .cctv-filter-btn").forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute("data-filter");
+        if (k === ui.filter) return;
+        ui.filter = k;
         ui.limit = 0;
         renderBody(spot);
         var l = $("#cctvList");
         if (l) l.scrollTop = 0;
       };
-    }
+    });
     renderBody(spot);
   }
 
   function bindBody(spot) {
-    $$("#cctvBody .cctv-liveonly-off").forEach(function (b) {
+    $$("#cctvBody [data-setfilter]").forEach(function (b) {
       b.onclick = function () {
-        ui.liveOnly = false;
+        ui.filter = b.getAttribute("data-setfilter") || "all";
+        var tt = b.getAttribute("data-settab");
+        if (tt) ui.tab = tt;
         ui.limit = 0;
         renderBody(spot);
+        var l = $("#cctvList");
+        if (l) l.scrollTop = 0;
       };
     });
     $$("#cctvBody [data-more]").forEach(function (b) {
@@ -1600,11 +1717,12 @@
 
     var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub");
     if (title) title.textContent = "🚗 " + rd.n;
-    if (sub) sub.textContent = rd.city + " · 해안 도로·교량 CCTV · 지자체 교통정보센터 실시간 영상";
+    var prov = roadLabelOf(rd);
+    if (sub) sub.textContent = rd.city + " · 해안 도로·교량 CCTV · " + (prov ? prov + " 실시간 영상" : "지자체 교통정보센터 실시간 영상");
     var camsBox = $("#cctvViewerCams");
     if (camsBox) { camsBox.innerHTML = ""; camsBox.hidden = true; }
     var portal = $("#cctvViewerPortal");
-    if (portal) { portal.href = ROAD_PORTAL[rd.src] || "#"; portal.textContent = "교통정보센터에서 열기 ›"; }
+    if (portal) { portal.href = ROAD_PORTAL[rd.src] || "#"; portal.textContent = (prov || "교통정보센터") + "에서 열기 ›"; }
     var st = $("#cctvViewerStage");
     if (st) st.classList.add("is-video");
     viewerMsg("실시간 영상 연결 중…");
@@ -1645,10 +1763,10 @@
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR) { try { hls.recoverMediaError(); } catch (e) { failed(); } }
         else failed();
       });
-      hls.loadSource(rd.url);
+      hls.loadSource(roadUrl(rd.url));
       hls.attachMedia(video);
     } else if (video.canPlayType && video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = rd.url;
+      video.src = roadUrl(rd.url);
       try { video.play().catch(function () {}); } catch (e) {}
     } else {
       video.hidden = true;
@@ -1892,7 +2010,7 @@
     if (sheet) { sheet.hidden = true; sheet.classList.remove("kb-open"); }
     document.body.style.overflow = "";
     current = null;
-    ui.tab = "near"; ui.coastRegion = ""; ui.roadRegion = ""; ui.roadCity = ""; ui.limit = 0; ui.query = ""; ui.liveOnly = false;
+    ui.tab = "near"; ui.coastRegion = ""; ui.roadRegion = ""; ui.roadCity = ""; ui.limit = 0; ui.query = ""; ui.filter = "all";
     if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvSheet");
   }
 
@@ -1909,7 +2027,7 @@
     if (!sheet) return;
     closeCoastViewer();
     current = spot || (window.HJ && HJ.state ? HJ.state.spot : {}) || {};
-    ui.tab = "near"; ui.coastRegion = ""; ui.limit = 0; ui.query = ""; ui.liveOnly = false;
+    ui.tab = "near"; ui.coastRegion = ""; ui.limit = 0; ui.query = ""; ui.filter = "all";
 
     var name = String(current.name || "").trim() || "선택한 지점";
     var sub = String(current.area || "").trim();
@@ -2013,6 +2131,8 @@
     openCoast: openCoastViewer, closeCoast: closeCoastViewer, coastImgUrl: coastImgUrl,
     openKhoa: openKhoaViewer, openKbs: openKbsViewer, openRoad: openRoadViewer, openPohang: openPohangViewer,
     liveOnlyCounts: { live: liveCount(), photo: photoCount() }, isPhotoSrc: isPhotoSrc,
+    filterCounts: { all: allCount(), live: liveCount(), photo: photoCount() },
+    get filter() { return ui.filter; },
     sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, seogwipo: SEOGWIPO, yt: YT_LIVE, road: ROAD, pohang: POHANG },
     urlFor: { busan: busanUrl, kma: kmaDetailUrl, khoa: function (c) { return khoaUrl(c); }, kbs: kbsUrl, knps: knpsUrl }
   };
