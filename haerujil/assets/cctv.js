@@ -567,6 +567,15 @@
     { key: "yt", label: "▶ 유튜브", n: function () { return YT_LIVE.length; } }
   ];
 
+  /* v2.0.9 — '🎥 실시간 동영상만' 필터
+     사진형(기상청 최근 사진·연안포털 실시간 사진)은 숨기고 실시간 동영상(HLS·라이브·공식 페이지 영상)만 남깁니다.
+     기본은 꺼짐(전체 380곳 = 사진형 161 + 동영상 219). 시트를 닫으면 다시 꺼짐으로 돌아가므로
+     다음에 열었을 때 사진형이 갑자기 사라져 헷갈리지 않습니다(같은 시트 안에서는 검색·탭 전환에도 유지). */
+  var PHOTO_SRC = { kma: 1, coast: 1 };
+  function isPhotoSrc(src) { return !!PHOTO_SRC[src]; }
+  function photoCount() { return BEACHES.length + KMA.length; }
+  function liveCount() { return BUSAN.length + KHOA.length + KBS.length + KNPS.length + JEJU.length + SEOGWIPO.length + POHANG.length + YT_LIVE.length + ROAD.length; }
+
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(s) { return window.HJ && HJ.esc ? HJ.esc(s) : String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
@@ -817,7 +826,7 @@
   }
 
   /* ---------------- sheet 렌더 ---------------- */
-  var ui = { tab: "near", coastRegion: "", roadRegion: "", roadCity: "", limit: 0, shown: 0, query: "" };
+  var ui = { tab: "near", coastRegion: "", roadRegion: "", roadCity: "", limit: 0, shown: 0, query: "", liveOnly: false };
 
   function rowHtml(it) {
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
@@ -965,20 +974,44 @@
     return html;
   }
 
+  /* 실시간 동영상만 보기 중 비었을 때의 친절한 안내 + 끄기 버튼 */
+  function liveOnlyEmptyHtml(extra) {
+    return '<div class="cctv-liveonly-empty">' +
+      '<p class="cctv-liveonly-msg">🎥 <b>실시간 동영상만 보기</b> 중이라 사진형(기상청·연안포털 ' + photoCount() + '곳)은 숨겨졌어요.' +
+      (extra ? ' <span class="cctv-liveonly-sub">' + extra + "</span>" : "") + "</p>" +
+      '<button type="button" class="btn btn-ghost btn-sm cctv-liveonly-off" data-liveonly="0">끄고 사진형까지 보기</button>' +
+    "</div>";
+  }
+
   function bodyHtml(spot) {
-    var items = allItems(spot);
+    var all = allItems(spot);
+    var items = ui.liveOnly ? all.filter(function (it) { return !isPhotoSrc(it.src); }) : all;
     var q = String(ui.query || "").trim().toLowerCase();
 
     if (q) {
-      var hit = items.filter(function (it) {
+      function matchQ(it) {
         return (it.name + " " + it.sub + " " + (SRC[it.src] ? SRC[it.src].label : "")).toLowerCase().indexOf(q) !== -1;
-      }).sort(byDistance);
-      return '<div class="cctv-sec-head"><b>🔎 ‘' + esc(q) + "’ 검색 결과</b><span>" + hit.length + "곳</span></div>" +
+      }
+      var allHit = all.filter(matchQ);
+      var hit = items.filter(matchQ).sort(byDistance);
+      var hiddenHit = allHit.length - hit.length;
+      var headQ = '<div class="cctv-sec-head"><b>🔎 ‘' + esc(q) + "’ 검색 결과</b><span>" + hit.length + "곳</span></div>";
+      if (!hit.length && ui.liveOnly) {
+        return headQ + liveOnlyEmptyHtml(hiddenHit > 0 ? "검색어 ‘" + esc(q) + "’에 맞는 사진형 " + hiddenHit + "곳도 숨겨져 있어요." : "");
+      }
+      return headQ +
+        (ui.liveOnly && hiddenHit > 0 ? '<p class="cctv-note muted small cctv-liveonly-state">🎥 실시간 동영상만 보기 중이라 사진형 ' + hiddenHit + "곳은 숨겼어요.</p>" : "") +
         listHtml(hit, { limit: 40, step: 40 });
     }
 
     var meta = null;
     var head, body;
+    if (ui.liveOnly && isPhotoSrc(ui.tab)) {
+      var photoTab = TABS.filter(function (t) { return t.key === ui.tab; })[0];
+      head = '<div class="cctv-sec-head"><b>' + esc(photoTab ? photoTab.label : "") + "</b><span>0곳</span></div>";
+      body = liveOnlyEmptyHtml("‘" + (ui.tab === "kma" ? "기상청" : "연안포털") + "’은 모두 사진형이라 지금은 숨겨져 있어요.");
+      return head + body;
+    }
     if (ui.tab === "coast") {
       head = '<div class="cctv-sec-head"><b>🏖 연안포털 해변·해수욕장 CCTV</b><span>전국 ' + BEACHES.length + "곳</span></div>";
       body = coastBlockHtml(spot);
@@ -986,9 +1019,12 @@
       head = '<div class="cctv-sec-head"><b>🚗 해안 도로·교량·항만 입구 CCTV</b><span>전국 ' + ROAD.length + "곳</span></div>";
       body = roadBlockHtml(spot);
     } else if (ui.tab === "near") {
+      var nearNote = ui.liveOnly
+        ? "실시간 동영상만 보기 중입니다. 사진형(기상청·연안포털) " + photoCount() + "곳은 숨기고, 실시간 동영상 " + items.length + "곳만 거리순으로 보여 줍니다. 누르면 실시간 영상이 열리거나 공식 페이지로 연결됩니다."
+        : noteFor("near");
       head = '<div class="cctv-sec-head"><b>📍 ' + esc(String(spot && spot.name || "이 지점")) +
-        " 가까운 CCTV</b><span>전체 " + items.length + "곳</span></div>" +
-        '<p class="cctv-note muted small">' + esc(noteFor("near")) + "</p>";
+        " 가까운 CCTV</b><span>" + (ui.liveOnly ? "실시간 동영상 " : "전체 ") + items.length + "곳</span></div>" +
+        '<p class="cctv-note muted small">' + esc(nearNote) + "</p>";
       body = listHtml(items.slice().sort(byDistance), { limit: 12, step: 12 });
     } else {
       var tabMeta = TABS.filter(function (t) { return t.key === ui.tab; })[0];
@@ -1003,15 +1039,28 @@
     return head + body;
   }
 
+  function tabCount(t) {
+    if (!t.n) return null;
+    if (ui.liveOnly && isPhotoSrc(t.key)) return 0;
+    return t.n();
+  }
+
   function toolsHtml() {
     var chips = TABS.map(function (t) {
-      var n = t.n ? " " + t.n() : "";
-      return '<button type="button" class="chip cctv-prov-chip' + (ui.tab === t.key ? " is-active" : "") + '" data-tab="' + t.key + '"' +
+      var n = t.n ? " " + tabCount(t) : "";
+      var dim = !!ui.liveOnly && isPhotoSrc(t.key);
+      return '<button type="button" class="chip cctv-prov-chip' + (ui.tab === t.key ? " is-active" : "") + (dim ? " is-dim" : "") + '" data-tab="' + t.key + '"' +
         (ui.tab === t.key ? ' aria-pressed="true"' : ' aria-pressed="false"') + ">" + t.label + n + "</button>";
     }).join("");
     return '<div class="cctv-search">' +
         '<span class="cctv-search-ico" aria-hidden="true">🔎</span>' +
         '<input id="cctvSearch" type="search" inputmode="search" autocomplete="off" placeholder="CCTV 이름 검색 (예: 송정, 감천항)" value="' + esc(ui.query) + '" aria-label="CCTV 이름 검색">' +
+      "</div>" +
+      '<div class="cctv-liveonly-row">' +
+        '<button type="button" class="chip cctv-liveonly-chip' + (ui.liveOnly ? " is-active" : "") + '" id="cctvLiveOnly" role="switch" aria-checked="' + (ui.liveOnly ? "true" : "false") + '" aria-label="실시간 동영상만 보기">' +
+          '<span class="cctv-lo-ico" aria-hidden="true">🎥</span><span class="cctv-lo-txt">실시간 동영상만</span><span class="cctv-lo-n">' + liveCount() + "</span>" +
+        "</button>" +
+        '<span class="cctv-lo-hint" id="cctvLiveOnlyHint">' + (ui.liveOnly ? "사진형 " + photoCount() + "곳 숨기는 중" : "사진형 " + photoCount() + "곳 숨김") + "</span>" +
       "</div>" +
       '<div class="chips cctv-providers" id="cctvProviders" role="group" aria-label="제공처 선택">' + chips + "</div>";
   }
@@ -1030,10 +1079,22 @@
 
   function updateChips() {
     $$("#cctvProviders .cctv-prov-chip").forEach(function (b) {
-      var on = b.getAttribute("data-tab") === ui.tab;
+      var key = b.getAttribute("data-tab");
+      var on = key === ui.tab;
+      var dim = !!ui.liveOnly && isPhotoSrc(key);
       b.classList.toggle("is-active", on);
+      b.classList.toggle("is-dim", dim);
       b.setAttribute("aria-pressed", on ? "true" : "false");
+      var t = TABS.filter(function (x) { return x.key === key; })[0];
+      if (t && t.n) b.textContent = t.label + " " + (dim ? 0 : t.n());
     });
+    var lo = $("#cctvLiveOnly");
+    if (lo) {
+      lo.classList.toggle("is-active", !!ui.liveOnly);
+      lo.setAttribute("aria-checked", ui.liveOnly ? "true" : "false");
+    }
+    var hint = $("#cctvLiveOnlyHint");
+    if (hint) hint.textContent = ui.liveOnly ? "사진형 " + photoCount() + "곳 숨기는 중" : "사진형 " + photoCount() + "곳 숨김";
   }
 
   function renderBody(spot) {
@@ -1071,10 +1132,27 @@
         renderBody(spot);
       };
     });
+    var lo = $("#cctvLiveOnly");
+    if (lo) {
+      lo.onclick = function () {
+        ui.liveOnly = !ui.liveOnly;
+        ui.limit = 0;
+        renderBody(spot);
+        var l = $("#cctvList");
+        if (l) l.scrollTop = 0;
+      };
+    }
     renderBody(spot);
   }
 
   function bindBody(spot) {
+    $$("#cctvBody .cctv-liveonly-off").forEach(function (b) {
+      b.onclick = function () {
+        ui.liveOnly = false;
+        ui.limit = 0;
+        renderBody(spot);
+      };
+    });
     $$("#cctvBody [data-more]").forEach(function (b) {
       b.onclick = function () {
         var step = Number(b.getAttribute("data-more")) || 12;
@@ -1814,7 +1892,7 @@
     if (sheet) { sheet.hidden = true; sheet.classList.remove("kb-open"); }
     document.body.style.overflow = "";
     current = null;
-    ui.tab = "near"; ui.coastRegion = ""; ui.roadRegion = ""; ui.roadCity = ""; ui.limit = 0; ui.query = "";
+    ui.tab = "near"; ui.coastRegion = ""; ui.roadRegion = ""; ui.roadCity = ""; ui.limit = 0; ui.query = ""; ui.liveOnly = false;
     if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvSheet");
   }
 
@@ -1831,7 +1909,7 @@
     if (!sheet) return;
     closeCoastViewer();
     current = spot || (window.HJ && HJ.state ? HJ.state.spot : {}) || {};
-    ui.tab = "near"; ui.coastRegion = ""; ui.limit = 0; ui.query = "";
+    ui.tab = "near"; ui.coastRegion = ""; ui.limit = 0; ui.query = ""; ui.liveOnly = false;
 
     var name = String(current.name || "").trim() || "선택한 지점";
     var sub = String(current.area || "").trim();
@@ -1934,6 +2012,7 @@
     matchBeach: matchBeach, beaches: BEACHES, regionOf: regionOf,
     openCoast: openCoastViewer, closeCoast: closeCoastViewer, coastImgUrl: coastImgUrl,
     openKhoa: openKhoaViewer, openKbs: openKbsViewer, openRoad: openRoadViewer, openPohang: openPohangViewer,
+    liveOnlyCounts: { live: liveCount(), photo: photoCount() }, isPhotoSrc: isPhotoSrc,
     sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, seogwipo: SEOGWIPO, yt: YT_LIVE, road: ROAD, pohang: POHANG },
     urlFor: { busan: busanUrl, kma: kmaDetailUrl, khoa: function (c) { return khoaUrl(c); }, kbs: kbsUrl, knps: knpsUrl }
   };
