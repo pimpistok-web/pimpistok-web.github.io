@@ -36,9 +36,17 @@
    · 국립공원공단 실시간 영상 (해안 3곳)
      https://knps.or.kr/common/cctv/cctv22.do (학암포) · cctv12.do (조도·지리청송해변) · cctv21.do (죽막탐방로)
      목록: https://knps.or.kr/portal/main/contents.do?menuNo=8000168
-   · 제주특별자치도 재난안전대책본부 재난 CCTV (해안 12곳)
-     https://bangjae.jeju.go.kr/realtimeinfor/cctv/danger.htm
-     (한 화면 모달 목록이라 주소는 공통이고, 열면 목록에서 지점 이름을 한 번 더 누릅니다.)
+   · 제주시 재난안전대책본부 「월파감시」 (19곳, v2.0.7 2026-12-31 교체)
+     https://www.jejusi.go.kr/bangjae/realcctvHls/waveHlsCctv.do
+     공식 페이지 지도 마커의 좌표를 그대로 옮겼습니다. 영상 주소는 클릭할 때마다 바뀌는 1회성 uid 토큰이라
+     앱 안에서 바로 재생하지 않고, 누르면 공식 페이지가 새 탭으로 열려 목록에서 같은 이름을 한 번 더 고릅니다.
+   · 서귀포시 재난안전 CCTV — 해변·포구 27곳 (v2.0.7 2026-12-31 교체)
+     https://www.seogwipo.go.kr/field/safety/live/hls.htm
+     공식 페이지에 적힌 지번·도로명 주소를 카카오 로컬 API로 좌표로 바꿔 넣었습니다(주소 기준 좌표).
+     서귀포시 스트림은 http 전용 + 1회성 uid 토큰이라 앱 안 재생 대신 공식 페이지를 새 탭으로 엽니다.
+   · (v2.0.7, 2026-12-31) 포항시 「안전CCTV」 해변·항구 6곳 추가
+     포털: https://safecctv.pohang.go.kr/{id} · 스트림: https://safecctv.pohang.go.kr/media/api/v1/hls/vurix/192499/{id}/0/0
+     HTTPS HLS 200 + Access-Control-Allow-Origin: * 확인 → 앱 안 뷰어에서 Hls.js로 바로 재생합니다.
    · 공식 유튜브 라이브 — 강원고성군 해변 라이브, KIOST 울릉도 해중전망대 수중 라이브
      https://www.youtube.com/@강원고성군/live · https://www.youtube.com/@kiost_ud_oceanresearchstation/live
      (2026-12-18 방송 중 확인. 채널의 /live 주소라 새 방송이 시작되면 그대로 이어집니다.)
@@ -319,20 +327,74 @@
     { n: "변산반도(죽막탐방로)", id: "21", lat: 35.6480, lon: 126.5100, acc: 1 }
   ];
 
-  /* 제주 재난안전대책본부 재난 CCTV — 해안 12곳 (한 페이지 모달 목록) */
+  /* 제주시 재난안전대책본부 「월파감시」 — 공식 페이지(2026-12-31 확인) 19곳.
+     좌표는 공식 페이지 지도 마커(addMarker) 값 그대로이고, id = 공식 페이지의 point_id.
+     누르면 공식 페이지가 새 탭으로 열리고 목록에서 같은 이름을 한 번 더 고릅니다(외부 링크형). */
   var JEJU = [
-    { n: "탑동", lat: 33.5170, lon: 126.5270, acc: 1 },
-    { n: "서귀항", lat: 33.2398, lon: 126.5645 },
-    { n: "법환포구", lat: 33.2372, lon: 126.5161 },
-    { n: "법환어촌계", lat: 33.2357, lon: 126.5186, acc: 1 },
-    { n: "온평어촌계", lat: 33.4048, lon: 126.9042 },
-    { n: "구좌읍사무소", lat: 33.5226, lon: 126.8520 },
-    { n: "옹포항", lat: 33.5216, lon: 126.4670, acc: 1 },
-    { n: "중문해수욕장", lat: 33.2449, lon: 126.4125, acc: 1 },
-    { n: "산방산", lat: 33.2416, lon: 126.3133 },
-    { n: "평화교", lat: 33.3421, lon: 126.8464 },
-    { n: "남원어촌계", lat: 33.2768, lon: 126.7180, acc: 1 },
-    { n: "신창리포구", lat: 33.3488, lon: 126.1740, acc: 1 }
+    { n: "탑동서부두", id: "10001", lat: 33.517967, lon: 126.528205 },
+    { n: "동한두기", id: "10002", lat: 33.517104, lon: 126.515778 },
+    { n: "도두봉 북측 해안변", id: "10003", lat: 33.509412, lon: 126.468104 },
+    { n: "하귀가문동 포구 입구", id: "10004", lat: 33.486454, lon: 126.392970 },
+    { n: "곽지해수욕장 상황실", id: "10005", lat: 33.449911, lon: 126.305269 },
+    { n: "협재해수욕장", id: "10006", lat: 33.393529, lon: 126.238468 },
+    { n: "판포리 포구", id: "10007", lat: 33.365598, lon: 126.196882 },
+    { n: "삼양검은모래해변 동측", id: "10008", lat: 33.530189, lon: 126.589089 },
+    { n: "함덕해수욕장", id: "10009", lat: 33.544204, lon: 126.672936 },
+    { n: "김녕리 포구 해안도로", id: "10010", lat: 33.557709, lon: 126.755570 },
+    { n: "월정리 포구 해안도로", id: "10011", lat: 33.556437, lon: 126.795174 },
+    { n: "평대공동작업장 옆", id: "10012", lat: 33.536260, lon: 126.840757 },
+    { n: "추자면사무소 옥상", id: "10013", lat: 33.963593, lon: 126.296112 },
+    { n: "추자면 묵리항", id: "10014", lat: 33.945045, lon: 126.312640 },
+    { n: "추자면 신양항", id: "10015", lat: 33.944135, lon: 126.326629 },
+    { n: "추자면 예초항", id: "10016", lat: 33.955503, lon: 126.332661 },
+    { n: "우도면 하우목동항", id: "10017", lat: 33.509676, lon: 126.943093 },
+    { n: "우도면 천진항", id: "10018", lat: 33.492780, lon: 126.951628 },
+    { n: "이호해수욕장", id: "10019", lat: 33.497809, lon: 126.453471 }
+  ];
+
+  /* 서귀포시 재난안전 CCTV — 해변·포구 27곳 (공식 페이지 2026-12-31 확인, 82곳 중 바다 관련 해변·포구만).
+     좌표는 서귀포시 공식 페이지에 적힌 지번·도로명 주소를 카카오 로컬 API로 변환한 주소 기준 좌표입니다.
+     id = 공식 페이지 카드의 data-device-id — 누르면 공식 페이지가 새 탭으로 열리고 카드에서 같은 이름을 고릅니다. */
+  var SEOGWIPO = [
+    { n: "대포동 (대포포구)", id: "10001", lat: 33.238943, lon: 126.437884 },
+    { n: "성산읍 신양리 (섭지코지)", id: "10002", lat: 33.433179, lon: 126.926965 },
+    { n: "성산읍 성산리 (성산항)", id: "10003", lat: 33.472486, lon: 126.932307 },
+    { n: "성산읍 신산리 (신산포구)", id: "10004", lat: 33.383217, lon: 126.881461 },
+    { n: "남원읍 위미1리 (위미항)", id: "10006", lat: 33.268626, lon: 126.674179 },
+    { n: "송산동 (보목포구)", id: "10007", lat: 33.239647, lon: 126.607924 },
+    { n: "대정읍 하모1리 (모슬포항)", id: "10008", lat: 33.217520, lon: 126.249822 },
+    { n: "안덕면 대평포구", id: "10014", lat: 33.237110, lon: 126.361408 },
+    { n: "효돈동 쇠소깍", id: "10015", lat: 33.254202, lon: 126.615816 },
+    { n: "성산읍 온평포구", id: "10016", lat: 33.403276, lon: 126.902835 },
+    { n: "대륜동 법환포구", id: "10017", lat: 33.244587, lon: 126.501982 },
+    { n: "안덕면 사계해안", id: "10018", lat: 33.224829, lon: 126.297641 },
+    { n: "서귀동 (서귀포항)", id: "10021", lat: 33.241577, lon: 126.558379 },
+    { n: "대정읍 신도2리 (신도포구)", id: "10024", lat: 33.276413, lon: 126.171261 },
+    { n: "성산읍 성산리 (수마포구)", id: "10026", lat: 33.460865, lon: 126.933981 },
+    { n: "표선면 표선리 (당케포구/어촌계)", id: "10027", lat: 33.325301, lon: 126.845958 },
+    { n: "대정읍 마라리 (마라도/살레덕선착장)", id: "10028", lat: 33.122375, lon: 126.268909 },
+    { n: "대정읍 마라리 (마라도/도항선선착장)", id: "10029", lat: 33.116623, lon: 126.265557 },
+    { n: "대정읍 하모해수욕장", id: "10030", lat: 33.211333, lon: 126.261012 },
+    { n: "안덕면 화순금모래해변", id: "10031", lat: 33.240857, lon: 126.333946 },
+    { n: "대정읍 상모리 (송악산 선착장)", id: "10032", lat: 33.207064, lon: 126.290800 },
+    { n: "대정읍 영락리 (영락해녀탈의장)", id: "10033", lat: 33.245861, lon: 126.204348 },
+    { n: "대정읍 무릉리 (무릉해녀탈의장)", id: "10034", lat: 33.270971, lon: 126.223669 },
+    { n: "대정읍 무릉리 (무릉선착장)", id: "10035", lat: 33.253682, lon: 126.194056 },
+    { n: "성산읍 신산리 (신산 선착장)", id: "10036", lat: 33.383217, lon: 126.881461 },
+    { n: "남원읍 태흥리 (태흥포구 동편)", id: "10037", lat: 33.288079, lon: 126.750888 },
+    { n: "남원읍 태흥1리 (태흥1리어촌계옆)", id: "10038", lat: 33.282097, lon: 126.733420 }
+  ];
+
+  /* 포항시 「안전CCTV」 해변·항구 6곳 (2026-12-31 확인).
+     스트림은 HTTPS HLS(200, Access-Control-Allow-Origin: *)라 앱 안 뷰어에서 Hls.js로 바로 재생하고,
+     포털은 https://safecctv.pohang.go.kr/{id} 입니다. */
+  var POHANG = [
+    { n: "용한리해수욕장", id: "100123", lat: 36.1203, lon: 129.4069 },
+    { n: "호미곶 해맞이광장", id: "100096", lat: 36.0766, lon: 129.5697 },
+    { n: "영일대해수욕장", id: "100038", lat: 36.0565, lon: 129.3785 },
+    { n: "구룡포해수욕장", id: "100036", lat: 35.9878, lon: 129.5552 },
+    { n: "송도 형산강하구", id: "100037", lat: 36.0279, lon: 129.3775 },
+    { n: "청림동 항만교", id: "100088", lat: 36.0007, lon: 129.4245 }
   ];
 
   /* 공식 유튜브 라이브 (채널 /live 주소) */
@@ -460,7 +522,9 @@
     kbs: "https://d.kbs.co.kr/special/cctvShare?cctvId=",
     knps: "https://knps.or.kr/common/cctv/cctv",
     knpsList: "https://knps.or.kr/portal/main/contents.do?menuNo=8000168",
-    jeju: "https://bangjae.jeju.go.kr/realtimeinfor/cctv/danger.htm"
+    jeju: "https://www.jejusi.go.kr/bangjae/realcctvHls/waveHlsCctv.do",
+    seogwipo: "https://www.seogwipo.go.kr/field/safety/live/hls.htm",
+    pohang: "https://safecctv.pohang.go.kr/"
   };
   /* YouTube '라이브' 필터 (검색 필터 코드) */
   var YT_LIVE_FILTER = "&sp=EgJAAQ%3D%3D";
@@ -473,7 +537,9 @@
     khoa: { label: "해양조사원", icon: "🌫", mode: "실시간 영상" },
     kbs: { label: "KBS 재난포털", icon: "📺", mode: "실시간 영상" },
     knps: { label: "국립공원", icon: "🌲", mode: "실시간 영상" },
-    jeju: { label: "제주 재난CCTV", icon: "🏝", mode: "목록에서 선택" },
+    jeju: { label: "제주시 월파감시", icon: "🏝", mode: "공식 페이지에서 선택" },
+    seogwipo: { label: "서귀포시 재난안전", icon: "🏝", mode: "공식 페이지에서 선택" },
+    pohang: { label: "포항시 안전CCTV", icon: "📹", mode: "실시간 영상" },
     yt: { label: "유튜브 라이브", icon: "▶", mode: "라이브" },
     road: { label: "지자체 교통CCTV", icon: "🚗", mode: "실시간 영상" }
   };
@@ -493,9 +559,11 @@
     { key: "khoa", label: "🌫 해양조사원", n: function () { return KHOA.length; } },
     { key: "kbs", label: "📺 KBS", n: function () { return KBS.length; } },
     { key: "knps", label: "🌲 국립공원", n: function () { return KNPS.length; } },
-    { key: "jeju", label: "🏝 제주", n: function () { return JEJU.length; } },
+    { key: "jeju", label: "🏝 제주시 월파감시", n: function () { return JEJU.length; } },
+    { key: "seogwipo", label: "🏝 서귀포 재난CCTV", n: function () { return SEOGWIPO.length; } },
     { key: "coast", label: "🏖 연안포털", n: function () { return BEACHES.length; } },
     { key: "road", label: "🚗 해안도로·교량", n: function () { return ROAD.length; } },
+    { key: "pohang", label: "📹 포항 안전CCTV", n: function () { return POHANG.length; } },
     { key: "yt", label: "▶ 유튜브", n: function () { return YT_LIVE.length; } }
   ];
 
@@ -719,7 +787,15 @@
     }
     for (i = 0; i < JEJU.length; i++) {
       var je = JEJU[i];
-      add({ src: "jeju", name: je.n, sub: "제주 해안", lat: je.lat, lon: je.lon, acc: je.acc, url: URLS.jeju, jejuName: je.n, listOnly: true });
+      add({ src: "jeju", name: je.n, sub: "제주시 해안", lat: je.lat, lon: je.lon, url: URLS.jeju, jejuName: je.n, jejuPage: "jeju", listOnly: true });
+    }
+    for (i = 0; i < SEOGWIPO.length; i++) {
+      var sg = SEOGWIPO[i];
+      add({ src: "seogwipo", name: sg.n, sub: "제주 서귀포 · 해변·포구", lat: sg.lat, lon: sg.lon, url: URLS.seogwipo, jejuName: sg.n, jejuPage: "seogwipo", listOnly: true });
+    }
+    for (i = 0; i < POHANG.length; i++) {
+      var po = POHANG[i];
+      add({ src: "pohang", name: po.n, sub: "경북 포항 · 해변·항구", lat: po.lat, lon: po.lon, url: URLS.pohang + po.id, po: po });
     }
     for (i = 0; i < YT_LIVE.length; i++) {
       var yt = YT_LIVE[i];
@@ -747,19 +823,20 @@
     var meta = SRC[it.src] || { label: "", icon: "📹", mode: "" };
     var dist = it.km == null ? "" : (it.acc ? "~" : "") + fmtKm(it.km);
     var sub = [meta.label, it.sub, meta.mode].filter(Boolean).join(" · ");
-    var go = (it.src === "coast" || it.src === "kma" || it.src === "khoa" || it.src === "kbs" || it.src === "road") ? "바로보기 ›" : "열기 ›";
+    var go = (it.src === "coast" || it.src === "kma" || it.src === "khoa" || it.src === "kbs" || it.src === "road" || it.src === "pohang") ? "바로보기 ›" : "열기 ›";
     return '<a class="cctv-row" data-src="' + esc(it.src) + '"' +
       (it.kma ? ' data-kmastn="' + esc(it.kma.stn) + '"' : '') +
       (it.kh ? ' data-khsf="' + esc(it.kh.sf) + '"' : '') +
       (it.kb ? ' data-kbsid="' + esc(it.kb.id) + '"' : '') +
       (it.road ? ' data-road="' + esc(it.road.url) + '" data-roadcity="' + esc(it.road.city) + '"' : '') +
-      (it.jejuName ? ' data-jeju="' + esc(it.jejuName) + '"' : '') +
+      (it.po ? ' data-poid="' + esc(it.po.id) + '"' : '') +
+      (it.jejuName ? ' data-jeju="' + esc(it.jejuName) + '" data-listpage="' + esc(it.jejuPage || "jeju") + '"' : '') +
       (it.beach ? ' data-beach="' + esc(it.beach.name) + '" data-coast="' + it.beach.code + '"' : '') +
       (it.listOnly ? ' data-listonly="1"' : '') +
       ' href="' + esc(it.url || "#") + '" target="_blank" rel="noopener noreferrer">' +
       '<span class="cctv-ico" aria-hidden="true">' + meta.icon + '</span>' +
       '<span class="cctv-txt"><b>' + esc(it.name) + (dist ? '<em class="cctv-dist">' + esc(dist) + '</em>' : '') +
-      (it.listOnly ? '<em class="cctv-tag">목록형</em>' : '') +
+      (it.listOnly ? '<em class="cctv-tag">공식 페이지</em>' : '') +
       (it.kh && it.kh.noVideo ? '<em class="cctv-tag">영상 미제공</em>' : '') + '</b>' +
       '<small>' + esc(sub) + '</small></span>' +
       '<span class="cctv-go">' + go + '</span></a>';
@@ -856,13 +933,15 @@
 
   function noteFor(tab) {
     switch (tab) {
-      case "near": return "거리순으로 모든 제공처의 바다·방파제·항구 CCTV를 모았습니다. 연안포털 해변은 앱 안에서 4초마다 자동 갱신되는 실시간 사진으로 바로 보고, 나머지는 누르면 실시간 영상이 열립니다.";
+      case "near": return "거리순으로 모든 제공처의 바다·방파제·항구 CCTV를 모았습니다. 연안포털 해변은 앱 안에서 4초마다 자동 갱신되는 실시간 사진으로 바로 보고, 나머지는 누르면 실시간 영상이 열립니다. 제주시 월파감시·서귀포시 재난안전은 누르면 공식 페이지가 새 탭으로 열립니다.";
       case "busan": return "부산광역시 부산 안전 ON 해안 CCTV입니다. 실제 화면을 확인해 바다·방파제·해수욕장·항구·어촌계만 남겼고(하천·도로·주차장 카메라 제외), 누르면 실시간 영상이 열립니다.";
       case "kma": return "기상청 해양기상기후정보포털 해양 CCTV입니다. 약 10분 간격으로 갱신되는 최근 사진을 엽니다.";
       case "khoa": return "국립해양조사원 해무종합정보입니다. 항만을 누르면 앱 안에서 실시간 영상이 바로 재생됩니다. 군산항·부산항(신항 동측)은 해양조사원이 영상을 제공하지 않아 안내만 보여 줍니다.";
       case "kbs": return "KBS 재난포털 ‘이 시각 현장 CCTV’입니다. KBS는 PC 화면 기준 페이지라 폰에서는 영상이 작게 보였지만, 누르면 앱 안에서 화면에 맞게 크게 보여 줍니다(KBS 정책상 30초마다 ‘보기’를 한 번 눌러 이어 봅니다).";
       case "knps": return "국립공원공단 실시간 영상(해안)입니다. 현장 통신 사정에 따라 잠시 멈출 수 있습니다.";
-      case "jeju": return "제주특별자치도 재난안전대책본부 재난 CCTV입니다. 이 제공처는 한 페이지 안의 목록에서 골라야 해서, 지점을 누른 뒤 열린 페이지의 목록에서 같은 이름을 한 번 더 선택하세요.";
+      case "jeju": return "제주시 재난안전대책본부 ‘월파감시’ 19곳입니다. 영상 주소가 열 때마다 바뀌는 1회성 토큰이라 앱 안에서 바로 재생하지 않고, 누르면 제주시 공식 페이지가 새 탭으로 열립니다. 그 목록에서 같은 이름을 한 번 더 누르면 영상이 나옵니다.";
+      case "seogwipo": return "서귀포시 재난안전 CCTV 해변·포구 27곳입니다. 서귀포시 영상은 보안 연결(HTTPS)을 지원하지 않아 앱 안에서는 재생하지 않고, 누르면 서귀포시 공식 페이지가 새 탭으로 열립니다. 그 페이지 카드에서 같은 이름을 한 번 더 누르면 영상이 나옵니다.";
+      case "pohang": return "포항시 ‘안전CCTV’ 해변·항구 6곳입니다. 누르면 앱 안 뷰어에서 실시간 영상(HLS)이 바로 재생됩니다.";
       case "coast": return "해양수산부 연안침식모니터링입니다. 해변을 누르면 앱 안에서 실시간 사진이 바로 열리고 4초마다 자동 갱신됩니다.";
       case "road": return "부산·울산·창원·거제·여수·경주·안산 교통정보센터가 공개한 해안 도로·대교·항만 입구 실시간 CCTV입니다. 해수욕장·항구·방파제·해안 대교 인근 카메라만 골랐고, 누르면 앱 안에서 실시간 영상(HLS)이 바로 재생됩니다.";
       case "yt": return "기관 공식 유튜브 라이브입니다. 채널의 /live 주소라 방송 중일 때 바로 이어집니다.";
@@ -1018,6 +1097,16 @@
         renderBody(spot);
       };
     });
+    $$("#cctvBody .cctv-row[data-src='pohang']").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+        e.preventDefault();
+        var id = a.getAttribute("data-poid");
+        var po = null;
+        for (var i = 0; i < POHANG.length; i++) { if (POHANG[i].id === id) { po = POHANG[i]; break; } }
+        if (po) openPohangViewer(po);
+      });
+    });
     $$("#cctvBody .cctv-row[data-src='road']").forEach(function (a) {
       a.addEventListener("click", function (e) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
@@ -1045,7 +1134,9 @@
     });
     $$("#cctvBody .cctv-row[data-jeju]").forEach(function (a) {
       a.addEventListener("click", function () {
-        toast("목록형입니다. 열린 페이지 목록에서 ‘" + a.dataset.jeju + "’" + josa(a.dataset.jeju, "을", "를") + " 한 번 더 눌러 주세요.");
+        var nm = a.dataset.jeju;
+        var page = a.getAttribute("data-listpage") === "seogwipo" ? "서귀포시 재난안전 CCTV 페이지" : "제주시 월파감시 페이지";
+        toast("새 탭에서 " + page + "가 열립니다. 그 목록에서 ‘" + nm + "’" + josa(nm, "을", "를") + " 한 번 더 눌러 주세요.");
       });
     });
     /* 기상청 CCTV: 새 창·메인 페이지 이동 대신 앱 안 뷰어에서 바로 최신 사진을 띄웁니다.
@@ -1141,7 +1232,7 @@
   }
 
   /* ---------------- 앱 안 뷰어 (연안포털 사진 · 기상청 사진 · 해양조사원 HLS · KBS 영상) ---------------- */
-  var viewer = { kind: null, code: null, cam: 0, timer: null, fallback: false, token: 0, kma: null, khoa: null, kbs: null, road: null, hls: null };
+  var viewer = { kind: null, code: null, cam: 0, timer: null, fallback: false, token: 0, kma: null, khoa: null, kbs: null, road: null, po: null, hls: null };
 
   function beachByCode(code) {
     for (var i = 0; i < BEACHES.length; i++) if (BEACHES[i].code === Number(code)) return BEACHES[i];
@@ -1158,6 +1249,7 @@
   /* 뷰어 안의 사진·영상·KBS iframe 을 모두 초기 상태로 되돌립니다(다른 제공처를 열 때 섞임 방지). */
   function resetViewerMedia() {
     viewer.road = null;
+    viewer.po = null;
     var st = $("#cctvViewerStage");
     if (st) st.classList.remove("is-video", "is-kbs");
     var img = $("#cctvViewerImg");
@@ -1273,6 +1365,7 @@
     viewer.kma = null;
     viewer.khoa = null;
     viewer.kbs = null;
+    viewer.po = null;
     if (fromPop !== true && window.HJ && HJ.modalClosed) HJ.modalClosed("cctvViewer");
   }
 
@@ -1482,6 +1575,83 @@
     } else {
       video.hidden = true;
       viewerMsg("이 브라우저에서는 실시간 HLS 영상을 재생할 수 없어요.\n‘교통정보센터에서 열기’를 눌러 주세요.");
+    }
+  }
+
+  /* ---- 포항시 안전CCTV: 공개 HLS(.m3u8)를 앱 안 뷰어에서 바로 재생 (v2.0.7) ----
+     스트림: https://safecctv.pohang.go.kr/media/api/v1/hls/vurix/192499/{id}/0/0
+     HTTPS 200 · application/x-mpegURL · Access-Control-Allow-Origin: * 확인(2026-12-31).
+     포털: https://safecctv.pohang.go.kr/{id} */
+  function pohangStreamUrl(id) {
+    return "https://safecctv.pohang.go.kr/media/api/v1/hls/vurix/192499/" + encodeURIComponent(id) + "/0/0";
+  }
+
+  function openPohangViewer(po) {
+    var v = $("#cctvViewer");
+    if (!v || !po) return;
+    if (viewer.timer) { clearInterval(viewer.timer); viewer.timer = null; }
+    resetViewerMedia();
+    viewer.kind = "pohang";
+    viewer.po = po;
+    viewer.khoa = null; viewer.kma = null; viewer.kbs = null;
+    viewer.code = null; viewer.fallback = false;
+
+    var title = $("#cctvViewerTitle"), sub = $("#cctvViewerSub");
+    if (title) title.textContent = "📹 " + po.n + " 실시간 영상";
+    if (sub) sub.textContent = "경북 포항 · 포항시 안전CCTV · 해변·항구 실시간 영상";
+    var camsBox = $("#cctvViewerCams");
+    if (camsBox) { camsBox.innerHTML = ""; camsBox.hidden = true; }
+    var portal = $("#cctvViewerPortal");
+    if (portal) { portal.href = URLS.pohang + po.id; portal.textContent = "포항시 안전CCTV에서 열기 ›"; }
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.add("is-video");
+    viewerMsg("실시간 영상 연결 중…");
+
+    v.hidden = false;
+    if (window.HJ && HJ.modalOpened) HJ.modalOpened("cctvViewer", function (fromPop) { closeCoastViewer(fromPop); });
+    loadPohangStream(po);
+  }
+
+  function loadPohangStream(po) {
+    var token = ++viewer.token;
+    var video = $("#cctvViewerVideo");
+    if (!video) return;
+    if (viewer.hls) { try { viewer.hls.destroy(); } catch (e) {} viewer.hls = null; }
+    video.onplaying = null; video.onerror = null;
+    try { video.pause(); } catch (e) {}
+    video.removeAttribute("src"); video.hidden = true;
+    var st = $("#cctvViewerStage");
+    if (st) st.classList.add("is-video");
+    viewerMsg("실시간 영상 연결 중…");
+
+    var url = pohangStreamUrl(po.id);
+    video.hidden = false;
+    video.muted = true;
+    video.playsInline = true;
+    var failMsg = "실시간 영상을 재생하지 못했어요.\n잠시 뒤 ‘새로고침’을 누르거나 ‘포항시 안전CCTV에서 열기’로 확인해 주세요.";
+    video.onplaying = function () { if (token === viewer.token && viewer.kind === "pohang") viewerMsg(""); };
+    video.onerror = function () { if (token === viewer.token && viewer.kind === "pohang") viewerMsg(failMsg); };
+    if (window.Hls && Hls.isSupported()) {
+      var hls = new Hls({ liveSyncDurationCount: 3, manifestLoadingTimeOut: 20000, manifestLoadingMaxRetry: 3, levelLoadingTimeOut: 20000, levelLoadingMaxRetry: 4, fragLoadingTimeOut: 30000, fragLoadingMaxRetry: 4 });
+      viewer.hls = hls;
+      var failed = function () { if (token === viewer.token && viewer.kind === "pohang") viewerMsg(failMsg); };
+      hls.on(Hls.Events.MANIFEST_PARSED, function () {
+        if (token !== viewer.token || viewer.kind !== "pohang") return;
+        try { video.play().catch(function () {}); } catch (e) {}
+      });
+      hls.on(Hls.Events.ERROR, function (evt, data) {
+        if (token !== viewer.token || !data || !data.fatal) return;
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) { try { hls.recoverMediaError(); } catch (e) { failed(); } }
+        else failed();
+      });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+    } else if (video.canPlayType && video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = url;
+      try { video.play().catch(function () {}); } catch (e) {}
+    } else {
+      video.hidden = true;
+      viewerMsg("이 브라우저에서는 실시간 HLS 영상을 재생할 수 없어요.\n‘포항시 안전CCTV에서 열기’를 눌러 주세요.");
     }
   }
 
@@ -1707,6 +1877,7 @@
       if (viewer.kind === "kma" && viewer.kma) { loadKmaFrame(viewer.kma, true); return; }
       if (viewer.kind === "khoa" && viewer.khoa) { loadKhoaStream(viewer.khoa); return; }
       if (viewer.kind === "kbs" && viewer.kbs) { loadKbsFrame(viewer.kbs); return; }
+      if (viewer.kind === "pohang" && viewer.po) { loadPohangStream(viewer.po); return; }
       if (viewer.kind === "coast") { viewer.fallback = false; viewerMsg("최신 사진 불러오는 중…"); loadCoastFrame(); }
     };
     document.addEventListener("keydown", function (e) {
@@ -1762,8 +1933,8 @@
     openSheet: openSheet, close: closeSheet, links: links, queryFor: queryFor,
     matchBeach: matchBeach, beaches: BEACHES, regionOf: regionOf,
     openCoast: openCoastViewer, closeCoast: closeCoastViewer, coastImgUrl: coastImgUrl,
-    openKhoa: openKhoaViewer, openKbs: openKbsViewer, openRoad: openRoadViewer,
-    sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, yt: YT_LIVE, road: ROAD },
+    openKhoa: openKhoaViewer, openKbs: openKbsViewer, openRoad: openRoadViewer, openPohang: openPohangViewer,
+    sources: { busan: BUSAN, kma: KMA, khoa: KHOA, kbs: KBS, knps: KNPS, jeju: JEJU, seogwipo: SEOGWIPO, yt: YT_LIVE, road: ROAD, pohang: POHANG },
     urlFor: { busan: busanUrl, kma: kmaDetailUrl, khoa: function (c) { return khoaUrl(c); }, kbs: kbsUrl, knps: knpsUrl }
   };
 

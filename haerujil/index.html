@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-title" content="해루질·낚시" />
 <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css"
       onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'" />
-<link rel="stylesheet" href="assets/style.css?v=2.0.6" />
+<link rel="stylesheet" href="assets/style.css?v=2.0.7" />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -261,7 +261,7 @@
     <span>문의: 운영자 이메일</span>
   </div>
   <p>예보·조위 데이터: Open-Meteo (Forecast · Marine API) · 지도: Esri World Imagery, © OpenStreetMap contributors · 지명·항구 색인: © OpenStreetMap contributors (ODbL), 한국어 위키백과 (CC BY-SA).</p>
-  <p>인근 CCTV는 해양수산부 연안포털(연안침식모니터링 실시간 사진 · 앱 안에서 4초마다 자동 갱신) · 부산광역시(부산 안전 ON 해안 CCTV) · 기상청 해양기상기후정보포털 · 국립해양조사원 · KBS 재난포털 · 국립공원공단 · 제주특별자치도 재난안전대책본부(목록형) · 지자체 교통정보센터(부산·울산·창원·거제·여수·경주·안산) 해안 도로·교량·항만 CCTV(앱 안 HLS 재생) · 공개 YouTube 라이브에서 골라 보여 주며, 각 기관이 공개한 영상은 새 창에서 엽니다.</p>
+  <p>인근 CCTV는 해양수산부 연안포털(연안침식모니터링 실시간 사진 · 앱 안에서 4초마다 자동 갱신) · 부산광역시(부산 안전 ON 해안 CCTV) · 기상청 해양기상기후정보포털 · 국립해양조사원 · KBS 재난포털 · 국립공원공단 · 제주시 재난안전대책본부 월파감시(공식 페이지) · 서귀포시 재난안전 CCTV(공식 페이지) · 포항시 안전CCTV(앱 안 HLS 재생) · 지자체 교통정보센터(부산·울산·창원·거제·여수·경주·안산) 해안 도로·교량·항만 CCTV(앱 안 HLS 재생) · 공개 YouTube 라이브에서 골라 보여 주며, 각 기관이 공개한 영상은 새 창에서 엽니다.</p>
   <p>이 앱의 정보는 참고용입니다. 조위는 평균해면(MSL) 기준 모델 값으로 국립해양조사원 물때표와 수십 cm 차이가 날 수 있습니다. 금어기·금지체장은 수산자원관리법 시행령 별표와 해양수산부 고시를 기준(확인일 2026-12-19)으로 하며, 지자체별 고시가 다를 수 있습니다. 출조 전 기상특보와 현장 상황을 반드시 확인하세요.</p>
   <p>장비 최저가 링크는 알리익스프레스 어필리에이트(제휴) 링크로, 이 링크를 통해 구매하시면 소정의 제휴 수수료를 받을 수 있습니다. 가격과 배송 조건은 알리익스프레스에서 확인하세요.</p>
 </footer>
@@ -359,20 +359,20 @@
 <div class="map-panel" id="mapPanel" hidden></div>
 
 <!-- AdSense 광고 영역: assets/data.js의 ADSENSE.client · topSlot · bottomSlot에 실제 ID를 넣으면 app.js가 광고 슬롯을 표시합니다. 비어 있으면 화면에 그리지 않습니다. -->
-<script src="assets/data.js?v=2.0.6"></script>
-<script src="assets/places.js?v=2.0.6"></script>
-<script src="assets/api.js?v=2.0.6"></script>
+<script src="assets/data.js?v=2.0.7"></script>
+<script src="assets/places.js?v=2.0.7"></script>
+<script src="assets/api.js?v=2.0.7"></script>
 <!-- Leaflet 1.9.4: 앱에 함께 넣어 둔 사본(assets/vendor/leaflet). CDN이 막히거나 오프라인이어도 지도가 열립니다. -->
 <script src="assets/vendor/leaflet/leaflet.js"
         onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';s.onload=s.onerror=function(){document.dispatchEvent(new Event('hj:leaflet-ready'));};document.head.appendChild(s);})()"></script>
-<script src="assets/map.js?v=2.0.6"></script>
+<script src="assets/map.js?v=2.0.7"></script>
 <!-- hls.js 1.6.13: 해양조사원 해무 CCTV 실시간 HLS(.m3u8) 재생용 앱 내 사본 -->
 <script src="assets/vendor/hls/hls.min.js"></script>
-<script src="assets/cctv.js?v=2.0.6"></script>
+<script src="assets/cctv.js?v=2.0.7"></script>
 <!-- 중계 서버(CCTV Worker) 주소가 data.js의 CCTV_WORKER에 설정되면, 시트 안에 주변 실시간 CCTV 목록이 함께 뜽니다. 비어 있으면 아무 것도 하지 않습니다. -->
-<script src="assets/cctv-live.js?v=2.0.6"></script>
-<script src="assets/app.js?v=2.0.6"></script>
-<script src="assets/catchlog.js?v=2.0.6"></script>
-<script src="assets/timer.js?v=2.0.6"></script>
+<script src="assets/cctv-live.js?v=2.0.7"></script>
+<script src="assets/app.js?v=2.0.7"></script>
+<script src="assets/catchlog.js?v=2.0.7"></script>
+<script src="assets/timer.js?v=2.0.7"></script>
 </body>
 </html>
